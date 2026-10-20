@@ -17,7 +17,9 @@ flutter run -d chrome
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
 - At 700px and below, the sidebar is hidden. A toolbar panel button opens it
   full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
-  keeps the 205px sidebar. Shortcut hints remain desktop-only.
+  has a collapsible 205px sidebar, toggled with the same always-visible toolbar
+  icon. Its collapsed state survives window resizing (not reload). Shortcut hints
+  remain desktop-only.
 
 This is not a complete Bible reader. Search, chapter navigation, split view,
 reading preferences, tab editing, and study-space creation are not implemented.
@@ -34,16 +36,18 @@ is in memory; reload resets the workspace. No backend or account is required.
 - `lib/ui/sidebar/`: passage tabs, tab groups, and study-space switcher.
 - `lib/ui/toolbar/`: toolbar, reference address, translation, and settings menus.
 - `lib/ui/reader/`: chapter header, section headings, and scripture paragraphs.
-- `lib/ui/widgets/`: reusable search and icon-button controls.
+- `lib/ui/widgets/`: reusable controls (search, icon buttons, shortcut hints).
+- `lib/ui/widgets/icons/`: shared SVG widgets (`AssetIcon`, `StudySpaceIcon`).
 - `lib/ui/reading_view.dart` and `new_tab_view.dart`: page compositions.
 
 Components accept data and callbacks instead of owning workspace state, so they
 can be developed and tested independently. The app owns the controller lifetime.
 
-The study-space icon's editable source is `assets/icons/study_space.svg`.
-`python3 tool/generate_study_space_icon.py` compiles it into committed Dart drawing
-commands. No SVG runtime parser, network request, or asset load is needed. Check
-the generated file with `python3 tool/generate_study_space_icon.py --check`.
+Icons are bundled SVG assets in `assets/icons/`, rendered directly with
+`flutter_svg` through `widgets/icons/asset_icon.dart`. Icon buttons live directly
+in `widgets/` because they are interactive controls, not icon artwork. The sidebar
+icon uses the exact paths from the
+HTML mockup. No custom generator or generated Dart vector files are needed.
 
 Flutter's canvas renderer does not inherit browser/system CSS fonts. The reading
 face is bundled **Gelasio**, a Georgia-compatible open font, so the literary

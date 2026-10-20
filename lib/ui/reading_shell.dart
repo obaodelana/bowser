@@ -21,6 +21,7 @@ class ReadingShell extends StatefulWidget {
 class _ReadingShellState extends State<ReadingShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _panelOpen = false;
+  bool _desktopSidebarVisible = true;
   ShellController get controller => widget.controller;
 
   void _closePanel() => _scaffoldKey.currentState?.closeDrawer();
@@ -59,7 +60,7 @@ class _ReadingShellState extends State<ReadingShell> {
         body: SafeArea(
           child: Row(
             children: [
-              if (!compact)
+              if (!compact && _desktopSidebarVisible)
                 SizedBox(
                   width: 205,
                   child: StudySidebar(
@@ -84,8 +85,17 @@ class _ReadingShellState extends State<ReadingShell> {
                           ? controller.forward
                           : null,
                       onToggleTheme: controller.toggleTheme,
-                      onOpenPanel: () =>
-                          _scaffoldKey.currentState?.openDrawer(),
+                      sidebarVisible: !compact && _desktopSidebarVisible,
+                      onToggleSidebar: () {
+                        if (compact) {
+                          _scaffoldKey.currentState?.openDrawer();
+                        } else {
+                          setState(
+                            () => _desktopSidebarVisible =
+                                !_desktopSidebarVisible,
+                          );
+                        }
+                      },
                     ),
                     Expanded(
                       child: controller.document == null

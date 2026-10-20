@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/fixtures.dart';
-import '../study_space_icon.dart';
+import '../widgets/icons/study_space_icon.dart';
 import '../theme.dart';
 
 class StudySpaceSwitcher extends StatelessWidget {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../shortcut_hint.dart';
+import 'shortcut_hint.dart';
 import '../theme.dart';
 
 class PreviewSearch extends StatelessWidget {

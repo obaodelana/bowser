@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/fixtures.dart';
-import '../shortcut_hint.dart';
+import '../widgets/shortcut_hint.dart';
 import '../theme.dart';
 import 'passage_tab.dart';
 import 'study_space_switcher.dart';

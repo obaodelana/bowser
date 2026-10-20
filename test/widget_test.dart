@@ -1,12 +1,55 @@
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/widgets/preview_search.dart';
-import 'package:bowser/ui/study_space_icon.dart';
-import 'package:bowser/ui/shortcut_hint.dart';
+import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
+import 'package:bowser/ui/widgets/shortcut_hint.dart';
+import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('desktop sidebar toggles and keeps its state across resizing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const BowserApp());
+    await tester.pumpAndSettle();
+    final sidebarIcon = tester.widget<AssetIcon>(
+      find.descendant(
+        of: find.byTooltip('Hide sidebar'),
+        matching: find.byType(AssetIcon),
+      ),
+    );
+    expect(sidebarIcon.asset, 'assets/icons/sidebar.svg');
+    await tester.tap(find.text('Psalm 23').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Hide sidebar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsNothing);
+    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.byTooltip('Show sidebar'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open study panel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close study panel'));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsNothing);
+    await tester.tap(find.byTooltip('Show sidebar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'desktop hints and dropdown appear without covering the selector',
     (tester) async {

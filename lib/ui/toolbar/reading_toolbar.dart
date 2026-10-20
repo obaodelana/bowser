@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/fixtures.dart';
 import '../widgets/quiet_icon_button.dart';
+import '../widgets/icons/asset_icon.dart';
+import '../theme.dart';
 import 'reference_address.dart';
 import 'settings_menu.dart';
 
@@ -14,7 +16,8 @@ class ReadingToolbar extends StatelessWidget {
     required this.onToggleTheme,
     this.onBack,
     this.onForward,
-    this.onOpenPanel,
+    required this.onToggleSidebar,
+    required this.sidebarVisible,
   });
   final bool compact;
   final ReadingDocument? document;
@@ -22,7 +25,8 @@ class ReadingToolbar extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final VoidCallback? onBack;
   final VoidCallback? onForward;
-  final VoidCallback? onOpenPanel;
+  final VoidCallback onToggleSidebar;
+  final bool sidebarVisible;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -31,12 +35,19 @@ class ReadingToolbar extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 22),
       child: Row(
         children: [
-          if (compact)
-            IconButton(
-              tooltip: 'Open study panel',
-              onPressed: onOpenPanel,
-              icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+          IconButton(
+            tooltip: compact
+                ? 'Open study panel'
+                : sidebarVisible
+                ? 'Hide sidebar'
+                : 'Show sidebar',
+            onPressed: onToggleSidebar,
+            icon: AssetIcon(
+              'assets/icons/sidebar.svg',
+              color: ReadingPalette.of(context).muted,
+              size: 18,
             ),
+          ),
           if (!compact) ...[
             QuietIconButton(
               label: 'Back',
