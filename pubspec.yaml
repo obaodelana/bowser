@@ -1,5 +1,5 @@
 name: bowser
-description: "A new Flutter project."
+description: "A quiet Bible-reading workspace."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -56,6 +56,15 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  fonts:
+    - family: Chrome
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: Reading
+      fonts:
+        - asset: assets/fonts/Gelasio.ttf
+        - asset: assets/fonts/Gelasio-Italic.ttf
+          style: italic
 
   # To add assets to your application, add an assets section, like this:
   # assets:

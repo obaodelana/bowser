@@ -1,30 +1,119 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:bowser/ui/bowser_app.dart';
+import 'package:bowser/ui/reading_view.dart';
+import 'package:bowser/ui/study_space_icon.dart';
+import 'package:bowser/ui/shortcut_hint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bowser/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'desktop hints and dropdown appear without covering the selector',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const BowserApp());
+      expect(find.byType(ShortcutHint), findsNWidgets(2));
+      final selector = find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuButton<String> &&
+            widget.tooltip == 'Bible translation',
+      );
+      final selectorBottom = tester.getBottomLeft(selector).dy;
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      final menuItem = find.widgetWithText(
+        PopupMenuItem<String>,
+        'King James Version',
+      );
+      expect(tester.getTopLeft(menuItem).dy, greaterThan(selectorBottom));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('opens the quiet reading shell and switches fixture tabs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const BowserApp());
+    expect(find.text('The Word made flesh'), findsOneWidget);
+    expect(find.byType(StudySpaceIcon), findsOneWidget);
+    final search = tester.widget<TextButton>(
+      find.descendant(
+        of: find.byType(PreviewSearch),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(search.style!.side!.resolve({})!.width, 1);
+    final searchText = tester.element(
+      find.text('Go to a passage or search your books'),
+    );
+    expect(DefaultTextStyle.of(searchText).style.fontFamily, 'Chrome');
+    await tester.tap(find.text('Psalm 23').first);
+    await tester.pumpAndSettle();
+    expect(find.text('A Psalm of David'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Word made flesh'), findsOneWidget);
+    await tester.tap(find.text('Matthew Henry'));
+    await tester.pumpAndSettle();
+    expect(find.text('The eternal Word'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+
+  testWidgets('new tab hides bottom search and opens a sample passage', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const BowserApp());
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+    expect(find.text('REFERENCE'), findsOneWidget);
+    await tester.tap(find.text('Genesis 1').last);
+    await tester.pumpAndSettle();
+    expect(find.text('The beginning'), findsOneWidget);
+  });
+
+  testWidgets('settings theme and study-space previews work', (tester) async {
+    await tester.pumpWidget(const BowserApp());
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Switch to dark theme'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    await tester.tap(find.byTooltip('Switch study space'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Psalms & prayer'));
+    await tester.pumpAndSettle();
+    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.text('Matthew Henry'), findsNothing);
+  });
+
+  for (final size in [
+    const Size(390, 844),
+    const Size(700, 700),
+    const Size(1024, 768),
+  ]) {
+    testWidgets('fits ${size.width} wide reading and new-tab states', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const BowserApp());
+      expect(tester.takeException(), isNull);
+      if (size.width <= 700) expect(find.byType(ShortcutHint), findsNothing);
+      await tester.tap(find.text('New tab'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
