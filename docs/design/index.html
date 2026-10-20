@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Bowser — design explorations</title>
+  <link rel="stylesheet" href="mockups/styles.css">
+  <script src="mockups/app.js" defer></script>
+</head>
+<body>
+  <header class="review-bar">
+    <div class="review-title"><strong>Bowser</strong><span>Design explorations <i>01—03</i></span></div>
+    <nav class="directions" aria-label="Design direction">
+      <button data-direction="familiar" aria-pressed="true"><small>01</small> Familiar</button>
+      <button data-direction="glass" aria-pressed="false"><small>02</small> Soft glass</button>
+      <button data-direction="reading" aria-pressed="false"><small>03</small> Quiet reading</button>
+    </nav>
+    <button class="theme-toggle" aria-label="Switch to dark theme"><span data-icon="moon"></span><span class="theme-label">Dark</span></button>
+  </header>
+
+  <main class="presentation">
+    <section class="browser" data-direction="familiar" data-page="bible" aria-label="Bowser visual mockup">
+      <aside class="sidebar">
+        <div class="window-top"><div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div><span data-icon="panel"></span></div>
+        <div class="workspace-title"><span class="wordmark">bowser<span class="wordmark-dot">.</span></span><span data-icon="chevrons"></span></div>
+        <button class="new-tab" data-page="new"><span data-icon="plus"></span> New tab <kbd>⌘ T</kbd></button>
+        <div class="tab-section-label">Pinned <span data-icon="pin"></span></div>
+        <nav class="tabs" aria-label="Pinned tabs">
+          <button data-page="bible" data-tab="john" class="tab active" aria-current="page"><span class="tab-copy">John 1<span>King James Version</span></span><span class="active-dot"></span></button>
+          <button data-page="bible" data-tab="psalm" class="tab"><span class="tab-copy">Psalm 23<span>King James Version</span></span></button>
+          <button data-page="commentary" data-tab="commentary" class="tab"><span class="tab-copy">Matthew Henry<span>Commentary on John 1</span></span></button>
+        </nav>
+        <div class="sidebar-rule"></div>
+        <div class="tab-section-label">Open tabs</div>
+        <nav class="tabs temporary" aria-label="Open tabs">
+          <button data-page="bible" data-tab="romans" class="tab"><span>Romans 8</span><span class="tab-close" aria-hidden="true">×</span></button>
+          <button data-page="bible" data-tab="genesis" class="tab"><span>Genesis 1</span><span class="tab-close" aria-hidden="true">×</span></button>
+        </nav>
+        <div class="study-space-area">
+          <button class="study-space-switcher" popovertarget="study-spaces" aria-label="Switch study space"><span data-icon="spaces"></span><span class="study-space-copy"><small>Study space</small><strong id="current-space">Gospel of John</strong></span><span data-icon="chevrons"></span></button>
+          <div id="study-spaces" class="study-space-menu" popover>
+            <div class="study-space-heading">Study spaces</div>
+            <p class="study-space-hint">A separate place for your tabs, pins, and notes.</p>
+            <div id="space-options" class="space-options" aria-label="Choose a study space"></div>
+            <div class="space-menu-divider"></div>
+            <button id="new-space-button" class="create-space"><span data-icon="plus"></span>New study space</button>
+            <form id="new-space-form" hidden><label for="space-name">Name your study</label><div><input id="space-name" name="space-name" placeholder="e.g. Sermon on the Mount" required maxlength="48" autocomplete="off"><button type="submit" aria-label="Create study space"><span data-icon="forward"></span></button></div><small>Preview only · not saved when you reload</small></form>
+          </div>
+        </div>
+      </aside>
+
+      <div class="page">
+        <header class="toolbar">
+          <div class="history-controls" aria-hidden="true"><span data-icon="back"></span><span class="muted" data-icon="forward"></span></div>
+          <div class="address"><span class="address-marker" data-icon="book"></span><span id="address-text">John 1</span><span class="translation-control"><span class="address-divider" aria-hidden="true">/</span><select id="translation" aria-label="Bible translation"><option value="kjv">King James Version</option><option value="asv" disabled>American Standard Version — not loaded</option><option value="web" disabled>World English Bible — not loaded</option></select></span></div>
+          <div class="toolbar-end" aria-hidden="true"><span data-icon="split"></span><span data-icon="settings" title="Settings"></span></div>
+        </header>
+        <div class="content-scroll" id="content-scroll">
+          <article class="reading-column" id="reading-column"></article>
+          <section class="new-tab-page" aria-label="New tab example" hidden>
+            <div class="new-tab-content">
+              <div class="search new-search"><span data-icon="search"></span><span>Go to a passage or search your books</span><kbd>↵</kbd></div>
+              <div class="search-examples"><span>Try <strong>John 1:1</strong></span><span>or <strong>“in the beginning”</strong></span></div>
+              <div class="sample-results"><div class="result-label">REFERENCE</div><div class="reference-result"><span><strong>John 1</strong><small>King James Version</small></span><span data-icon="forward"></span></div><div class="result-label">SEARCH YOUR BOOKS</div><div class="reference-result"><span><strong>“in the beginning”</strong><small>Find words and phrases across your Bibles</small></span><span data-icon="search"></span></div></div>
+            </div>
+          </section>
+        </div>
+        <div class="bottom-search-area"><div class="search bottom-search"><span data-icon="search"></span><span>Go to a passage or search your books</span><kbd>⌘ K</kbd></div></div>
+      </div>
+      <div class="context-menu" hidden><div class="menu-caption">TAB OPTIONS · VISUAL EXAMPLE</div><div><span data-icon="pin"></span>Unpin tab<span>⌘ ⇧ P</span></div><div><span class="emoji-example">☺</span>Add emoji<span>→</span></div><hr><div><span data-icon="close"></span>Close tab<span>⌘ W</span></div></div>
+    </section>
+  </main>
+
+  <footer class="review-footer"><div><span class="direction-number">01</span><p><strong id="direction-title">Familiar, with a little more room.</strong><span id="direction-description">Classic browser chrome. A soft canvas. The text comes first.</span></p></div><div class="state-controls" aria-label="Mockup state"><button data-page="bible" aria-pressed="true">Bible</button><button data-page="commentary" aria-pressed="false">Commentary</button><button data-page="new" aria-pressed="false">New tab</button><button id="menu-example" aria-pressed="false">Tab menu</button></div><span class="mockup-label">VISUAL STUDY · NOT A WORKING APP</span></footer>
+</body>
+</html>
