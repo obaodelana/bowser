@@ -3,6 +3,7 @@ import 'package:bowser/ui/widgets/preview_search.dart';
 import 'package:bowser/ui/study_space_icon.dart';
 import 'package:bowser/ui/shortcut_hint.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -111,9 +112,85 @@ void main() {
       await tester.pumpWidget(const BowserApp());
       expect(tester.takeException(), isNull);
       if (size.width <= 700) expect(find.byType(ShortcutHint), findsNothing);
+      if (size.width <= 700) {
+        expect(find.text('Pinned'), findsNothing);
+        await tester.tap(find.byTooltip('Open study panel'));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(Drawer)).width, size.width);
+      }
       await tester.tap(find.text('New tab'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'mobile panel selects tabs and spaces, and supports close and Escape',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const BowserApp());
+      expect(find.text('Pinned'), findsNothing);
+      await tester.tap(find.byTooltip('Open study panel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pinned'), findsOneWidget);
+      expect(find.byType(ShortcutHint), findsNothing);
+      await tester.tap(find.text('Psalm 23'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pinned'), findsNothing);
+      expect(find.text('A Psalm of David'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Open study panel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch study space'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beginnings'));
+      await tester.pumpAndSettle();
+      expect(find.text('The beginning'), findsOneWidget);
+      expect(find.text('Pinned'), findsNothing);
+
+      await tester.tap(find.byTooltip('Open study panel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close study panel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pinned'), findsNothing);
+
+      await tester.tap(find.byTooltip('Open study panel'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Pinned'), findsNothing);
+      await tester.tap(find.byTooltip('Open study panel'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Pinned'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('resizing an open mobile panel restores the desktop sidebar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const BowserApp());
+    await tester.tap(find.byTooltip('Open study panel'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1100, 844);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Open study panel'), findsNothing);
+    expect(find.text('Pinned'), findsOneWidget);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsNothing);
+    await tester.tap(find.byTooltip('Open study panel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

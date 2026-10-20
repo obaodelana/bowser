@@ -4,84 +4,126 @@ import '../data/fixtures.dart';
 import 'new_tab_view.dart';
 import 'reading_view.dart';
 import 'shell_controller.dart';
+import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
 import 'toolbar/reading_toolbar.dart';
 import 'widgets/preview_search.dart';
 
-/// Composes the workspace. Child components receive values and callbacks, not
-/// the controller, so they can be built and tested independently.
-class ReadingShell extends StatelessWidget {
+/// Owns responsive layout and the transient drawer, not workspace data.
+class ReadingShell extends StatefulWidget {
   const ReadingShell({super.key, required this.controller});
   final ShellController controller;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth <= 700;
-        return Row(
-          children: [
-            SizedBox(
-              width: compact ? 137 : 205,
-              child: StudySidebar(
-                compact: compact,
-                space: controller.space,
-                spaces: fixtureSpaces,
-                selectedId: controller.selectedId,
-                selectedSpaceIndex: controller.spaceIndex,
-                onSelect: controller.select,
-                onSelectSpace: controller.selectSpace,
-              ),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  ReadingToolbar(
-                    compact: compact,
-                    document: controller.document,
-                    dark: controller.dark,
-                    onBack: controller.canGoBack ? controller.back : null,
-                    onForward: controller.canGoForward
-                        ? controller.forward
-                        : null,
-                    onToggleTheme: controller.toggleTheme,
+  State<ReadingShell> createState() => _ReadingShellState();
+}
+
+class _ReadingShellState extends State<ReadingShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _panelOpen = false;
+  ShellController get controller => widget.controller;
+
+  void _closePanel() => _scaffoldKey.currentState?.closeDrawer();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final compact = constraints.maxWidth <= 700;
+      if (!compact && _panelOpen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _closePanel();
+        });
+      }
+      return Scaffold(
+        key: _scaffoldKey,
+        drawerEnableOpenDragGesture: false,
+        onDrawerChanged: (open) => _panelOpen = open,
+        // Retain the drawer controller across breakpoints so an open panel can
+        // finish closing when the window expands, rather than reopen on return.
+        drawer: MobileStudyPanel(
+          width: constraints.maxWidth,
+          space: controller.space,
+          spaces: fixtureSpaces,
+          selectedId: controller.selectedId,
+          selectedSpaceIndex: controller.spaceIndex,
+          onSelect: (id) {
+            _closePanel();
+            controller.select(id);
+          },
+          onSelectSpace: (index) {
+            _closePanel();
+            controller.selectSpace(index);
+          },
+          onClose: _closePanel,
+        ),
+        body: SafeArea(
+          child: Row(
+            children: [
+              if (!compact)
+                SizedBox(
+                  width: 205,
+                  child: StudySidebar(
+                    compact: false,
+                    space: controller.space,
+                    spaces: fixtureSpaces,
+                    selectedId: controller.selectedId,
+                    selectedSpaceIndex: controller.spaceIndex,
+                    onSelect: controller.select,
+                    onSelectSpace: controller.selectSpace,
                   ),
-                  Expanded(
-                    child: controller.document == null
-                        ? NewTabView(
-                            onSelect: controller.select,
-                            compact: compact,
-                          )
-                        : ReadingView(
-                            key: ValueKey(controller.selectedId),
-                            document: controller.document!,
-                            compact: compact,
-                          ),
-                  ),
-                  if (controller.document != null)
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        compact ? 15 : 48,
-                        16,
-                        compact ? 15 : 48,
-                        compact ? 20 : 28,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 650),
-                          child: PreviewSearch(
-                            compact: compact,
-                            onPressed: () => controller.select(null),
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    ReadingToolbar(
+                      compact: compact,
+                      document: controller.document,
+                      dark: controller.dark,
+                      onBack: controller.canGoBack ? controller.back : null,
+                      onForward: controller.canGoForward
+                          ? controller.forward
+                          : null,
+                      onToggleTheme: controller.toggleTheme,
+                      onOpenPanel: () =>
+                          _scaffoldKey.currentState?.openDrawer(),
+                    ),
+                    Expanded(
+                      child: controller.document == null
+                          ? NewTabView(
+                              onSelect: controller.select,
+                              compact: compact,
+                            )
+                          : ReadingView(
+                              key: ValueKey(controller.selectedId),
+                              document: controller.document!,
+                              compact: compact,
+                            ),
+                    ),
+                    if (controller.document != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          compact ? 15 : 48,
+                          16,
+                          compact ? 15 : 48,
+                          compact ? 20 : 28,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 650),
+                            child: PreviewSearch(
+                              compact: compact,
+                              onPressed: () => controller.select(null),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        );
-      },
-    ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }

@@ -14,6 +14,7 @@ class ReadingToolbar extends StatelessWidget {
     required this.onToggleTheme,
     this.onBack,
     this.onForward,
+    this.onOpenPanel,
   });
   final bool compact;
   final ReadingDocument? document;
@@ -21,6 +22,7 @@ class ReadingToolbar extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final VoidCallback? onBack;
   final VoidCallback? onForward;
+  final VoidCallback? onOpenPanel;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -29,6 +31,12 @@ class ReadingToolbar extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 22),
       child: Row(
         children: [
+          if (compact)
+            IconButton(
+              tooltip: 'Open study panel',
+              onPressed: onOpenPanel,
+              icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+            ),
           if (!compact) ...[
             QuietIconButton(
               label: 'Back',

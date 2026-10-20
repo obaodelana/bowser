@@ -16,6 +16,7 @@ class StudySidebar extends StatelessWidget {
     required this.selectedSpaceIndex,
     required this.onSelect,
     required this.onSelectSpace,
+    this.showShortcutHints = true,
   });
   final bool compact;
   final StudySpace space;
@@ -24,6 +25,7 @@ class StudySidebar extends StatelessWidget {
   final int selectedSpaceIndex;
   final ValueChanged<String?> onSelect;
   final ValueChanged<int> onSelectSpace;
+  final bool showShortcutHints;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +84,8 @@ class StudySidebar extends StatelessWidget {
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
-                  if (!compact) ShortcutHint('${shortcutModifier(context)} T'),
+                  if (!compact && showShortcutHints)
+                    ShortcutHint('${shortcutModifier(context)} T'),
                 ],
               ),
             ),

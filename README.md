@@ -15,6 +15,9 @@ flutter run -d chrome
 - Fixture tab navigation, in-app back/forward, study-space switching, new-tab
   sample references, and a settings theme toggle.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
+- At 700px and below, the sidebar is hidden. A toolbar panel button opens it
+  full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
+  keeps the 205px sidebar. Shortcut hints remain desktop-only.
 
 This is not a complete Bible reader. Search, chapter navigation, split view,
 reading preferences, tab editing, and study-space creation are not implemented.
