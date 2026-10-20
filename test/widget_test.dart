@@ -3,6 +3,7 @@ import 'package:bowser/ui/widgets/preview_search.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
+import 'package:bowser/ui/sidebar/study_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const BowserApp());
     await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(StudySidebar)).width, 240);
     final sidebarIcon = tester.widget<AssetIcon>(
       find.descendant(
         of: find.byTooltip('Hide sidebar'),
@@ -141,6 +143,7 @@ void main() {
   });
 
   for (final size in [
+    const Size(320, 568),
     const Size(390, 844),
     const Size(700, 700),
     const Size(1024, 768),

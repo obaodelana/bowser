@@ -17,7 +17,7 @@ class ScriptureParagraph extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Text.rich(
         TextSpan(
           style: TextStyle(
@@ -58,7 +58,7 @@ class ReadingSectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 17),
+    padding: const EdgeInsets.only(bottom: 20),
     child: Semantics(
       header: true,
       child: Text(

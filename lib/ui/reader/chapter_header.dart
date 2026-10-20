@@ -26,8 +26,8 @@ class ChapterHeader extends StatelessWidget {
               message: 'Reading typography · preview only',
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
+                  horizontal: 16,
+                  vertical: 10,
                 ),
                 child: Text(
                   'Aa',
@@ -46,7 +46,7 @@ class ChapterHeader extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 43),
+        const SizedBox(height: 48),
         Text(
           document.kicker.toUpperCase(),
           style: TextStyle(
@@ -56,7 +56,7 @@ class ChapterHeader extends StatelessWidget {
             height: 1.6,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(

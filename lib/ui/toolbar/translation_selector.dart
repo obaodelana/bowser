@@ -39,7 +39,7 @@ class TranslationSelector extends StatelessWidget {
         ),
       ],
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

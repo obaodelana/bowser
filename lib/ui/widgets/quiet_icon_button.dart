@@ -19,8 +19,8 @@ class QuietIconButton extends StatelessWidget {
     onPressed: onPressed,
     icon: Icon(icon, size: 16),
     style: IconButton.styleFrom(
-      minimumSize: const Size(32, 32),
-      padding: const EdgeInsets.all(7),
+      minimumSize: const Size(40, 40),
+      padding: const EdgeInsets.all(11),
       foregroundColor: ReadingPalette.of(context).muted,
       disabledForegroundColor: ReadingPalette.of(context).muted
           .withValues(alpha: .35),

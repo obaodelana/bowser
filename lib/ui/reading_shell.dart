@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/fixtures.dart';
 import 'new_tab_view.dart';
+import 'layout.dart';
 import 'reading_view.dart';
 import 'shell_controller.dart';
 import 'sidebar/mobile_study_panel.dart';
@@ -62,7 +63,7 @@ class _ReadingShellState extends State<ReadingShell> {
             children: [
               if (!compact && _desktopSidebarVisible)
                 SizedBox(
-                  width: 205,
+                  width: ReadingLayout.sidebarWidth,
                   child: StudySidebar(
                     compact: false,
                     space: controller.space,
@@ -112,14 +113,16 @@ class _ReadingShellState extends State<ReadingShell> {
                     if (controller.document != null)
                       Padding(
                         padding: EdgeInsets.fromLTRB(
-                          compact ? 15 : 48,
-                          16,
-                          compact ? 15 : 48,
-                          compact ? 20 : 28,
+                          ReadingLayout.pageGutter(compact),
+                          20,
+                          ReadingLayout.pageGutter(compact),
+                          compact ? 24 : 32,
                         ),
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 650),
+                            constraints: const BoxConstraints(
+                              maxWidth: ReadingLayout.readingMeasure,
+                            ),
                             child: PreviewSearch(
                               compact: compact,
                               onPressed: () => controller.select(null),

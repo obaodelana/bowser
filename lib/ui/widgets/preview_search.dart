@@ -21,8 +21,8 @@ class PreviewSearch extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 20,
-          vertical: compact ? 16 : 20,
+          horizontal: compact ? 16 : 24,
+          vertical: compact ? 18 : 24,
         ),
         foregroundColor: p.muted,
         side: BorderSide(color: p.line),
@@ -31,7 +31,7 @@ class PreviewSearch extends StatelessWidget {
       child: Row(
         children: [
           Icon(Icons.search, size: compact ? 15 : 18),
-          SizedBox(width: compact ? 8 : 13),
+          SizedBox(width: compact ? 10 : 16),
           Expanded(
             child: Text(
               'Go to a passage or search your books',

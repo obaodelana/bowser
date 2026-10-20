@@ -4,6 +4,7 @@ import '../../data/fixtures.dart';
 import '../widgets/quiet_icon_button.dart';
 import '../widgets/icons/asset_icon.dart';
 import '../theme.dart';
+import '../layout.dart';
 import 'reference_address.dart';
 import 'settings_menu.dart';
 
@@ -30,9 +31,9 @@ class ReadingToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 57,
+    height: ReadingLayout.toolbarHeight(compact),
     child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 22),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 28),
       child: Row(
         children: [
           IconButton(

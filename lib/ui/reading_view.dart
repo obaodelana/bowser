@@ -4,6 +4,7 @@ import '../data/fixtures.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'theme.dart';
+import 'layout.dart';
 
 class ReadingView extends StatelessWidget {
   const ReadingView({super.key, required this.document, required this.compact});
@@ -17,23 +18,25 @@ class ReadingView extends StatelessWidget {
       child: SingleChildScrollView(
         primary: false,
         padding: EdgeInsets.fromLTRB(
-          compact ? 15 : 35,
-          42,
-          compact ? 15 : 35,
-          50,
+          ReadingLayout.pageGutter(compact),
+          compact ? 44 : 48,
+          ReadingLayout.pageGutter(compact),
+          60,
         ),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 650),
+            constraints: const BoxConstraints(
+              maxWidth: ReadingLayout.readingMeasure,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ChapterHeader(document: document, compact: compact),
-                const SizedBox(height: 35),
+                const SizedBox(height: 40),
                 ReadingSectionHeading(document.heading),
                 for (var i = 0; i < document.paragraphs.length; i++) ...[
                   if (document.commentary && i >= 2) ...[
-                    const SizedBox(height: 11),
+                    const SizedBox(height: 16),
                     ReadingSectionHeading(
                       i == 2
                           ? 'All things were made by him'
@@ -46,7 +49,7 @@ class ReadingView extends StatelessWidget {
                     compact: compact,
                   ),
                 ],
-                const SizedBox(height: 22),
+                const SizedBox(height: 28),
                 Text(
                   document.commentary
                       ? 'Illustrative commentary for layout preview, not a quotation from Matthew Henry. Final commentary content is not selected.'

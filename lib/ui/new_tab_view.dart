@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/fixtures.dart';
 import 'theme.dart';
+import 'layout.dart';
 import 'widgets/preview_search.dart';
 
 class NewTabView extends StatelessWidget {
@@ -19,8 +20,8 @@ class NewTabView extends StatelessWidget {
           child: Center(
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 15 : 40,
-                vertical: 40,
+                horizontal: ReadingLayout.pageGutter(compact),
+                vertical: 48,
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
@@ -34,7 +35,7 @@ class NewTabView extends StatelessWidget {
                       onPressed: () => _previewNotice(context),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(17, 5, 17, 28),
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
                       child: Text(
                         'Try John 1:1   or   “in the beginning”',
                         style: TextStyle(
@@ -45,7 +46,7 @@ class NewTabView extends StatelessWidget {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(left: 17, bottom: 10),
+                      padding: const EdgeInsets.only(left: 24, bottom: 16),
                       child: Text(
                         'REFERENCE',
                         style: TextStyle(
@@ -61,7 +62,7 @@ class NewTabView extends StatelessWidget {
                         onPressed: () => onSelect(id),
                       ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(17, 24, 17, 0),
+                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
                       child: Text(
                         'Search preview · choose a sample passage above.\nFull-text search is not connected.',
                         style: TextStyle(
@@ -110,7 +111,7 @@ class _SampleReference extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
       ),
       child: Row(
         children: [
@@ -119,7 +120,7 @@ class _SampleReference extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(document.title, style: const TextStyle(fontSize: 12)),
-                const SizedBox(height: 5),
+                const SizedBox(height: 7),
                 Text(
                   'King James Version',
                   style: TextStyle(fontSize: 10, color: p.muted),

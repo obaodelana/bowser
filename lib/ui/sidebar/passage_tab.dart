@@ -22,7 +22,7 @@ class PassageTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
         selected: selected,
         child: Container(
@@ -41,8 +41,8 @@ class PassageTab extends StatelessWidget {
             style: TextButton.styleFrom(
               alignment: Alignment.centerLeft,
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 11 : 13,
-                vertical: compact ? 13 : 15,
+                horizontal: compact ? 14 : 16,
+                vertical: compact ? 16 : 18,
               ),
             ),
             child: Column(
@@ -53,7 +53,7 @@ class PassageTab extends StatelessWidget {
                   style: TextStyle(fontSize: compact ? 11 : 12),
                 ),
                 if (pinned) ...[
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 7),
                   Text(
                     document.resource,
                     style: TextStyle(

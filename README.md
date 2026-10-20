@@ -17,7 +17,7 @@ flutter run -d chrome
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
 - At 700px and below, the sidebar is hidden. A toolbar panel button opens it
   full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
-  has a collapsible 205px sidebar, toggled with the same always-visible toolbar
+  has a collapsible 240px sidebar, toggled with the same always-visible toolbar
   icon. Its collapsed state survives window resizing (not reload). Shortcut hints
   remain desktop-only.
 
@@ -31,6 +31,7 @@ is in memory; reload resets the workspace. No backend or account is required.
 - `lib/data/fixtures.dart`: immutable preview documents and study spaces.
 - `lib/ui/shell_controller.dart`: small observable preview state.
 - `lib/ui/theme.dart`: Quiet reading palette and chrome styling.
+- `lib/ui/layout.dart`: shared sidebar, toolbar, page-gutter, and reading-measure dimensions.
 - `lib/ui/bowser_app.dart`: app lifecycle and theme selection.
 - `lib/ui/reading_shell.dart`: workspace composition and controller wiring.
 - `lib/ui/sidebar/`: passage tabs, tab groups, and study-space switcher.

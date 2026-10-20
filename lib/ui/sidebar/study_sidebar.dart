@@ -37,16 +37,16 @@ class StudySidebar extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          compact ? 7 : 12,
-          18,
-          compact ? 7 : 12,
-          16,
+          compact ? 12 : 16,
+          24,
+          compact ? 12 : 16,
+          20,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(12, compact ? 12 : 28, 8, 29),
+              padding: EdgeInsets.fromLTRB(16, compact ? 16 : 28, 12, 36),
               child: Text.rich(
                 TextSpan(
                   children: [
@@ -68,14 +68,14 @@ class StudySidebar extends StatelessWidget {
               onPressed: () => onSelect(null),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 15,
+                  horizontal: 14,
+                  vertical: 18,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(Icons.add, size: 17, color: p.muted),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
                       'New tab',
@@ -89,7 +89,7 @@ class StudySidebar extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 19),
+            const SizedBox(height: 24),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -105,8 +105,8 @@ class StudySidebar extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 18,
+                        horizontal: 12,
+                        vertical: 24,
                       ),
                       child: Divider(height: 1, color: p.line),
                     ),
@@ -122,7 +122,7 @@ class StudySidebar extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 24),
             StudySpaceSwitcher(
               compact: compact,
               spaces: spaces,
@@ -159,7 +159,7 @@ class _TabGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Row(
             children: [
               Text(

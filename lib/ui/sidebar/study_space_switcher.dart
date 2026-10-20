@@ -28,7 +28,7 @@ class StudySpaceSwitcher extends StatelessWidget {
       itemBuilder: (context) => [
         const PopupMenuItem<int>(
           enabled: false,
-          height: 65,
+          height: 76,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -47,7 +47,7 @@ class StudySpaceSwitcher extends StatelessWidget {
         for (var i = 0; i < spaces.length; i++)
           PopupMenuItem(
             value: i,
-            height: 58,
+            height: 64,
             child: Row(
               children: [
                 Expanded(
@@ -58,7 +58,7 @@ class StudySpaceSwitcher extends StatelessWidget {
                         spaces[i].name,
                         style: const TextStyle(fontSize: 11),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 7),
                       Text(
                         '${spaces[i].pinned.length} pinned · ${spaces[i].open.length} open',
                         style: TextStyle(color: p.muted, fontSize: 9),
@@ -72,11 +72,11 @@ class StudySpaceSwitcher extends StatelessWidget {
           ),
       ],
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
         child: Row(
           children: [
             StudySpaceIcon(size: compact ? 16 : 18, color: p.muted),
-            const SizedBox(width: 9),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,7 +85,7 @@ class StudySpaceSwitcher extends StatelessWidget {
                     'Study space',
                     style: TextStyle(fontSize: 9, color: p.muted),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 7),
                   Text(
                     spaces[selectedIndex].name,
                     maxLines: 1,
