@@ -26,8 +26,21 @@ is in memory; reload resets the workspace. No backend or account is required.
 - `lib/data/fixtures.dart`: immutable preview documents and study spaces.
 - `lib/ui/shell_controller.dart`: small observable preview state.
 - `lib/ui/theme.dart`: Quiet reading palette and chrome styling.
-- `lib/ui/bowser_app.dart`: application shell, sidebar, toolbar, and menus.
-- `lib/ui/reading_view.dart`: scripture/commentary and new-tab compositions.
+- `lib/ui/bowser_app.dart`: app lifecycle and theme selection.
+- `lib/ui/reading_shell.dart`: workspace composition and controller wiring.
+- `lib/ui/sidebar/`: passage tabs, tab groups, and study-space switcher.
+- `lib/ui/toolbar/`: toolbar, reference address, translation, and settings menus.
+- `lib/ui/reader/`: chapter header, section headings, and scripture paragraphs.
+- `lib/ui/widgets/`: reusable search and icon-button controls.
+- `lib/ui/reading_view.dart` and `new_tab_view.dart`: page compositions.
+
+Components accept data and callbacks instead of owning workspace state, so they
+can be developed and tested independently. The app owns the controller lifetime.
+
+The study-space icon's editable source is `assets/icons/study_space.svg`.
+`python3 tool/generate_study_space_icon.py` compiles it into committed Dart drawing
+commands. No SVG runtime parser, network request, or asset load is needed. Check
+the generated file with `python3 tool/generate_study_space_icon.py --check`.
 
 Flutter's canvas renderer does not inherit browser/system CSS fonts. The reading
 face is bundled **Gelasio**, a Georgia-compatible open font, so the literary

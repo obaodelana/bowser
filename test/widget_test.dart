@@ -1,5 +1,5 @@
 import 'package:bowser/ui/bowser_app.dart';
-import 'package:bowser/ui/reading_view.dart';
+import 'package:bowser/ui/widgets/preview_search.dart';
 import 'package:bowser/ui/study_space_icon.dart';
 import 'package:bowser/ui/shortcut_hint.dart';
 import 'package:flutter/material.dart';

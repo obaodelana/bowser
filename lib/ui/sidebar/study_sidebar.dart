@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+
+import '../../data/fixtures.dart';
+import '../shortcut_hint.dart';
+import '../theme.dart';
+import 'passage_tab.dart';
+import 'study_space_switcher.dart';
+
+class StudySidebar extends StatelessWidget {
+  const StudySidebar({
+    super.key,
+    required this.compact,
+    required this.space,
+    required this.spaces,
+    required this.selectedId,
+    required this.selectedSpaceIndex,
+    required this.onSelect,
+    required this.onSelectSpace,
+  });
+  final bool compact;
+  final StudySpace space;
+  final List<StudySpace> spaces;
+  final String? selectedId;
+  final int selectedSpaceIndex;
+  final ValueChanged<String?> onSelect;
+  final ValueChanged<int> onSelectSpace;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.sidebar,
+        border: Border(right: BorderSide(color: p.line)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          compact ? 7 : 12,
+          18,
+          compact ? 7 : 12,
+          16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(12, compact ? 12 : 28, 8, 29),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'bowser'),
+                    TextSpan(
+                      text: '.',
+                      style: TextStyle(color: p.muted),
+                    ),
+                  ],
+                ),
+                style: TextStyle(
+                  fontFamily: 'Reading',
+                  fontSize: compact ? 24 : 28,
+                  letterSpacing: -1.4,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => onSelect(null),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 15,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.add, size: 17, color: p.muted),
+                  const SizedBox(width: 9),
+                  const Expanded(
+                    child: Text(
+                      'New tab',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  if (!compact) ShortcutHint('${shortcutModifier(context)} T'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 19),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TabGroup(
+                      label: 'Pinned',
+                      ids: space.pinned,
+                      selectedId: selectedId,
+                      pinned: true,
+                      compact: compact,
+                      onSelect: onSelect,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 18,
+                      ),
+                      child: Divider(height: 1, color: p.line),
+                    ),
+                    _TabGroup(
+                      label: 'Open tabs',
+                      ids: space.open,
+                      selectedId: selectedId,
+                      pinned: false,
+                      compact: compact,
+                      onSelect: onSelect,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            StudySpaceSwitcher(
+              compact: compact,
+              spaces: spaces,
+              selectedIndex: selectedSpaceIndex,
+              onSelected: onSelectSpace,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TabGroup extends StatelessWidget {
+  const _TabGroup({
+    required this.label,
+    required this.ids,
+    required this.selectedId,
+    required this.pinned,
+    required this.compact,
+    required this.onSelect,
+  });
+  final String label;
+  final List<String> ids;
+  final String? selectedId;
+  final bool pinned;
+  final bool compact;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: p.muted,
+                  fontSize: 10,
+                  letterSpacing: .3,
+                ),
+              ),
+              const Spacer(),
+              if (pinned)
+                Icon(Icons.push_pin_outlined, size: 11, color: p.muted),
+            ],
+          ),
+        ),
+        for (final id in ids)
+          PassageTab(
+            document: documents[id]!,
+            selected: id == selectedId,
+            pinned: pinned,
+            compact: compact,
+            onPressed: () => onSelect(id),
+          ),
+      ],
+    );
+  }
+}

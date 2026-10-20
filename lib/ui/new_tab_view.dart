@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+
+import '../data/fixtures.dart';
+import 'theme.dart';
+import 'widgets/preview_search.dart';
+
+class NewTabView extends StatelessWidget {
+  const NewTabView({super.key, required this.onSelect, required this.compact});
+  final ValueChanged<String> onSelect;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 15 : 40,
+                vertical: 40,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PreviewSearch(
+                      compact: compact,
+                      newTab: true,
+                      onPressed: () => _previewNotice(context),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(17, 5, 17, 28),
+                      child: Text(
+                        'Try John 1:1   or   “in the beginning”',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: p.muted,
+                          height: 1.7,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 17, bottom: 10),
+                      child: Text(
+                        'REFERENCE',
+                        style: TextStyle(
+                          fontSize: 8,
+                          letterSpacing: 1.3,
+                          color: p.muted,
+                        ),
+                      ),
+                    ),
+                    for (final id in ['john', 'psalm', 'romans', 'genesis'])
+                      _SampleReference(
+                        document: documents[id]!,
+                        onPressed: () => onSelect(id),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(17, 24, 17, 0),
+                      child: Text(
+                        'Search preview · choose a sample passage above.\nFull-text search is not connected.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.8,
+                          color: p.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _previewNotice(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Search preview', style: TextStyle(fontSize: 18)),
+      content: const Text(
+        'Choose one of the sample passages to preview the reading layout. Passage lookup and full-text search are not connected.',
+        style: TextStyle(fontSize: 13, height: 1.6),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Got it'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SampleReference extends StatelessWidget {
+  const _SampleReference({required this.document, required this.onPressed});
+  final ReadingDocument document;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(document.title, style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 5),
+                Text(
+                  'King James Version',
+                  style: TextStyle(fontSize: 10, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.arrow_forward, size: 14, color: p.muted),
+        ],
+      ),
+    );
+  }
+}
