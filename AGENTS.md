@@ -27,4 +27,4 @@ Flutter web shell preview of the "Quiet reading" design direction (`DESIGN.md`, 
 
 - `README.md`'s Structure section predates the `lib/state/` and `lib/ui/config/` folders — trust the tree and this file over it.
 - Widget tests pump `ProviderScope(child: BowserApp())` at several viewport sizes, including a ≤700px compact state where the sidebar becomes a full-screen drawer; changes to layout/toolbar/panel must keep both breakpoint states passing.
-- State classes (`StudySessionState`, `ReadingHistoryState`-style smalls) validate at construction; a mid-rebuild throw surfaces as a widget-test failure, so prefer returning early in notifiers instead of constructing invalid states.
+- State classes (`StudySessionState` and friends) validate at construction and may throw; a mid-rebuild throw surfaces as a widget-test failure, so prefer returning early in notifiers (e.g. unknown ids) instead of constructing invalid states.
