@@ -92,7 +92,7 @@ class _ReadingArea extends ConsumerWidget {
     if (document == null) {
       return NewTabView(
         compact: compact,
-        onSelect: (id) => ref.read(readingHistoryProvider.notifier).select(id),
+        onSelect: (id) => ref.read(studySessionProvider.notifier).selectTab(id),
       );
     }
     return ReadingView(
@@ -100,7 +100,7 @@ class _ReadingArea extends ConsumerWidget {
       document: document,
       compact: compact,
       onOpenNewTab: () =>
-          ref.read(readingHistoryProvider.notifier).select(null),
+          ref.read(studySessionProvider.notifier).selectTab(null),
     );
   }
 }

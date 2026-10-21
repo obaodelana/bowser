@@ -24,11 +24,6 @@ class ReadingToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final document = ref.watch(documentProvider);
     final dark = ref.watch(darkModeProvider);
-    final history = ref.watch(
-      readingHistoryProvider.select(
-        (history) => (history.canGoBack, history.canGoForward),
-      ),
-    );
     return SizedBox(
       height: ReadingLayout.toolbarHeight(compact),
       child: Padding(
@@ -49,19 +44,12 @@ class ReadingToolbar extends ConsumerWidget {
               ),
             ),
             if (!compact) ...[
-              QuietIconButton(
-                label: 'Back',
-                icon: Icons.arrow_back,
-                onPressed: history.$1
-                    ? () => ref.read(readingHistoryProvider.notifier).back()
-                    : null,
-              ),
-              QuietIconButton(
+              // Reserved for per-tab location history. The tab model already
+              // has immutable locations; stacks of them power these later.
+              const QuietIconButton(label: 'Back', icon: Icons.arrow_back),
+              const QuietIconButton(
                 label: 'Forward',
                 icon: Icons.arrow_forward,
-                onPressed: history.$2
-                    ? () => ref.read(readingHistoryProvider.notifier).forward()
-                    : null,
               ),
             ],
             Expanded(

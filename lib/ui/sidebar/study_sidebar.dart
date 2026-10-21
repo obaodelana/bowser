@@ -8,8 +8,8 @@ import '../shell_state.dart';
 import 'passage_tab.dart';
 import 'study_space_switcher.dart';
 
-/// Watches the session and reading history directly. [onAfterNavigate] lets a
-/// mobile panel close itself after any selection; the desktop sidebar omits it.
+/// Watches the session directly. [onAfterNavigate] lets a mobile panel close
+/// itself after any selection; the desktop sidebar omits it.
 class StudySidebar extends ConsumerWidget {
   const StudySidebar({
     super.key,
@@ -22,7 +22,7 @@ class StudySidebar extends ConsumerWidget {
   final VoidCallback? onAfterNavigate;
 
   void _openTab(WidgetRef ref, String? id) {
-    ref.read(readingHistoryProvider.notifier).select(id);
+    ref.read(studySessionProvider.notifier).selectTab(id);
     onAfterNavigate?.call();
   }
 
@@ -36,9 +36,6 @@ class StudySidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ReadingPalette.of(context);
     final session = ref.watch(studySessionProvider);
-    final selectedId = ref.watch(
-      readingHistoryProvider.select((history) => history.current),
-    );
     final space = session.space;
     final selectedIndex = session.spaces.indexWhere(
       (candidate) => candidate.id == session.activeSpaceId,
@@ -111,7 +108,7 @@ class StudySidebar extends ConsumerWidget {
                     _TabGroup(
                       label: 'Pinned',
                       tabs: space.pinnedTabs.toList(),
-                      selectedId: selectedId,
+                      selectedId: space.activeTabId,
                       pinned: true,
                       compact: compact,
                       onSelect: (id) => _openTab(ref, id),
@@ -126,7 +123,7 @@ class StudySidebar extends ConsumerWidget {
                     _TabGroup(
                       label: 'Open tabs',
                       tabs: space.openTabs.toList(),
-                      selectedId: selectedId,
+                      selectedId: space.activeTabId,
                       pinned: false,
                       compact: compact,
                       onSelect: (id) => _openTab(ref, id),

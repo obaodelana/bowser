@@ -103,7 +103,7 @@ void main() {
     await tester.tap(find.text('Psalm 23').first);
     await tester.pumpAndSettle();
     expect(find.text('A Psalm of David'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.text('John 1').first);
     await tester.pumpAndSettle();
     expect(find.text('The Word made flesh'), findsOneWidget);
     await tester.tap(find.text('Matthew Henry'));
