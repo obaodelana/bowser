@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../data/fixtures.dart';
-import '../domain/models/tab_page.dart';
+import '../state/shell_state.dart';
 import 'config/theme.dart';
 import 'config/layout.dart';
 import 'widgets/preview_search.dart';
 
 class NewTabView extends StatelessWidget {
-  const NewTabView({super.key, required this.onSelect, required this.compact});
-  final ValueChanged<String> onSelect;
+  const NewTabView({
+    super.key,
+    required this.destinations,
+    required this.onSelect,
+    required this.compact,
+  });
+  final List<TabDestination> destinations;
+  final ValueChanged<TabDestination> onSelect;
   final bool compact;
 
   @override
@@ -57,10 +62,10 @@ class NewTabView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (final id in ['john', 'psalm', 'romans', 'genesis'])
-                      _SampleReference(
-                        page: pages[id]!,
-                        onPressed: () => onSelect(id),
+                    for (final destination in destinations)
+                      _ReferenceEntry(
+                        destination: destination,
+                        onPressed: () => onSelect(destination),
                       ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
@@ -101,9 +106,9 @@ class NewTabView extends StatelessWidget {
   );
 }
 
-class _SampleReference extends StatelessWidget {
-  const _SampleReference({required this.page, required this.onPressed});
-  final TabPage page;
+class _ReferenceEntry extends StatelessWidget {
+  const _ReferenceEntry({required this.destination, required this.onPressed});
+  final TabDestination destination;
   final VoidCallback onPressed;
 
   @override
@@ -120,10 +125,13 @@ class _SampleReference extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(page.title, style: const TextStyle(fontSize: 12)),
+                Text(
+                  destination.page.title,
+                  style: const TextStyle(fontSize: 12),
+                ),
                 const SizedBox(height: 7),
                 Text(
-                  'King James Version',
+                  destination.resourceName,
                   style: TextStyle(fontSize: 10, color: p.muted),
                 ),
               ],

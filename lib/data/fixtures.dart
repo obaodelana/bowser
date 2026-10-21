@@ -1,14 +1,89 @@
 import '../domain/models/page_store.dart';
 import '../domain/models/passage.dart';
+import '../domain/models/study_library.dart';
 import '../domain/models/study_space.dart';
 import '../domain/models/study_tab.dart';
 import '../domain/models/tab_page.dart';
 
 /// Preview-only resource metadata: sidebar name and attribution line.
-const fixtureResources = <String, ({String name, String blurb})>{
+const _fixtureResources = <String, ({String name, String blurb})>{
   'kjv': (name: 'King James Version', blurb: 'King James Version'),
   'matthew-henry': (name: 'Matthew Henry', blurb: 'Commentary on John 1'),
 };
+
+/// Tabs the reference menu offers to open, in menu order. The tab carried by
+/// a link is added to the current space as-is; spaces are never searched to
+/// resolve one.
+const fixtureLinkTabs = <StudyTab>[
+  _johnTab,
+  _psalmTab,
+  _romansTab,
+  _genesisTab,
+];
+
+const _johnTab = BibleTab(
+  id: 'john',
+  resourceId: 'kjv',
+  isPinned: true,
+  location: BibleLocation(bookId: 'john', chapter: 1),
+);
+const _psalmTab = BibleTab(
+  id: 'psalm',
+  resourceId: 'kjv',
+  isPinned: true,
+  location: BibleLocation(bookId: 'psalms', chapter: 23),
+);
+const _commentaryTab = CommentaryTab(
+  id: 'commentary',
+  resourceId: 'matthew-henry',
+  isPinned: true,
+  location: CommentaryLocation(entryId: 'john-1-1-5'),
+);
+const _romansTab = BibleTab(
+  id: 'romans',
+  resourceId: 'kjv',
+  location: BibleLocation(bookId: 'romans', chapter: 8),
+);
+const _genesisTab = BibleTab(
+  id: 'genesis',
+  resourceId: 'kjv',
+  location: BibleLocation(bookId: 'genesis', chapter: 1),
+);
+
+final fixtureSpaces = List<StudySpace>.unmodifiable([
+  StudySpace(
+    id: 'gospel-of-john',
+    name: 'Gospel of John',
+    tabs: [_johnTab, _psalmTab, _commentaryTab, _romansTab, _genesisTab],
+    activeTabId: 'john',
+  ),
+  StudySpace(
+    id: 'psalms-and-prayer',
+    name: 'Psalms & prayer',
+    tabs: [_psalmTab],
+    activeTabId: 'psalm',
+  ),
+  StudySpace(
+    id: 'beginnings',
+    name: 'Beginnings',
+    // Pin state belongs to the tab as held by a space, so these are this
+    // space's own definitions rather than the link tabs above.
+    tabs: const [
+      BibleTab(
+        id: 'genesis',
+        resourceId: 'kjv',
+        isPinned: true,
+        location: BibleLocation(bookId: 'genesis', chapter: 1),
+      ),
+      BibleTab(
+        id: 'john',
+        resourceId: 'kjv',
+        location: BibleLocation(bookId: 'john', chapter: 1),
+      ),
+    ],
+    activeTabId: 'genesis',
+  ),
+]);
 
 Passage _verse(int number, String text, {String? heading}) =>
     Passage(verseStart: number, verseEnd: number, text: text, heading: heading);
@@ -199,70 +274,6 @@ final pages = <String, TabPage>{
   ),
 };
 
-const fixtureTabs = <StudyTab>[
-  BibleTab(
-    id: 'john',
-    resourceId: 'kjv',
-    isPinned: true,
-    location: BibleLocation(bookId: 'john', chapter: 1),
-  ),
-  BibleTab(
-    id: 'psalm',
-    resourceId: 'kjv',
-    isPinned: true,
-    location: BibleLocation(bookId: 'psalms', chapter: 23),
-  ),
-  CommentaryTab(
-    id: 'commentary',
-    resourceId: 'matthew-henry',
-    isPinned: true,
-    location: CommentaryLocation(entryId: 'john-1-1-5'),
-  ),
-  BibleTab(
-    id: 'romans',
-    resourceId: 'kjv',
-    location: BibleLocation(bookId: 'romans', chapter: 8),
-  ),
-  BibleTab(
-    id: 'genesis',
-    resourceId: 'kjv',
-    location: BibleLocation(bookId: 'genesis', chapter: 1),
-  ),
-];
-
-final fixtureSpaces = List<StudySpace>.unmodifiable([
-  StudySpace(
-    id: 'gospel-of-john',
-    name: 'Gospel of John',
-    tabs: fixtureTabs,
-    activeTabId: 'john',
-  ),
-  StudySpace(
-    id: 'psalms-and-prayer',
-    name: 'Psalms & prayer',
-    tabs: [fixtureTabs[1]],
-    activeTabId: 'psalm',
-  ),
-  StudySpace(
-    id: 'beginnings',
-    name: 'Beginnings',
-    tabs: const [
-      BibleTab(
-        id: 'genesis',
-        resourceId: 'kjv',
-        isPinned: true,
-        location: BibleLocation(bookId: 'genesis', chapter: 1),
-      ),
-      BibleTab(
-        id: 'john',
-        resourceId: 'kjv',
-        location: BibleLocation(bookId: 'john', chapter: 1),
-      ),
-    ],
-    activeTabId: 'genesis',
-  ),
-]);
-
 /// Preview-only resolution. Tabs never know where or how content is loaded.
 const FixturePageStore fixturePageStore = FixturePageStore();
 
@@ -291,8 +302,22 @@ final class FixturePageStore implements PageStore {
     };
     return pages[id];
   }
+
+  @override
+  ({String name, String blurb})? resource(String resourceId) =>
+      _fixtureResources[resourceId];
 }
 
 /// Null-tab convenience for provider wiring and tests.
 TabPage? fixturePageFor(StudyTab? tab) =>
     tab == null ? null : fixturePageStore.pageFor(tab);
+
+/// The preview study library: bundled spaces served as snapshots.
+const FixtureLibrary fixtureLibrary = FixtureLibrary();
+
+final class FixtureLibrary implements StudyLibrary {
+  const FixtureLibrary();
+
+  @override
+  List<StudySpace> spaces() => fixtureSpaces;
+}

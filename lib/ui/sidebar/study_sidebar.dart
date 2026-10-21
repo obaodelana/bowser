@@ -146,7 +146,7 @@ class StudySidebar extends ConsumerWidget {
   }
 }
 
-class _TabGroup extends StatelessWidget {
+class _TabGroup extends ConsumerWidget {
   const _TabGroup({
     required this.label,
     required this.tabs,
@@ -163,8 +163,9 @@ class _TabGroup extends StatelessWidget {
   final ValueChanged<String> onSelect;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = ReadingPalette.of(context);
+    final summaries = ref.watch(tabSummariesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -188,7 +189,8 @@ class _TabGroup extends StatelessWidget {
         ),
         for (final tab in tabs)
           PassageTab(
-            tab: tab,
+            title: summaries[tab.id]?.title ?? tab.id,
+            attribution: summaries[tab.id]?.attribution,
             selected: tab.id == selectedId,
             compact: compact,
             onPressed: () => onSelect(tab.id),

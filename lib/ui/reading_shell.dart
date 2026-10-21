@@ -93,7 +93,9 @@ class _ReadingArea extends ConsumerWidget {
     if (page == null) {
       return NewTabView(
         compact: compact,
-        onSelect: (id) => ref.read(studySessionProvider.notifier).selectTab(id),
+        destinations: ref.watch(tabDestinationsProvider),
+        onSelect: (destination) =>
+            ref.read(studySessionProvider.notifier).openTab(destination.tab),
       );
     }
     return ReadingView(

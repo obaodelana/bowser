@@ -9,4 +9,8 @@ import 'tab_page.dart';
 /// know where or how content is loaded.
 abstract interface class PageStore {
   TabPage? pageFor(StudyTab tab);
+
+  /// Display metadata for the resource a tab refers to: the sidebar name and
+  /// the attribution line. Null for an unknown resource id.
+  ({String name, String blurb})? resource(String resourceId);
 }

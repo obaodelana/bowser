@@ -29,11 +29,11 @@ void main() {
     expect(fresh.read(activeSpaceProvider).activeTabId, 'john');
   });
 
-  test('sample links open through the session of the current space', () {
+  test('reference links open into the current space only', () {
     final container = ProviderContainer.test();
     final session = container.read(studySessionProvider.notifier);
     session.selectSpace('psalms-and-prayer');
-    session.selectTab('genesis');
+    session.openTab(fixtureLinkTabs[3]);
     expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.id), [
       'psalm',
       'genesis',
@@ -43,6 +43,31 @@ void main() {
 
     session.selectTab('missing');
     expect(container.read(activeSpaceProvider).activeTabId, 'genesis');
+
+    // The other spaces are untouched by the link-open.
+    session.selectSpace('gospel-of-john');
+    expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.id), [
+      'john',
+      'psalm',
+      'commentary',
+      'romans',
+      'genesis',
+    ]);
+    expect(container.read(activeSpaceProvider).activeTabId, 'john');
+  });
+
+  test('the reference menu serves link tabs resolved to destinations', () {
+    final container = ProviderContainer.test();
+    expect(
+      container
+          .read(tabDestinationsProvider)
+          .map((destination) => destination.tab.id),
+      ['john', 'psalm', 'romans', 'genesis'],
+    );
+    expect(
+      container.read(tabDestinationsProvider).first.resourceName,
+      'King James Version',
+    );
   });
 
   test('theme toggles', () {

@@ -1,4 +1,5 @@
 import 'package:bowser/data/fixtures.dart';
+import 'package:bowser/domain/models/study_library.dart';
 import 'package:bowser/domain/models/study_space.dart';
 import 'package:bowser/domain/models/study_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +127,24 @@ void main() {
     expect(() => opened.selectTab('unknown'), throwsArgumentError);
     expect(opened.selectTab(commentary.id), same(opened));
     expect(opened.selectTab(null).activeTabId, isNull);
+  });
+
+  test('the page store exposes resource metadata', () {
+    expect(fixturePageStore.resource('kjv')?.name, 'King James Version');
+    expect(
+      fixturePageStore.resource('matthew-henry')?.blurb,
+      'Commentary on John 1',
+    );
+    expect(fixturePageStore.resource('unknown'), isNull);
+  });
+
+  test('the library serves the session its spaces in switcher order', () {
+    final StudyLibrary library = fixtureLibrary;
+    expect(library.spaces().map((space) => space.id), [
+      'gospel-of-john',
+      'psalms-and-prayer',
+      'beginnings',
+    ]);
   });
 
   test('fixture resolution uses resource and location, not tab identity', () {
