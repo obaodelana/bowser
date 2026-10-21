@@ -11,7 +11,10 @@ class ScriptureParagraph extends StatelessWidget {
   });
   final String text;
   final bool compact;
-  final int? verse;
+
+  /// The verse label shown before the text: a bare verse number, or the
+  /// `start–end` range for a passage whose text spans multiple verses.
+  final String? verse;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +37,7 @@ class ScriptureParagraph extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 6, right: 7),
                   child: Text(
-                    '$verse',
+                    verse!,
                     style: TextStyle(
                       fontFamily: 'Chrome',
                       fontSize: 9,

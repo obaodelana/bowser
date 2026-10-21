@@ -109,6 +109,10 @@ void main() {
     await tester.tap(find.text('Matthew Henry'));
     await tester.pumpAndSettle();
     expect(find.text('The eternal Word'), findsOneWidget);
+    // Commentary passages span verses, so the verse slot shows their range.
+    expect(find.text('1–2'), findsNWidgets(2));
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('4–5'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

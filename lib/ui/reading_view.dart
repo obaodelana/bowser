@@ -54,11 +54,9 @@ class ReadingView extends StatelessWidget {
                         ],
                         ScriptureParagraph(
                           text: passage.text,
-                          verse:
-                              isCommentary ||
-                                  passage.verseStart != passage.verseEnd
-                              ? null
-                              : passage.verseStart,
+                          verse: passage.verseStart == passage.verseEnd
+                              ? '${passage.verseStart}'
+                              : '${passage.verseStart}–${passage.verseEnd}',
                           compact: compact,
                         ),
                       ],
