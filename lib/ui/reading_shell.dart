@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'new_tab_view.dart';
 import 'config/layout.dart';
 import 'reading_view.dart';
+import '../domain/models/study_tab.dart';
 import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
@@ -87,9 +88,9 @@ class _ReadingArea extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final document = ref.watch(documentProvider);
+    final page = ref.watch(pageProvider);
     final tab = ref.watch(activeTabProvider);
-    if (document == null) {
+    if (page == null) {
       return NewTabView(
         compact: compact,
         onSelect: (id) => ref.read(studySessionProvider.notifier).selectTab(id),
@@ -97,7 +98,8 @@ class _ReadingArea extends ConsumerWidget {
     }
     return ReadingView(
       key: ValueKey(tab?.id),
-      document: document,
+      page: page,
+      isCommentary: tab is CommentaryTab,
       compact: compact,
       onOpenNewTab: () =>
           ref.read(studySessionProvider.notifier).selectTab(null),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/fixtures.dart';
+import '../domain/models/tab_page.dart';
 import 'config/theme.dart';
 import 'config/layout.dart';
 import 'widgets/preview_search.dart';
@@ -58,7 +59,7 @@ class NewTabView extends StatelessWidget {
                     ),
                     for (final id in ['john', 'psalm', 'romans', 'genesis'])
                       _SampleReference(
-                        document: documents[id]!,
+                        page: pages[id]!,
                         onPressed: () => onSelect(id),
                       ),
                     Padding(
@@ -101,8 +102,8 @@ class NewTabView extends StatelessWidget {
 }
 
 class _SampleReference extends StatelessWidget {
-  const _SampleReference({required this.document, required this.onPressed});
-  final ReadingDocument document;
+  const _SampleReference({required this.page, required this.onPressed});
+  final TabPage page;
   final VoidCallback onPressed;
 
   @override
@@ -119,7 +120,7 @@ class _SampleReference extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(document.title, style: const TextStyle(fontSize: 12)),
+                Text(page.title, style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 7),
                 Text(
                   'King James Version',

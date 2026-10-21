@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../data/fixtures.dart';
+import '../../domain/models/tab_page.dart';
 import '../config/theme.dart';
 import '../widgets/quiet_icon_button.dart';
 
 class ChapterHeader extends StatelessWidget {
-  const ChapterHeader({
-    super.key,
-    required this.document,
-    required this.compact,
-  });
-  final ReadingDocument document;
+  const ChapterHeader({super.key, required this.page, required this.compact});
+  final TabPage page;
   final bool compact;
 
   @override
@@ -47,23 +43,25 @@ class ChapterHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 48),
-        Text(
-          document.kicker.toUpperCase(),
-          style: TextStyle(
-            fontSize: compact ? 8 : 10,
-            letterSpacing: 1.7,
-            color: p.muted,
-            height: 1.6,
+        if (page.subtitle case final subtitle?) ...[
+          Text(
+            subtitle.toUpperCase(),
+            style: TextStyle(
+              fontSize: compact ? 8 : 10,
+              letterSpacing: 1.7,
+              color: p.muted,
+              height: 1.6,
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ],
         Row(
           children: [
             Expanded(
               child: Semantics(
                 header: true,
                 child: Text(
-                  document.title,
+                  page.title,
                   style: TextStyle(
                     fontFamily: 'Reading',
                     fontSize: compact ? 36 : 48,

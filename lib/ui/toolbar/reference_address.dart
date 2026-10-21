@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 
-import '../../data/fixtures.dart';
+import '../../domain/models/study_tab.dart';
+import '../../domain/models/tab_page.dart';
 import '../config/theme.dart';
 import 'translation_selector.dart';
 
 class ReferenceAddress extends StatelessWidget {
   const ReferenceAddress({
     super.key,
-    required this.document,
+    required this.tab,
+    required this.page,
     required this.compact,
   });
-  final ReadingDocument? document;
+  final StudyTab? tab;
+  final TabPage? page;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
-    final doc = document;
+    final page = this.page;
+    final isCommentary = tab is CommentaryTab;
     return LayoutBuilder(
       builder: (context, constraints) {
         final short = constraints.maxWidth < 340;
@@ -25,20 +29,16 @@ class ReferenceAddress extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                doc == null
-                    ? 'New tab'
-                    : doc.commentary
-                    ? 'John 1'
-                    : doc.title,
+                page == null ? 'New tab' : page.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: compact ? 10 : 11,
-                  color: doc == null ? p.muted : p.ink,
+                  color: page == null ? p.muted : p.ink,
                 ),
               ),
             ),
-            if (doc != null && !doc.commentary) ...[
+            if (page != null && !isCommentary) ...[
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: short ? 3 : 13),
                 child: Text(
@@ -48,7 +48,7 @@ class ReferenceAddress extends StatelessWidget {
               ),
               TranslationSelector(short: short, compact: compact),
             ],
-            if (doc != null && doc.commentary && !short) ...[
+            if (page != null && isCommentary && !short) ...[
               Text('   /   ', style: TextStyle(color: p.muted, fontSize: 11)),
               Flexible(
                 child: Text(

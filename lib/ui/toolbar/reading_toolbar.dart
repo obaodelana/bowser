@@ -22,7 +22,8 @@ class ReadingToolbar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final document = ref.watch(documentProvider);
+    final page = ref.watch(pageProvider);
+    final tab = ref.watch(activeTabProvider);
     final dark = ref.watch(darkModeProvider);
     return SizedBox(
       height: ReadingLayout.toolbarHeight(compact),
@@ -53,7 +54,7 @@ class ReadingToolbar extends ConsumerWidget {
               ),
             ],
             Expanded(
-              child: ReferenceAddress(document: document, compact: compact),
+              child: ReferenceAddress(tab: tab, page: page, compact: compact),
             ),
             if (!compact)
               const QuietIconButton(

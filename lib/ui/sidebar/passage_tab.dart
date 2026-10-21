@@ -20,7 +20,12 @@ class PassageTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
-    final document = fixtureDocumentFor(tab);
+    final page = fixturePageFor(tab);
+    final resource = fixtureResources[tab.resourceId];
+    final fallbackTitle = switch (tab) {
+      CommentaryTab() => resource?.name,
+      _ => page?.title,
+    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
@@ -49,13 +54,13 @@ class PassageTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tab.title ?? document?.tabTitle ?? 'Search',
+                  tab.title ?? fallbackTitle ?? 'Search',
                   style: TextStyle(fontSize: compact ? 11 : 12),
                 ),
-                if (tab.isPinned && document != null) ...[
+                if (tab.isPinned && resource != null) ...[
                   const SizedBox(height: 7),
                   Text(
-                    document.resource,
+                    resource.blurb,
                     style: TextStyle(
                       fontSize: compact ? 9 : 10,
                       color: p.muted,

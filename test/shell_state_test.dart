@@ -9,11 +9,11 @@ void main() {
     container.read(studySessionProvider.notifier).selectTab('commentary');
     expect(container.read(activeSpaceProvider).activeTabId, 'commentary');
     expect(container.read(activeTabProvider)?.title, isNull);
-    expect(container.read(documentProvider), same(documents['commentary']));
+    expect(container.read(pageProvider), same(pages['commentary']));
 
     container.read(studySessionProvider.notifier).selectTab(null);
     expect(container.read(activeTabProvider), isNull);
-    expect(container.read(documentProvider), isNull);
+    expect(container.read(pageProvider), isNull);
   });
 
   test('switching spaces preserves each space active tab in memory only', () {
@@ -39,7 +39,7 @@ void main() {
       'genesis',
     ]);
     expect(container.read(activeSpaceProvider).activeTabId, 'genesis');
-    expect(container.read(documentProvider)?.heading, 'The beginning');
+    expect(container.read(pageProvider)?.title, 'Genesis 1');
 
     session.selectTab('missing');
     expect(container.read(activeSpaceProvider).activeTabId, 'genesis');

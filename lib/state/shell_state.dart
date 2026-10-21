@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/fixtures.dart';
 import '../domain/models/study_space.dart';
 import '../domain/models/study_tab.dart';
+import '../domain/models/tab_page.dart';
 
 /// Whether the reading shell uses the dark theme.
 class DarkMode extends Notifier<bool> {
@@ -88,6 +89,6 @@ final activeTabProvider = Provider<StudyTab?>(
   (ref) => ref.watch(activeSpaceProvider).activeTab,
 );
 
-final documentProvider = Provider<ReadingDocument?>(
-  (ref) => fixtureDocumentFor(ref.watch(activeTabProvider)),
+final pageProvider = Provider<TabPage?>(
+  (ref) => fixturePageFor(ref.watch(activeTabProvider)),
 );

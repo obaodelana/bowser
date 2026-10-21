@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/fixtures.dart';
+import '../domain/models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'widgets/preview_search.dart';
@@ -10,11 +10,15 @@ import 'config/layout.dart';
 class ReadingView extends StatelessWidget {
   const ReadingView({
     super.key,
-    required this.document,
+    required this.page,
+    required this.isCommentary,
     required this.compact,
     required this.onOpenNewTab,
   });
-  final ReadingDocument document;
+  final TabPage page;
+
+  /// Rendering policy supplied by the active tab's kind, not by the page.
+  final bool isCommentary;
   final bool compact;
   final VoidCallback onOpenNewTab;
 
@@ -41,27 +45,26 @@ class ReadingView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ChapterHeader(document: document, compact: compact),
+                      ChapterHeader(page: page, compact: compact),
                       const SizedBox(height: 40),
-                      ReadingSectionHeading(document.heading),
-                      for (var i = 0; i < document.paragraphs.length; i++) ...[
-                        if (document.commentary && i >= 2) ...[
-                          const SizedBox(height: 16),
-                          ReadingSectionHeading(
-                            i == 2
-                                ? 'All things were made by him'
-                                : 'The light of men',
-                          ),
+                      for (final (index, passage) in page.passages.indexed) ...[
+                        if (passage.heading case final heading?) ...[
+                          if (index > 0) const SizedBox(height: 16),
+                          ReadingSectionHeading(heading),
                         ],
                         ScriptureParagraph(
-                          text: document.paragraphs[i],
-                          verse: document.commentary ? null : i + 1,
+                          text: passage.text,
+                          verse:
+                              isCommentary ||
+                                  passage.verseStart != passage.verseEnd
+                              ? null
+                              : passage.verseStart,
                           compact: compact,
                         ),
                       ],
                       const SizedBox(height: 28),
                       Text(
-                        document.commentary
+                        isCommentary
                             ? 'Illustrative commentary for layout preview, not a quotation from Matthew Henry. Final commentary content is not selected.'
                             : 'King James Version · Excerpt for visual preview.\nScripture text in the public domain in the United States.\nSection headings are illustrative editorial labels.',
                         style: TextStyle(

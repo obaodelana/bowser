@@ -144,10 +144,10 @@ void main() {
   });
 
   test('fixture resolution uses resource and location, not tab identity', () {
-    expect(fixtureDocumentFor(bible), same(documents['john']));
-    expect(fixtureDocumentFor(commentary), same(documents['commentary']));
+    expect(fixturePageFor(bible), same(pages['john']));
+    expect(fixturePageFor(commentary), same(pages['commentary']));
     expect(
-      fixtureDocumentFor(
+      fixturePageFor(
         const BibleTab(
           id: 'john',
           resourceId: 'unknown',
