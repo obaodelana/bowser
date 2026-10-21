@@ -3,7 +3,8 @@ import 'passage.dart';
 /// The rendered content of a tab: a titled page made of passages.
 ///
 /// A page carries content only; which tab resolves to it, and how, is decided
-/// outside the domain. Chapters, commentary entries, and notes are all pages.
+/// outside the domain — see `PageStore` for that seam (implementations live
+/// in the data layer). Chapters, commentary entries, and notes are all pages.
 final class TabPage {
   TabPage({required this.title, this.subtitle, required List<Passage> passages})
     : passages = List.unmodifiable(passages);

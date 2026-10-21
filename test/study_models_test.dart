@@ -157,4 +157,20 @@ void main() {
       isNull,
     );
   });
+
+  test('the page store is the retrieval seam for the same resolution', () {
+    expect(fixturePageStore.pageFor(commentary), same(pages['commentary']));
+    expect(fixturePageStore.pageFor(bible), same(pages['john']));
+    expect(
+      fixturePageStore.pageFor(
+        const BibleTab(
+          id: 'john',
+          resourceId: 'kjv',
+          location: BibleLocation(bookId: 'john', chapter: 2),
+        ),
+      ),
+      isNull,
+      reason: 'an unresolvable reference yields null',
+    );
+  });
 }

@@ -1,3 +1,4 @@
+import '../domain/models/page_store.dart';
 import '../domain/models/passage.dart';
 import '../domain/models/study_space.dart';
 import '../domain/models/study_tab.dart';
@@ -263,24 +264,35 @@ final fixtureSpaces = List<StudySpace>.unmodifiable([
 ]);
 
 /// Preview-only resolution. Tabs never know where or how content is loaded.
-TabPage? fixturePageFor(StudyTab? tab) {
-  final id = switch (tab) {
-    BibleTab(resourceId: 'kjv', location: final location) => switch ((
-      location.bookId,
-      location.chapter,
-    )) {
-      ('john', 1) => 'john',
-      ('psalms', 23) => 'psalm',
-      ('romans', 8) => 'romans',
-      ('genesis', 1) => 'genesis',
+const FixturePageStore fixturePageStore = FixturePageStore();
+
+final class FixturePageStore implements PageStore {
+  const FixturePageStore();
+
+  @override
+  TabPage? pageFor(StudyTab tab) {
+    final id = switch (tab) {
+      BibleTab(resourceId: 'kjv', location: final location) => switch ((
+        location.bookId,
+        location.chapter,
+      )) {
+        ('john', 1) => 'john',
+        ('psalms', 23) => 'psalm',
+        ('romans', 8) => 'romans',
+        ('genesis', 1) => 'genesis',
+        _ => null,
+      },
+      CommentaryTab(
+        resourceId: 'matthew-henry',
+        location: CommentaryLocation(entryId: 'john-1-1-5'),
+      ) =>
+        'commentary',
       _ => null,
-    },
-    CommentaryTab(
-      resourceId: 'matthew-henry',
-      location: CommentaryLocation(entryId: 'john-1-1-5'),
-    ) =>
-      'commentary',
-    _ => null,
-  };
-  return pages[id];
+    };
+    return pages[id];
+  }
 }
+
+/// Null-tab convenience for provider wiring and tests.
+TabPage? fixturePageFor(StudyTab? tab) =>
+    tab == null ? null : fixturePageStore.pageFor(tab);

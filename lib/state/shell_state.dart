@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/fixtures.dart';
+import '../domain/models/page_store.dart';
 import '../domain/models/study_space.dart';
 import '../domain/models/study_tab.dart';
 import '../domain/models/tab_page.dart';
@@ -89,6 +90,11 @@ final activeTabProvider = Provider<StudyTab?>(
   (ref) => ref.watch(activeSpaceProvider).activeTab,
 );
 
-final pageProvider = Provider<TabPage?>(
-  (ref) => fixturePageFor(ref.watch(activeTabProvider)),
-);
+/// The one place to swap preview retrieval for the real mechanism.
+final pageStoreProvider = Provider<PageStore>((ref) => fixturePageStore);
+
+final pageProvider = Provider<TabPage?>((ref) {
+  final tab = ref.watch(activeTabProvider);
+  if (tab == null) return null;
+  return ref.watch(pageStoreProvider).pageFor(tab);
+});
