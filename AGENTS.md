@@ -11,9 +11,9 @@ Flutter web shell preview of the "Quiet reading" design direction (`DESIGN.md`, 
 
 ## Architecture (imports point downward in this order)
 
-1. `lib/domain/models/` — `StudySpace`, sealed `StudyTab` (`BibleTab`/`CommentaryTab`/`SearchTab`), sealed `Location` anchors. Constructors *enforce invariants with `ArgumentError`* (unique tab ids, active ids must belong, non-negative offsets) — tests depend on that. All classes are immutable; mutation goes through out-of-place copies (`StudySpace.addTab`/`removeTab`/`selectTab`).
-2. `lib/data/fixtures.dart` — preview documents and sessions plus `fixtureDocumentFor()`, the only place that resolves a tab to content. Tabs carry references (`resourceId` + a `Location` anchor), never scripture text or retrieval logic.
-3. `lib/state/shell_state.dart` — Riverpod 3 **manual providers** (no codegen, no riverpod_lint): `studySessionProvider`, `darkModeProvider`, derived `activeSpaceProvider` → `activeTabProvider` → `documentProvider`. Notifiers are keep-alive and state is intentionally in memory only (reload resets; persistence is out of preview scope).
+1. `lib/domain/models/` — `StudySpace`, sealed `StudyTab` (`BibleTab`/`CommentaryTab`) with sealed `Location` anchors, the content primitives `Passage`/`TabPage`, and the `PageStore` retrieval seam. Constructors *enforce invariants with `ArgumentError`* (unique tab ids, active ids must belong, non-negative offsets) — tests depend on that. All classes are immutable; mutation goes through out-of-place copies (`StudySpace.addTab`/`removeTab`/`selectTab`).
+2. `lib/data/fixtures.dart` — preview pages (`pages`, `fixtureResources`) and sessions plus `FixturePageStore.pageFor()`, the only place that resolves a tab to content. Tabs carry references (`resourceId` + a `Location` anchor), never scripture text or retrieval logic.
+3. `lib/state/shell_state.dart` — Riverpod 3 **manual providers** (no codegen, no riverpod_lint): `studySessionProvider`, `darkModeProvider`, derived `activeSpaceProvider` → `activeTabProvider` → `pageStoreProvider` → `pageProvider`. Notifiers are keep-alive and state is intentionally in memory only (reload resets; persistence is out of preview scope).
 4. `lib/ui/` — widgets only. Dumb widgets take data + callbacks; `ConsumerWidget`s watch narrow slices (`ref.watch(provider.select(...))`) so restarts and rebuilds stay local. Shared config (`ReadingPalette`, `ReadingLayout`) is in `lib/ui/config/`.
 
 ## Things not to "fix"

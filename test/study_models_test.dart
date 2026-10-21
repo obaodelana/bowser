@@ -44,18 +44,6 @@ void main() {
     expect(bible.location.characterOffset, 12);
     expect(commentary.location.entryId, 'john-1-1-5');
     expect(commentary.location.characterOffset, 24);
-
-    const search = SearchTab(
-      id: 'search-tab',
-      query: 'the Word',
-      resourceId: 'kjv',
-      location: SearchLocation(resultId: 'john-1-14', characterOffset: 8),
-    );
-    expect(search.query, 'the Word');
-    expect(search.resourceId, 'kjv');
-    expect(search.location.resultId, 'john-1-14');
-    expect(search.location.characterOffset, 8);
-    expect(search.isPinned, isFalse);
   });
 
   test('collection inputs are defensively copied and unmodifiable', () {
@@ -67,17 +55,14 @@ void main() {
   });
 
   test('base tabs expose resources and locations for every subtype', () {
-    const search = SearchTab(id: 'search', resourceId: 'kjv', query: 'Word');
-    final tabs = <StudyTab>[bible, commentary, search];
+    final tabs = <StudyTab>[bible, commentary];
 
-    expect(tabs.map((tab) => tab.resourceId), ['kjv', 'matthew-henry', 'kjv']);
+    expect(tabs.map((tab) => tab.resourceId), ['kjv', 'matthew-henry']);
     expect(tabs.map((tab) => tab.location), [
       bible.location,
       commentary.location,
-      search.location,
     ]);
-    expect(tabs.map((tab) => tab.location.characterOffset), [12, 24, 0]);
-    expect(search.location.resultId, isNull);
+    expect(tabs.map((tab) => tab.location.characterOffset), [12, 24]);
   });
 
   test('a space permits an empty or unselected state', () {

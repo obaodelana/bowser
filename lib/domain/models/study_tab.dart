@@ -35,19 +35,6 @@ final class CommentaryTab extends StudyTab<CommentaryLocation> {
   });
 }
 
-final class SearchTab extends StudyTab<SearchLocation> {
-  const SearchTab({
-    required super.id,
-    super.title,
-    super.isPinned,
-    required super.resourceId,
-    required this.query,
-    super.location = const SearchLocation(),
-  });
-
-  final String query;
-}
-
 /// A content anchor, not a viewport-dependent pixel offset.
 sealed class Location {
   const Location({this.characterOffset = 0}) : assert(characterOffset >= 0);
@@ -73,10 +60,4 @@ final class CommentaryLocation extends Location {
   const CommentaryLocation({required this.entryId, super.characterOffset});
 
   final String entryId;
-}
-
-final class SearchLocation extends Location {
-  const SearchLocation({this.resultId, super.characterOffset});
-
-  final String? resultId;
 }
