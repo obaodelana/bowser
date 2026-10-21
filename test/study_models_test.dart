@@ -103,6 +103,46 @@ void main() {
     );
   });
 
+  test('updates return modified immutable copies of the space', () {
+    final copies = StudySpace(id: 'space', name: 'Study', tabs: []);
+    final withBible = copies.addTab(bible);
+    final selected = withBible.selectTab('bible-tab');
+    final withBoth = selected.addTab(commentary);
+    expect(withBoth.tabs, [bible, commentary]);
+    expect(copies.tabs, isEmpty, reason: 'the original is not mutated');
+
+    expect(
+      withBoth.removeTab('bible-tab').activeTabId,
+      'commentary-tab',
+      reason: 'the nearest remaining tab becomes active',
+    );
+    expect(withBoth.removeTab('commentary-tab').activeTabId, 'bible-tab');
+    expect(
+      withBible.removeTab('bible-tab').activeTabId,
+      isNull,
+      reason: 'removing the only tab clears the active tab',
+    );
+    expect(
+      withBible.activeTabId,
+      isNull,
+      reason: 'the original is not mutated',
+    );
+  });
+
+  test('updates reject duplicates, unknown ids, and clear the active tab', () {
+    final opened = StudySpace(
+      id: 'space',
+      name: 'Study',
+      tabs: [commentary],
+      activeTabId: commentary.id,
+    );
+    expect(() => opened.addTab(commentary), throwsArgumentError);
+    expect(() => opened.removeTab('unknown'), throwsArgumentError);
+    expect(() => opened.selectTab('unknown'), throwsArgumentError);
+    expect(opened.selectTab(commentary.id), same(opened));
+    expect(opened.selectTab(null).activeTabId, isNull);
+  });
+
   test('fixture resolution uses resource and location, not tab identity', () {
     expect(fixtureDocumentFor(bible), same(documents['john']));
     expect(fixtureDocumentFor(commentary), same(documents['commentary']));

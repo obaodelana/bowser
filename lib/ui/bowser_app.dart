@@ -1,36 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'reading_shell.dart';
-import 'shell_controller.dart';
+import 'shell_state.dart';
 import 'theme.dart';
 
-class BowserApp extends StatefulWidget {
+class BowserApp extends ConsumerWidget {
   const BowserApp({super.key});
 
   @override
-  State<BowserApp> createState() => _BowserAppState();
-}
-
-class _BowserAppState extends State<BowserApp> {
-  final controller = ShellController();
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = ref.watch(darkModeProvider);
+    return MaterialApp(
       title: 'Bowser',
       debugShowCheckedModeBanner: false,
       theme: readingTheme(false),
       darkTheme: readingTheme(true),
-      themeMode: controller.dark ? ThemeMode.dark : ThemeMode.light,
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       themeAnimationDuration: Duration.zero,
-      home: ReadingShell(controller: controller),
-    ),
-  );
+      home: const ReadingShell(),
+    );
+  }
 }

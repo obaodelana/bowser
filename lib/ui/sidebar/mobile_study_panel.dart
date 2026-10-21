@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/models/study_space.dart';
 import '../theme.dart';
 import 'study_sidebar.dart';
 
@@ -9,21 +8,9 @@ class MobileStudyPanel extends StatelessWidget {
   const MobileStudyPanel({
     super.key,
     required this.width,
-    required this.space,
-    required this.spaces,
-    required this.selectedId,
-    required this.selectedSpaceIndex,
-    required this.onSelect,
-    required this.onSelectSpace,
     required this.onClose,
   });
   final double width;
-  final StudySpace space;
-  final List<StudySpace> spaces;
-  final String? selectedId;
-  final int selectedSpaceIndex;
-  final ValueChanged<String?> onSelect;
-  final ValueChanged<int> onSelectSpace;
   final VoidCallback onClose;
 
   @override
@@ -55,12 +42,7 @@ class MobileStudyPanel extends StatelessWidget {
             child: StudySidebar(
               compact: false,
               showShortcutHints: false,
-              space: space,
-              spaces: spaces,
-              selectedId: selectedId,
-              selectedSpaceIndex: selectedSpaceIndex,
-              onSelect: onSelect,
-              onSelectSpace: onSelectSpace,
+              onAfterNavigate: onClose,
             ),
           ),
         ],

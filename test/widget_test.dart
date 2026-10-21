@@ -6,6 +6,7 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -16,7 +17,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const BowserApp());
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
     final sidebarIcon = tester.widget<AssetIcon>(
@@ -59,7 +60,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const BowserApp());
+      await tester.pumpWidget(const ProviderScope(child: BowserApp()));
       expect(find.byType(ShortcutHint), findsNWidgets(2));
       final selector = find.byWidgetPredicate(
         (widget) =>
@@ -85,7 +86,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const BowserApp());
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     expect(find.text('The Word made flesh'), findsOneWidget);
     expect(find.byType(StudySpaceIcon), findsOneWidget);
     final search = tester.widget<TextButton>(
@@ -114,7 +115,7 @@ void main() {
   testWidgets('new tab hides bottom search and opens a sample passage', (
     tester,
   ) async {
-    await tester.pumpWidget(const BowserApp());
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
     expect(find.text('Go to a passage or search your books'), findsOneWidget);
@@ -125,7 +126,7 @@ void main() {
   });
 
   testWidgets('settings theme and study-space previews work', (tester) async {
-    await tester.pumpWidget(const BowserApp());
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Switch to dark theme'));
@@ -155,7 +156,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const BowserApp());
+      await tester.pumpWidget(const ProviderScope(child: BowserApp()));
       expect(tester.takeException(), isNull);
       if (size.width <= 700) expect(find.byType(ShortcutHint), findsNothing);
       if (size.width <= 700) {
@@ -177,7 +178,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const BowserApp());
+      await tester.pumpWidget(const ProviderScope(child: BowserApp()));
       expect(find.text('Pinned'), findsNothing);
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
@@ -224,7 +225,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const BowserApp());
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(1100, 844);

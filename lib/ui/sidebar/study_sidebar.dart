@@ -1,36 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/models/study_space.dart';
 import '../../domain/models/study_tab.dart';
 import '../widgets/shortcut_hint.dart';
 import '../theme.dart';
+import '../shell_state.dart';
 import 'passage_tab.dart';
 import 'study_space_switcher.dart';
 
-class StudySidebar extends StatelessWidget {
+/// Watches the session and reading history directly. [onAfterNavigate] lets a
+/// mobile panel close itself after any selection; the desktop sidebar omits it.
+class StudySidebar extends ConsumerWidget {
   const StudySidebar({
     super.key,
     required this.compact,
-    required this.space,
-    required this.spaces,
-    required this.selectedId,
-    required this.selectedSpaceIndex,
-    required this.onSelect,
-    required this.onSelectSpace,
     this.showShortcutHints = true,
+    this.onAfterNavigate,
   });
   final bool compact;
-  final StudySpace space;
-  final List<StudySpace> spaces;
-  final String? selectedId;
-  final int selectedSpaceIndex;
-  final ValueChanged<String?> onSelect;
-  final ValueChanged<int> onSelectSpace;
   final bool showShortcutHints;
+  final VoidCallback? onAfterNavigate;
+
+  void _openTab(WidgetRef ref, String? id) {
+    ref.read(readingHistoryProvider.notifier).select(id);
+    onAfterNavigate?.call();
+  }
+
+  void _openSpace(WidgetRef ref, int index) {
+    final spaceId = ref.read(studySessionProvider).spaces[index].id;
+    ref.read(studySessionProvider.notifier).selectSpace(spaceId);
+    onAfterNavigate?.call();
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = ReadingPalette.of(context);
+    final session = ref.watch(studySessionProvider);
+    final selectedId = ref.watch(
+      readingHistoryProvider.select((history) => history.current),
+    );
+    final space = session.space;
+    final selectedIndex = session.spaces.indexWhere(
+      (candidate) => candidate.id == session.activeSpaceId,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.sidebar,
@@ -66,7 +78,7 @@ class StudySidebar extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () => onSelect(null),
+              onPressed: () => _openTab(ref, null),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -102,7 +114,7 @@ class StudySidebar extends StatelessWidget {
                       selectedId: selectedId,
                       pinned: true,
                       compact: compact,
-                      onSelect: onSelect,
+                      onSelect: (id) => _openTab(ref, id),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -117,7 +129,7 @@ class StudySidebar extends StatelessWidget {
                       selectedId: selectedId,
                       pinned: false,
                       compact: compact,
-                      onSelect: onSelect,
+                      onSelect: (id) => _openTab(ref, id),
                     ),
                   ],
                 ),
@@ -126,9 +138,9 @@ class StudySidebar extends StatelessWidget {
             const SizedBox(height: 24),
             StudySpaceSwitcher(
               compact: compact,
-              spaces: spaces,
-              selectedIndex: selectedSpaceIndex,
-              onSelected: onSelectSpace,
+              spaces: session.spaces,
+              selectedIndex: selectedIndex,
+              onSelected: (index) => _openSpace(ref, index),
             ),
           ],
         ),
