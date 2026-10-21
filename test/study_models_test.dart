@@ -1,0 +1,120 @@
+import 'package:bowser/data/fixtures.dart';
+import 'package:bowser/domain/models/study_space.dart';
+import 'package:bowser/domain/models/study_tab.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const bible = BibleTab(
+    id: 'bible-tab',
+    resourceId: 'kjv',
+    isPinned: true,
+    location: BibleLocation(
+      bookId: 'john',
+      chapter: 1,
+      verse: 14,
+      characterOffset: 12,
+    ),
+  );
+  const commentary = CommentaryTab(
+    id: 'commentary-tab',
+    title: 'My commentary',
+    resourceId: 'matthew-henry',
+    location: CommentaryLocation(entryId: 'john-1-1-5', characterOffset: 24),
+  );
+
+  test('a space owns ordered tabs, pin state, and active tab identity', () {
+    final space = StudySpace(
+      id: 'space',
+      name: 'Study',
+      tabs: [commentary, bible],
+      activeTabId: bible.id,
+    );
+
+    expect(space.tabs, [commentary, bible]);
+    expect(space.pinnedTabs, [bible]);
+    expect(space.openTabs, [commentary]);
+    expect(space.activeTab, same(bible));
+    expect(commentary.title, 'My commentary');
+  });
+
+  test('tabs carry typed restoration anchors without storing content', () {
+    expect(bible.location.bookId, 'john');
+    expect(bible.location.chapter, 1);
+    expect(bible.location.verse, 14);
+    expect(bible.location.characterOffset, 12);
+    expect(commentary.location.entryId, 'john-1-1-5');
+    expect(commentary.location.characterOffset, 24);
+
+    const search = SearchTab(
+      id: 'search-tab',
+      query: 'the Word',
+      resourceId: 'kjv',
+      location: SearchLocation(resultId: 'john-1-14', characterOffset: 8),
+    );
+    expect(search.query, 'the Word');
+    expect(search.resourceId, 'kjv');
+    expect(search.location.resultId, 'john-1-14');
+    expect(search.location.characterOffset, 8);
+    expect(search.isPinned, isFalse);
+  });
+
+  test('collection inputs are defensively copied and unmodifiable', () {
+    final tabs = <StudyTab>[bible];
+    final space = StudySpace(id: 'space', name: 'Study', tabs: tabs);
+    tabs.clear();
+    expect(space.tabs, [bible]);
+    expect(() => space.tabs.clear(), throwsUnsupportedError);
+  });
+
+  test('base tabs expose resources and locations for every subtype', () {
+    const search = SearchTab(id: 'search', resourceId: 'kjv', query: 'Word');
+    final tabs = <StudyTab>[bible, commentary, search];
+
+    expect(tabs.map((tab) => tab.resourceId), ['kjv', 'matthew-henry', 'kjv']);
+    expect(tabs.map((tab) => tab.location), [
+      bible.location,
+      commentary.location,
+      search.location,
+    ]);
+    expect(tabs.map((tab) => tab.location.characterOffset), [12, 24, 0]);
+    expect(search.location.resultId, isNull);
+  });
+
+  test('a space permits an empty or unselected state', () {
+    final empty = StudySpace(id: 'empty', name: 'Empty', tabs: []);
+    final unselected = StudySpace(id: 'space', name: 'Study', tabs: [bible]);
+    expect(empty.activeTab, isNull);
+    expect(unselected.activeTab, isNull);
+  });
+
+  test('a space rejects duplicate IDs and an unknown active tab', () {
+    expect(
+      () => StudySpace(id: 'space', name: 'Study', tabs: [bible, bible]),
+      throwsArgumentError,
+    );
+    expect(
+      () => StudySpace(
+        id: 'space',
+        name: 'Study',
+        tabs: [bible],
+        activeTabId: 'missing',
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('fixture resolution uses resource and location, not tab identity', () {
+    expect(fixtureDocumentFor(bible), same(documents['john']));
+    expect(fixtureDocumentFor(commentary), same(documents['commentary']));
+    expect(
+      fixtureDocumentFor(
+        const BibleTab(
+          id: 'john',
+          resourceId: 'unknown',
+          location: BibleLocation(bookId: 'john', chapter: 1),
+        ),
+      ),
+      isNull,
+    );
+  });
+}

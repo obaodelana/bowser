@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/fixtures.dart';
 import 'new_tab_view.dart';
 import 'layout.dart';
 import 'reading_view.dart';
@@ -45,7 +44,7 @@ class _ReadingShellState extends State<ReadingShell> {
         drawer: MobileStudyPanel(
           width: constraints.maxWidth,
           space: controller.space,
-          spaces: fixtureSpaces,
+          spaces: controller.spaces,
           selectedId: controller.selectedId,
           selectedSpaceIndex: controller.spaceIndex,
           onSelect: (id) {
@@ -67,7 +66,7 @@ class _ReadingShellState extends State<ReadingShell> {
                   child: StudySidebar(
                     compact: false,
                     space: controller.space,
-                    spaces: fixtureSpaces,
+                    spaces: controller.spaces,
                     selectedId: controller.selectedId,
                     selectedSpaceIndex: controller.spaceIndex,
                     onSelect: controller.select,

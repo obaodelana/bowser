@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data/fixtures.dart';
+import '../../domain/models/study_space.dart';
 import '../theme.dart';
 import 'study_sidebar.dart';
 

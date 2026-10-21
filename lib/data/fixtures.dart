@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/models/study_space.dart';
+import '../domain/models/study_tab.dart';
+
 @immutable
 class ReadingDocument {
   const ReadingDocument(
@@ -106,20 +109,89 @@ const documents = <String, ReadingDocument>{
   ),
 };
 
-@immutable
-class StudySpace {
-  const StudySpace(this.name, this.pinned, this.open);
-  final String name;
-  final List<String> pinned;
-  final List<String> open;
-}
-
-const fixtureSpaces = [
-  StudySpace(
-    'Gospel of John',
-    ['john', 'psalm', 'commentary'],
-    ['romans', 'genesis'],
+const fixtureTabs = <StudyTab>[
+  BibleTab(
+    id: 'john',
+    resourceId: 'kjv',
+    isPinned: true,
+    location: BibleLocation(bookId: 'john', chapter: 1),
   ),
-  StudySpace('Psalms & prayer', ['psalm'], []),
-  StudySpace('Beginnings', ['genesis'], ['john']),
+  BibleTab(
+    id: 'psalm',
+    resourceId: 'kjv',
+    isPinned: true,
+    location: BibleLocation(bookId: 'psalms', chapter: 23),
+  ),
+  CommentaryTab(
+    id: 'commentary',
+    resourceId: 'matthew-henry',
+    isPinned: true,
+    location: CommentaryLocation(entryId: 'john-1-1-5'),
+  ),
+  BibleTab(
+    id: 'romans',
+    resourceId: 'kjv',
+    location: BibleLocation(bookId: 'romans', chapter: 8),
+  ),
+  BibleTab(
+    id: 'genesis',
+    resourceId: 'kjv',
+    location: BibleLocation(bookId: 'genesis', chapter: 1),
+  ),
 ];
+
+final fixtureSpaces = List<StudySpace>.unmodifiable([
+  StudySpace(
+    id: 'gospel-of-john',
+    name: 'Gospel of John',
+    tabs: fixtureTabs,
+    activeTabId: 'john',
+  ),
+  StudySpace(
+    id: 'psalms-and-prayer',
+    name: 'Psalms & prayer',
+    tabs: [fixtureTabs[1]],
+    activeTabId: 'psalm',
+  ),
+  StudySpace(
+    id: 'beginnings',
+    name: 'Beginnings',
+    tabs: const [
+      BibleTab(
+        id: 'genesis',
+        resourceId: 'kjv',
+        isPinned: true,
+        location: BibleLocation(bookId: 'genesis', chapter: 1),
+      ),
+      BibleTab(
+        id: 'john',
+        resourceId: 'kjv',
+        location: BibleLocation(bookId: 'john', chapter: 1),
+      ),
+    ],
+    activeTabId: 'genesis',
+  ),
+]);
+
+/// Preview-only resolution. Tabs never know where or how content is loaded.
+ReadingDocument? fixtureDocumentFor(StudyTab? tab) {
+  final id = switch (tab) {
+    BibleTab(resourceId: 'kjv', location: final location) => switch ((
+      location.bookId,
+      location.chapter,
+    )) {
+      ('john', 1) => 'john',
+      ('psalms', 23) => 'psalm',
+      ('romans', 8) => 'romans',
+      ('genesis', 1) => 'genesis',
+      _ => null,
+    },
+    CommentaryTab(
+      resourceId: 'matthew-henry',
+      location: CommentaryLocation(entryId: 'john-1-1-5'),
+    ) =>
+      'commentary',
+    _ => null,
+  };
+  return documents[id];
+}

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data/fixtures.dart';
+import '../../domain/models/study_space.dart';
 import '../widgets/icons/study_space_icon.dart';
 import '../theme.dart';
 
@@ -60,7 +60,7 @@ class StudySpaceSwitcher extends StatelessWidget {
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        '${spaces[i].pinned.length} pinned · ${spaces[i].open.length} open',
+                        '${spaces[i].pinnedTabs.length} pinned · ${spaces[i].openTabs.length} open',
                         style: TextStyle(color: p.muted, fontSize: 9),
                       ),
                     ],

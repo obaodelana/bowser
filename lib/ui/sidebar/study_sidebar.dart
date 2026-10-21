@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../data/fixtures.dart';
+import '../../domain/models/study_space.dart';
+import '../../domain/models/study_tab.dart';
 import '../widgets/shortcut_hint.dart';
 import '../theme.dart';
 import 'passage_tab.dart';
@@ -97,7 +98,7 @@ class StudySidebar extends StatelessWidget {
                   children: [
                     _TabGroup(
                       label: 'Pinned',
-                      ids: space.pinned,
+                      tabs: space.pinnedTabs.toList(),
                       selectedId: selectedId,
                       pinned: true,
                       compact: compact,
@@ -112,7 +113,7 @@ class StudySidebar extends StatelessWidget {
                     ),
                     _TabGroup(
                       label: 'Open tabs',
-                      ids: space.open,
+                      tabs: space.openTabs.toList(),
                       selectedId: selectedId,
                       pinned: false,
                       compact: compact,
@@ -139,14 +140,14 @@ class StudySidebar extends StatelessWidget {
 class _TabGroup extends StatelessWidget {
   const _TabGroup({
     required this.label,
-    required this.ids,
+    required this.tabs,
     required this.selectedId,
     required this.pinned,
     required this.compact,
     required this.onSelect,
   });
   final String label;
-  final List<String> ids;
+  final List<StudyTab> tabs;
   final String? selectedId;
   final bool pinned;
   final bool compact;
@@ -176,13 +177,12 @@ class _TabGroup extends StatelessWidget {
             ],
           ),
         ),
-        for (final id in ids)
+        for (final tab in tabs)
           PassageTab(
-            document: documents[id]!,
-            selected: id == selectedId,
-            pinned: pinned,
+            tab: tab,
+            selected: tab.id == selectedId,
             compact: compact,
-            onPressed: () => onSelect(id),
+            onPressed: () => onSelect(tab.id),
           ),
       ],
     );
