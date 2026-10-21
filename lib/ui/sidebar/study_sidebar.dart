@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/study_tab.dart';
 import '../widgets/shortcut_hint.dart';
-import '../theme.dart';
-import '../shell_state.dart';
+import '../config/theme.dart';
+import '../../state/shell_state.dart';
 import 'passage_tab.dart';
 import 'study_space_switcher.dart';
 

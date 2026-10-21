@@ -4,8 +4,8 @@ import '../data/fixtures.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'widgets/preview_search.dart';
-import 'theme.dart';
-import 'layout.dart';
+import 'config/theme.dart';
+import 'config/layout.dart';
 
 class ReadingView extends StatelessWidget {
   const ReadingView({

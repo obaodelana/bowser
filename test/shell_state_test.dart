@@ -1,5 +1,5 @@
 import 'package:bowser/data/fixtures.dart';
-import 'package:bowser/ui/shell_state.dart';
+import 'package:bowser/state/shell_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+import '../config/theme.dart';
 import 'study_sidebar.dart';
 
 /// A full-screen drawer retains Flutter's modal focus and back/Escape handling.

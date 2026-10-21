@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/fixtures.dart';
-import 'theme.dart';
-import 'layout.dart';
+import 'config/theme.dart';
+import 'config/layout.dart';
 import 'widgets/preview_search.dart';
 
 class NewTabView extends StatelessWidget {

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'new_tab_view.dart';
-import 'layout.dart';
+import 'config/layout.dart';
 import 'reading_view.dart';
-import 'shell_state.dart';
+import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
 import 'toolbar/reading_toolbar.dart';

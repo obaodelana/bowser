@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/fixtures.dart';
 import '../../domain/models/study_tab.dart';
-import '../theme.dart';
+import '../config/theme.dart';
 
 class PassageTab extends StatelessWidget {
   const PassageTab({

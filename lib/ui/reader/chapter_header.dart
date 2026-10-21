@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/fixtures.dart';
-import '../theme.dart';
+import '../config/theme.dart';
 import '../widgets/quiet_icon_button.dart';
 
 class ChapterHeader extends StatelessWidget {

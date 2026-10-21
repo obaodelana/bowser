@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../shell_state.dart';
+import '../../state/shell_state.dart';
 import '../widgets/quiet_icon_button.dart';
 import '../widgets/icons/asset_icon.dart';
-import '../theme.dart';
-import '../layout.dart';
+import '../config/theme.dart';
+import '../config/layout.dart';
 import 'reference_address.dart';
 import 'settings_menu.dart';
 

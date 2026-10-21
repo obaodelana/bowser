@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+import '../config/theme.dart';
 
 String shortcutModifier(BuildContext context) =>
     switch (Theme.of(context).platform) {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/fixtures.dart';
-import '../theme.dart';
+import '../config/theme.dart';
 import 'translation_selector.dart';
 
 class ReferenceAddress extends StatelessWidget {

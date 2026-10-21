@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'reading_shell.dart';
-import 'shell_state.dart';
-import 'theme.dart';
+import '../state/shell_state.dart';
+import 'config/theme.dart';
 
 class BowserApp extends ConsumerWidget {
   const BowserApp({super.key});

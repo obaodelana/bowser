@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+import '../config/theme.dart';
 
 class ScriptureParagraph extends StatelessWidget {
   const ScriptureParagraph({

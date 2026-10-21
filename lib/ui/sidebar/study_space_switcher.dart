@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/study_space.dart';
 import '../widgets/icons/study_space_icon.dart';
-import '../theme.dart';
+import '../config/theme.dart';
 
 class StudySpaceSwitcher extends StatelessWidget {
   const StudySpaceSwitcher({

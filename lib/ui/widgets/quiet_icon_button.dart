@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+import '../config/theme.dart';
 
 class QuietIconButton extends StatelessWidget {
   const QuietIconButton({
