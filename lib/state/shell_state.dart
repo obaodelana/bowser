@@ -142,10 +142,9 @@ final tabDestinationsProvider = Provider<List<TabDestination>>((ref) {
 
 /// Sidebar presentation for every tab of the active space, by tab id.
 final class TabSummary {
-  const TabSummary({required this.title, required this.attribution});
+  const TabSummary({required this.title});
 
   final String title;
-  final String? attribution;
 }
 
 final tabSummariesProvider = Provider<Map<String, TabSummary>>((ref) {
@@ -158,10 +157,7 @@ final tabSummariesProvider = Provider<Map<String, TabSummary>>((ref) {
       CommentaryTab() => resource?.name,
       _ => store.pageFor(tab)?.title,
     };
-    summaries[tab.id] = TabSummary(
-      title: tab.title ?? resolvedTitle ?? tab.id,
-      attribution: tab.isPinned ? resource?.blurb : null,
-    );
+    summaries[tab.id] = TabSummary(title: tab.title ?? resolvedTitle ?? tab.id);
   }
   return summaries;
 });

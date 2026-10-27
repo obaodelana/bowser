@@ -190,8 +190,8 @@ class _TabGroup extends ConsumerWidget {
         for (final tab in tabs)
           PassageTab(
             title: summaries[tab.id]?.title ?? tab.id,
-            attribution: summaries[tab.id]?.attribution,
             selected: tab.id == selectedId,
+            pinned: pinned,
             compact: compact,
             onPressed: () => onSelect(tab.id),
           ),
