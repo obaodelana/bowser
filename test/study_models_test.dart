@@ -1,4 +1,5 @@
 import 'package:bowser/data/fixtures.dart';
+import 'package:bowser/domain/models/search_history.dart';
 import 'package:bowser/domain/models/study_library.dart';
 import 'package:bowser/domain/models/study_space.dart';
 import 'package:bowser/domain/models/tab.dart';
@@ -309,5 +310,24 @@ void main() {
       ),
       isNull,
     );
+  });
+
+  test('search history ranks recency and counts hits', () {
+    final first = DateTime(2026, 1, 1, 9);
+    final second = DateTime(2026, 1, 2, 9);
+    var history = SearchHistory()
+        .record(johnTab, first)
+        .record(commentaryTab, second);
+
+    expect(history.entries.first.studyTab, commentaryTab);
+    expect(history.entries.first.hits, 1);
+
+    history = history.record(johnTab, DateTime(2026, 1, 3, 9));
+    expect(history.entries.first.studyTab, johnTab);
+    expect(history.entries.first.hits, 2);
+    expect(history.entries.map((entry) => entry.studyTab), [
+      johnTab,
+      commentaryTab,
+    ]);
   });
 }
