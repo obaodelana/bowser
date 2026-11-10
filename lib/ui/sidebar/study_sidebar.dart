@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/models/study_tab.dart';
+import '../../domain/models/tab.dart';
 import '../widgets/shortcut_hint.dart';
 import '../config/theme.dart';
 import '../../state/shell_state.dart';
@@ -27,7 +27,7 @@ class StudySidebar extends ConsumerWidget {
   }
 
   void _openSpace(WidgetRef ref, int index) {
-    final spaceId = ref.read(studySessionProvider).spaces[index].id;
+    final spaceId = ref.read(studySessionProvider).spaces[index].uuid;
     ref.read(studySessionProvider.notifier).selectSpace(spaceId);
     onAfterNavigate?.call();
   }
@@ -38,7 +38,7 @@ class StudySidebar extends ConsumerWidget {
     final session = ref.watch(studySessionProvider);
     final space = session.space;
     final selectedIndex = session.spaces.indexWhere(
-      (candidate) => candidate.id == session.activeSpaceId,
+      (candidate) => candidate.uuid == session.activeSpaceId,
     );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -146,7 +146,7 @@ class StudySidebar extends ConsumerWidget {
   }
 }
 
-class _TabGroup extends ConsumerWidget {
+class _TabGroup extends StatelessWidget {
   const _TabGroup({
     required this.label,
     required this.tabs,
@@ -156,16 +156,17 @@ class _TabGroup extends ConsumerWidget {
     required this.onSelect,
   });
   final String label;
-  final List<StudyTab> tabs;
+  final List<Tab> tabs;
   final String? selectedId;
+
+  /// Whether the group holds pinned tabs, shown by the header pin icon.
   final bool pinned;
   final bool compact;
   final ValueChanged<String> onSelect;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
-    final summaries = ref.watch(tabSummariesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -189,11 +190,11 @@ class _TabGroup extends ConsumerWidget {
         ),
         for (final tab in tabs)
           PassageTab(
-            title: summaries[tab.id]?.title ?? tab.id,
-            selected: tab.id == selectedId,
-            pinned: pinned,
+            title: tab.currentStudyTab.title,
+            selected: tab.uuid == selectedId,
+            pinned: tab.pinned,
             compact: compact,
-            onPressed: () => onSelect(tab.id),
+            onPressed: () => onSelect(tab.uuid),
           ),
       ],
     );

@@ -8,7 +8,10 @@ void main() {
     final container = ProviderContainer.test();
     container.read(studySessionProvider.notifier).selectTab('commentary');
     expect(container.read(activeSpaceProvider).activeTabId, 'commentary');
-    expect(container.read(activeTabProvider)?.title, isNull);
+    expect(
+      container.read(activeTabProvider)?.currentStudyTab.title,
+      'Matthew Henry',
+    );
     expect(container.read(pageProvider), same(pages['commentary']));
 
     container.read(studySessionProvider.notifier).selectTab(null);
@@ -34,19 +37,26 @@ void main() {
     final session = container.read(studySessionProvider.notifier);
     session.selectSpace('psalms-and-prayer');
     session.openTab(fixtureLinkTabs[3]);
-    expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.id), [
+    expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.uuid), [
       'psalm',
-      'genesis',
-    ]);
-    expect(container.read(activeSpaceProvider).activeTabId, 'genesis');
+      'sample-0',
+    ], reason: 'a link without an open tab joins the space as a new tab');
+    expect(
+      container.read(activeSpaceProvider).activeTab?.currentStudyTab.title,
+      'Genesis 1',
+    );
     expect(container.read(pageProvider)?.title, 'Genesis 1');
 
     session.selectTab('missing');
-    expect(container.read(activeSpaceProvider).activeTabId, 'genesis');
+    expect(container.read(activeSpaceProvider).activeTabId, 'sample-0');
+
+    // Opening the same anchor again reselects the existing tab.
+    session.openTab(fixtureLinkTabs[3]);
+    expect(container.read(activeSpaceProvider).tabs.length, 2);
 
     // The other spaces are untouched by the link-open.
     session.selectSpace('gospel-of-john');
-    expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.id), [
+    expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.uuid), [
       'john',
       'psalm',
       'commentary',
@@ -61,8 +71,8 @@ void main() {
     expect(
       container
           .read(tabDestinationsProvider)
-          .map((destination) => destination.tab.id),
-      ['john', 'psalm', 'romans', 'genesis'],
+          .map((destination) => destination.anchor.title),
+      ['John 1', 'Psalm 23', 'Romans 8', 'Genesis 1'],
     );
     expect(
       container.read(tabDestinationsProvider).first.resourceName,

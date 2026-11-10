@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'new_tab_view.dart';
 import 'config/layout.dart';
 import 'reading_view.dart';
-import '../domain/models/study_tab.dart';
+import '../domain/models/tab.dart';
 import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
@@ -95,13 +95,13 @@ class _ReadingArea extends ConsumerWidget {
         compact: compact,
         destinations: ref.watch(tabDestinationsProvider),
         onSelect: (destination) =>
-            ref.read(studySessionProvider.notifier).openTab(destination.tab),
+            ref.read(studySessionProvider.notifier).openTab(destination.anchor),
       );
     }
     return ReadingView(
-      key: ValueKey(tab?.id),
+      key: ValueKey(tab?.uuid),
       page: page,
-      isCommentary: tab is CommentaryTab,
+      isCommentary: tab?.currentStudyTab.kind == StudyTabKind.commentary,
       compact: compact,
       onOpenNewTab: () =>
           ref.read(studySessionProvider.notifier).selectTab(null),

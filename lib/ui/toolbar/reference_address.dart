@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Tab;
 
-import '../../domain/models/study_tab.dart';
+import '../../domain/models/tab.dart';
 import '../../domain/models/tab_page.dart';
 import '../config/theme.dart';
 import 'translation_selector.dart';
@@ -12,7 +12,7 @@ class ReferenceAddress extends StatelessWidget {
     required this.page,
     required this.compact,
   });
-  final StudyTab? tab;
+  final Tab? tab;
   final TabPage? page;
   final bool compact;
 
@@ -20,7 +20,7 @@ class ReferenceAddress extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
     final page = this.page;
-    final isCommentary = tab is CommentaryTab;
+    final isCommentary = tab?.currentStudyTab.kind == StudyTabKind.commentary;
     return LayoutBuilder(
       builder: (context, constraints) {
         final short = constraints.maxWidth < 340;

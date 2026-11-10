@@ -4,7 +4,7 @@ import '../data/fixtures.dart';
 import '../domain/models/page_store.dart';
 import '../domain/models/study_library.dart';
 import '../domain/models/study_space.dart';
-import '../domain/models/study_tab.dart';
+import '../domain/models/tab.dart';
 import '../domain/models/tab_page.dart';
 
 /// Whether the reading shell uses the dark theme.
@@ -17,147 +17,117 @@ class DarkMode extends Notifier<bool> {
 
 final darkModeProvider = NotifierProvider<DarkMode, bool>(DarkMode.new);
 
-/// All study spaces of the session and which one is shown.
-class StudySessionState {
-  StudySessionState({
-    required List<StudySpace> spaces,
-    required this.activeSpaceId,
-  }) : spaces = List.unmodifiable(spaces) {
-    if (!spaces.any((space) => space.id == activeSpaceId)) {
-      throw ArgumentError('The active space must belong to the session.');
-    }
-  }
-
-  final List<StudySpace> spaces;
-  final String activeSpaceId;
-
-  StudySpace get space =>
-      spaces.firstWhere((space) => space.id == activeSpaceId);
-
-  /// A copy where [replacement] takes the place of the space with its ID.
-  StudySessionState withSpace(StudySpace replacement) => StudySessionState(
-    spaces: [
-      for (final space in spaces)
-        space.id == replacement.id ? replacement : space,
-    ],
-    activeSpaceId: activeSpaceId,
-  );
-
-  StudySessionState withActiveSpace(String spaceId) =>
-      StudySessionState(spaces: spaces, activeSpaceId: spaceId);
-}
-
-/// Preview-only session state. Nothing is written to storage or fetched.
-class StudySession extends Notifier<StudySessionState> {
+/// Preview-only session state; it owns the mutable [StudyLibrary] it seeds.
+/// Nothing is written to storage or fetched.
+class StudySession extends Notifier<StudyLibrary> {
   @override
-  StudySessionState build() {
-    // Seeded once: the session owns all further mutation, so a changing
-    // library cannot reset opened tabs underneath it.
-    final spaces = ref.read(studyLibraryProvider).spaces();
-    return StudySessionState(
-      spaces: List.of(spaces),
-      activeSpaceId: spaces.first.id,
-    );
+  StudyLibrary build() {
+    // Seeded once per provider: each container gets its own fresh library,
+    // and the session keeps mutating that instance without re-seeding.
+    return ref.read(studyLibraryProvider);
   }
+
+  var _openedCount = 0;
 
   /// Activates [tabId] within the current space; unknown ids are ignored.
   void selectTab(String? tabId) {
-    if (tabId != null && !state.space.tabs.any((tab) => tab.id == tabId)) {
+    if (tabId != null && !state.space.tabs.any((tab) => tab.uuid == tabId)) {
       return;
     }
-    state = state.withSpace(state.space.selectTab(tabId));
+    state.space.selectTab(tabId);
+    _notify();
   }
 
-  /// Opens the tab carried by a reference link, appending it to the current
-  /// space when it is not open there yet. Spaces stay distinct: the tab
-  /// definition comes from the link, never from another space.
-  void openTab(StudyTab tab) {
-    var updated = state.space;
-    if (!updated.tabs.any((existing) => existing.id == tab.id)) {
-      updated = updated.addTab(tab);
+  /// Opens the study tab carried by a reference link, appending it to the
+  /// current space when it is not open there yet. Spaces stay distinct: the
+  /// anchor comes from the link, never from another space.
+  void openTab(StudyTab anchor) {
+    final existing = state.space.tabs
+        .where((tab) => tab.currentStudyTab == anchor)
+        .firstOrNull;
+    if (existing case final tab?) {
+      state.space.selectTab(tab.uuid);
+    } else {
+      final tab = Tab(uuid: 'sample-${_openedCount++}', history: [anchor]);
+      state.space
+        ..addTab(tab)
+        ..selectTab(tab.uuid);
     }
-    state = state.withSpace(updated.selectTab(tab.id));
+    _notify();
   }
 
+  /// Changes which space is shown; unknown ids are ignored.
   void selectSpace(String spaceId) {
-    if (!state.spaces.any((space) => space.id == spaceId)) return;
-    state = state.withActiveSpace(spaceId);
+    if (!state.spaces.any((space) => space.uuid == spaceId)) return;
+    state.selectSpace(spaceId);
+    _notify();
   }
+
+  /// Mutations are in place on the mutable library, so listeners must be
+  /// told explicitly — see AGENTS.md for the rebuild contract.
+  void _notify() => ref.notifyListeners();
 }
 
-final studySessionProvider = NotifierProvider<StudySession, StudySessionState>(
+final studySessionProvider = NotifierProvider<StudySession, StudyLibrary>(
   StudySession.new,
 );
 
-final activeSpaceProvider = Provider<StudySpace>(
-  (ref) => ref.watch(studySessionProvider).space,
+/// The study library that seeds the session. A fresh mutable library per
+/// provider container; a live connection or local storage is only another
+/// implementation of this seam.
+final studyLibraryProvider = Provider<StudyLibrary>(
+  (ref) => buildFixtureLibrary(),
 );
-
-final activeTabProvider = Provider<StudyTab?>(
-  (ref) => ref.watch(activeSpaceProvider).activeTab,
-);
-
-/// The study spaces that exist. Preview fixtures today; a live connection or
-/// local storage is only another implementation of this seam.
-final studyLibraryProvider = Provider<StudyLibrary>((ref) => fixtureLibrary);
 
 /// The one place to swap preview retrieval for the real mechanism. Distinct
 /// from [studyLibraryProvider]: this seam serves content, not sessions.
 final pageStoreProvider = Provider<PageStore>((ref) => fixturePageStore);
 
-/// Tabs the reference menu offers to open, in menu order.
+/// Anchors the reference menu offers to open, in menu order.
 final linkTabsProvider = Provider<List<StudyTab>>((ref) => fixtureLinkTabs);
+
+final activeSpaceProvider = Provider<StudySpace>(
+  (ref) => ref.watch(studySessionProvider).space,
+);
+
+// Watches the session directly, not via [activeSpaceProvider]: the library
+// and its spaces mutate in place, so an identity-inspecting derivation
+// would never see a change it did not cause itself.
+final activeTabProvider = Provider<Tab?>(
+  (ref) => ref.watch(studySessionProvider).space.activeTab,
+);
 
 final pageProvider = Provider<TabPage?>((ref) {
   final tab = ref.watch(activeTabProvider);
   if (tab == null) return null;
-  return ref.watch(pageStoreProvider).pageFor(tab);
+  return ref.watch(pageStoreProvider).pageFor(tab.currentStudyTab);
 });
 
-/// A tab the reference menu offers, resolved to its page and resource name.
+/// A link anchor the reference menu offers, resolved to its page.
 final class TabDestination {
   const TabDestination({
-    required this.tab,
+    required this.anchor,
     required this.page,
     required this.resourceName,
   });
 
-  final StudyTab tab;
+  final StudyTab anchor;
   final TabPage page;
+
+  /// Preview-only display name of the anchor's resource.
   final String resourceName;
 }
 
 final tabDestinationsProvider = Provider<List<TabDestination>>((ref) {
   final store = ref.watch(pageStoreProvider);
   return [
-    for (final tab in ref.watch(linkTabsProvider))
-      if (store.pageFor(tab) case final page?)
+    for (final anchor in ref.watch(linkTabsProvider))
+      if (store.pageFor(anchor) case final page?)
         TabDestination(
-          tab: tab,
+          anchor: anchor,
           page: page,
-          resourceName: store.resource(tab.resourceId)?.name ?? tab.resourceId,
+          resourceName:
+              fixtureResourceNames[anchor.resourceId] ?? anchor.resourceId,
         ),
   ];
-});
-
-/// Sidebar presentation for every tab of the active space, by tab id.
-final class TabSummary {
-  const TabSummary({required this.title});
-
-  final String title;
-}
-
-final tabSummariesProvider = Provider<Map<String, TabSummary>>((ref) {
-  final space = ref.watch(activeSpaceProvider);
-  final store = ref.watch(pageStoreProvider);
-  final summaries = <String, TabSummary>{};
-  for (final tab in space.tabs) {
-    final resource = store.resource(tab.resourceId);
-    final resolvedTitle = switch (tab) {
-      CommentaryTab() => resource?.name,
-      _ => store.pageFor(tab)?.title,
-    };
-    summaries[tab.id] = TabSummary(title: tab.title ?? resolvedTitle ?? tab.id);
-  }
-  return summaries;
 });
