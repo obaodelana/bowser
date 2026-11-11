@@ -1,5 +1,4 @@
 import 'package:bowser/ui/bowser_app.dart';
-import 'package:bowser/ui/widgets/preview_search.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
@@ -89,13 +88,6 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     expect(find.text('The Word made flesh'), findsOneWidget);
     expect(find.byType(StudySpaceIcon), findsOneWidget);
-    final search = tester.widget<TextButton>(
-      find.descendant(
-        of: find.byType(PreviewSearch),
-        matching: find.byType(TextButton),
-      ),
-    );
-    expect(search.style!.side!.resolve({})!.width, 1);
     final searchText = tester.element(
       find.text('Go to a passage or search your books'),
     );
@@ -116,17 +108,137 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('new tab hides bottom search and opens a sample passage', (
+  testWidgets('new tab hides bottom search and opens a passage via search', (
     tester,
   ) async {
     await tester.pumpWidget(const ProviderScope(child: BowserApp()));
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
     expect(find.text('Go to a passage or search your books'), findsOneWidget);
-    expect(find.text('REFERENCE'), findsOneWidget);
-    await tester.tap(find.text('Genesis 1').last);
+    await tester.enterText(find.byType(TextField), 'genesis 1');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('The beginning'), findsOneWidget);
+  });
+
+  testWidgets('search opens chapters, records history and shows counts', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+
+    // Chapter completions appear below the field, number prefixes included.
+    await tester.enterText(find.byType(TextField), 'genesis 2');
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2'), findsOneWidget);
+    expect(find.text('Genesis 20'), findsOneWidget);
+
+    // Enter opens the highlighted row; an unloaded chapter is honest about it.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+    expect(
+      find.text('GENESIS'),
+      findsOneWidget,
+      reason: 'placeholder subtitle renders as an uppercase eyebrow',
+    );
+
+    // The search landed in history at chapter granularity.
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+    expect(find.text('RECENT SEARCHES'), findsOneWidget);
+    // Once in the recents group, once in the autofocus-open menu.
+    expect(find.text('1 search'), findsNWidgets(2));
+
+    // A verse-level repeat folds into the same chapter entry.
+    await tester.enterText(find.byType(TextField), 'genesis 2:3');
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2:3'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 searches'), findsNWidgets(2));
+  });
+
+  testWidgets('short prefixes show every matching book with a chapter', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'jo');
+    await tester.pumpAndSettle();
+    // No bare book rows: every match surfaces through its chapter rows.
+    // 'John 1' appears twice — the seeded sidebar tab and the menu row.
+    expect(find.text('John 1'), findsNWidgets(2));
+    expect(find.text('Job 1'), findsOneWidget);
+    expect(find.text('Joel 1'), findsOneWidget);
+    expect(find.text('Joshua 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clicking a suggestion row opens it, not just Enter', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'gen 1');
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 10'), findsOneWidget);
+    // A real click separates down from up by frames; the menu must survive
+    // the unfocus the row's pointer-down triggers until the press lands.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Genesis 10')),
+    );
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    // Genesis 10 is valid but unloaded: the honest placeholder page opens.
+    expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+  });
+
+  testWidgets('bad spellings never open a tab', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.tap(find.text('New tab'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'generis');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching book'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    // Still on the new-tab state: nothing opened, nothing recorded.
+    expect(find.textContaining('Try John 1:1'), findsOneWidget);
+    expect(find.text('RECENT SEARCHES'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'genesis 51');
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis has 50 chapters'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('RECENT SEARCHES'), findsNothing);
   });
 
   testWidgets('settings theme and study-space previews work', (tester) async {

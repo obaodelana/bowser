@@ -1,7 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/book_trie.dart';
+import '../data/fake_bible_db.dart';
 import '../data/fixtures.dart';
+import '../data/passage_suggester.dart';
+import '../domain/models/bible_db.dart';
 import '../domain/models/page_store.dart';
+import '../domain/models/search_history.dart';
+import '../domain/models/search_suggestion.dart';
 import '../domain/models/study_library.dart';
 import '../domain/models/study_space.dart';
 import '../domain/models/tab.dart';
@@ -38,9 +44,10 @@ class StudySession extends Notifier<StudyLibrary> {
     _notify();
   }
 
-  /// Opens the study tab carried by a reference link, appending it to the
-  /// current space when it is not open there yet. Spaces stay distinct: the
-  /// anchor comes from the link, never from another space.
+  /// Opens the study tab carried by a reference link or surfaced by search,
+  /// appending it to the current space when it is not open there yet.
+  /// Spaces stay distinct: the anchor comes from its source, never from
+  /// another space.
   void openTab(StudyTab anchor) {
     final existing = state.space.tabs
         .where((tab) => tab.currentStudyTab == anchor)
@@ -79,12 +86,64 @@ final studyLibraryProvider = Provider<StudyLibrary>(
   (ref) => buildFixtureLibrary(),
 );
 
+/// The Bible retrieval seam the search index and page store read through.
+final bibleDbProvider = Provider<BibleDB>((ref) => const FakeBibleDB());
+
 /// The one place to swap preview retrieval for the real mechanism. Distinct
 /// from [studyLibraryProvider]: this seam serves content, not sessions.
-final pageStoreProvider = Provider<PageStore>((ref) => fixturePageStore);
+final pageStoreProvider = Provider<PageStore>(
+  (ref) => FixturePageStore(ref.watch(bibleDbProvider)),
+);
 
-/// Anchors the reference menu offers to open, in menu order.
-final linkTabsProvider = Provider<List<StudyTab>>((ref) => fixtureLinkTabs);
+/// The searchable book catalog: names and abbreviations indexed by prefix.
+final bookIndexProvider = Provider<BookIndex>(
+  (ref) => BookIndex(ref.watch(bibleDbProvider).books()),
+);
+
+/// The passage search engine over [bibleDbProvider] and [bookIndexProvider].
+final suggesterProvider = Provider<PassageSuggester>(
+  (ref) => PassageSuggester(
+    db: ref.watch(bibleDbProvider),
+    index: ref.watch(bookIndexProvider),
+  ),
+);
+
+/// The record of study tabs surfaced by search, in memory like every other
+/// preview state. Verse-level searches open their verse but are recorded at
+/// chapter granularity: history tracks chapters, never verses.
+class SearchHistoryState extends Notifier<SearchHistory> {
+  @override
+  SearchHistory build() => SearchHistory();
+
+  void record(StudyTab anchor) {
+    if (anchor.kind != StudyTabKind.bible) return;
+    final location = anchor.location;
+    if (location == null) return;
+    final book = ref.read(bookIndexProvider).byId(location.bookId);
+    if (book == null) return;
+    state = state.record(
+      StudyTab(
+        title: '${book.name} ${location.chapter}',
+        kind: anchor.kind,
+        resourceId: anchor.resourceId,
+        location: Location(bookId: location.bookId, chapter: location.chapter),
+      ),
+      DateTime.now(),
+    );
+  }
+}
+
+final searchHistoryProvider =
+    NotifierProvider<SearchHistoryState, SearchHistory>(SearchHistoryState.new);
+
+/// The search menu's rows for a query. Keyed by the query text — families
+/// are auto-disposed in Riverpod 3, so stale keystrokes are dropped.
+final searchSuggestionsProvider =
+    Provider.family<List<SearchSuggestion>, String>((ref, query) {
+      return ref
+          .watch(suggesterProvider)
+          .suggest(query, history: ref.watch(searchHistoryProvider));
+    });
 
 final activeSpaceProvider = Provider<StudySpace>(
   (ref) => ref.watch(studySessionProvider).space,
@@ -101,33 +160,4 @@ final pageProvider = Provider<TabPage?>((ref) {
   final tab = ref.watch(activeTabProvider);
   if (tab == null) return null;
   return ref.watch(pageStoreProvider).pageFor(tab.currentStudyTab);
-});
-
-/// A link anchor the reference menu offers, resolved to its page.
-final class TabDestination {
-  const TabDestination({
-    required this.anchor,
-    required this.page,
-    required this.resourceName,
-  });
-
-  final StudyTab anchor;
-  final TabPage page;
-
-  /// Preview-only display name of the anchor's resource.
-  final String resourceName;
-}
-
-final tabDestinationsProvider = Provider<List<TabDestination>>((ref) {
-  final store = ref.watch(pageStoreProvider);
-  return [
-    for (final anchor in ref.watch(linkTabsProvider))
-      if (store.pageFor(anchor) case final page?)
-        TabDestination(
-          anchor: anchor,
-          page: page,
-          resourceName:
-              fixtureResourceNames[anchor.resourceId] ?? anchor.resourceId,
-        ),
-  ];
 });

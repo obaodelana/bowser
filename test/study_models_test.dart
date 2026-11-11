@@ -1,3 +1,4 @@
+import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fixtures.dart';
 import 'package:bowser/domain/models/search_history.dart';
 import 'package:bowser/domain/models/study_library.dart';
@@ -284,20 +285,29 @@ void main() {
   });
 
   test('fixture resolution uses resource and location, not tab identity', () {
-    final store = fixturePageStore;
+    final store = FixturePageStore(FakeBibleDB());
     expect(store.pageFor(johnTab), same(pages['john']));
     expect(store.pageFor(commentaryTab), same(pages['commentary']));
+    final placeholder = store.pageFor(
+      const StudyTab(
+        title: 'John 2',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'john', chapter: 2),
+      ),
+    );
+    expect(placeholder?.title, 'John 2', reason: 'known chapters placeholder');
     expect(
       store.pageFor(
         const StudyTab(
-          title: 'John 2',
+          title: 'Narnia 1',
           kind: StudyTabKind.bible,
           resourceId: 'kjv',
-          location: Location(bookId: 'john', chapter: 2),
+          location: Location(bookId: 'narnia', chapter: 1),
         ),
       ),
       isNull,
-      reason: 'an unresolvable reference yields null',
+      reason: 'an unknown book yields null',
     );
     expect(
       store.pageFor(
@@ -309,6 +319,7 @@ void main() {
         ),
       ),
       isNull,
+      reason: 'resources the fixture database does not serve yield null',
     );
   });
 

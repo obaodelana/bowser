@@ -91,20 +91,13 @@ class _ReadingArea extends ConsumerWidget {
     final page = ref.watch(pageProvider);
     final tab = ref.watch(activeTabProvider);
     if (page == null) {
-      return NewTabView(
-        compact: compact,
-        destinations: ref.watch(tabDestinationsProvider),
-        onSelect: (destination) =>
-            ref.read(studySessionProvider.notifier).openTab(destination.anchor),
-      );
+      return NewTabView(compact: compact);
     }
     return ReadingView(
       key: ValueKey(tab?.uuid),
       page: page,
       isCommentary: tab?.currentStudyTab.kind == StudyTabKind.commentary,
       compact: compact,
-      onOpenNewTab: () =>
-          ref.read(studySessionProvider.notifier).selectTab(null),
     );
   }
 }

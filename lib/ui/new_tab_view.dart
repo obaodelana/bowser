@@ -1,24 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/models/tab.dart';
 import '../state/shell_state.dart';
 import 'config/theme.dart';
 import 'config/layout.dart';
-import 'widgets/preview_search.dart';
+import 'widgets/passage_search.dart';
 
-class NewTabView extends StatelessWidget {
-  const NewTabView({
-    super.key,
-    required this.destinations,
-    required this.onSelect,
-    required this.compact,
-  });
-  final List<TabDestination> destinations;
-  final ValueChanged<TabDestination> onSelect;
+class NewTabView extends ConsumerWidget {
+  const NewTabView({super.key, required this.compact});
   final bool compact;
 
+  void _open(WidgetRef ref, StudyTab anchor) {
+    ref.read(studySessionProvider.notifier).openTab(anchor);
+    ref.read(searchHistoryProvider.notifier).record(anchor);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = ReadingPalette.of(context);
+    final history = ref.watch(searchHistoryProvider);
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -35,10 +36,10 @@ class NewTabView extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    PreviewSearch(
+                    PassageSearch(
                       compact: compact,
                       newTab: true,
-                      onPressed: () => _previewNotice(context),
+                      autofocus: !compact,
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
@@ -51,26 +52,32 @@ class NewTabView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 24, bottom: 16),
-                      child: Text(
-                        'REFERENCE',
-                        style: TextStyle(
-                          fontSize: 8,
-                          letterSpacing: 1.3,
-                          color: p.muted,
+                    if (history.entries.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(left: 24, bottom: 16),
+                        child: Text(
+                          'RECENT SEARCHES',
+                          style: TextStyle(
+                            fontSize: 8,
+                            letterSpacing: 1.3,
+                            color: p.muted,
+                          ),
                         ),
                       ),
-                    ),
-                    for (final destination in destinations)
-                      _ReferenceEntry(
-                        destination: destination,
-                        onPressed: () => onSelect(destination),
-                      ),
+                      for (final entry in history.entries.take(5))
+                        _Entry(
+                          title: entry.studyTab.title,
+                          detail:
+                              '${entry.hits} ${entry.hits == 1 ? 'search' : 'searches'}',
+                          onPressed: () => _open(ref, entry.studyTab),
+                        ),
+                    ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
                       child: Text(
-                        'Search preview · choose a sample passage above.\nFull-text search is not connected.',
+                        'Passage lookup reaches every book of the preview '
+                        'catalog; chapters without shipped text open as a '
+                        'placeholder.\nFull-text search is not connected.',
                         style: TextStyle(
                           fontSize: 10,
                           height: 1.8,
@@ -87,28 +94,16 @@ class NewTabView extends StatelessWidget {
       ),
     );
   }
-
-  void _previewNotice(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Search preview', style: TextStyle(fontSize: 18)),
-      content: const Text(
-        'Choose one of the sample passages to preview the reading layout. Passage lookup and full-text search are not connected.',
-        style: TextStyle(fontSize: 13, height: 1.6),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Got it'),
-        ),
-      ],
-    ),
-  );
 }
 
-class _ReferenceEntry extends StatelessWidget {
-  const _ReferenceEntry({required this.destination, required this.onPressed});
-  final TabDestination destination;
+class _Entry extends StatelessWidget {
+  const _Entry({
+    required this.title,
+    required this.detail,
+    required this.onPressed,
+  });
+  final String title;
+  final String detail;
   final VoidCallback onPressed;
 
   @override
@@ -125,15 +120,9 @@ class _ReferenceEntry extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  destination.page.title,
-                  style: const TextStyle(fontSize: 12),
-                ),
+                Text(title, style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 7),
-                Text(
-                  destination.resourceName,
-                  style: TextStyle(fontSize: 10, color: p.muted),
-                ),
+                Text(detail, style: TextStyle(fontSize: 10, color: p.muted)),
               ],
             ),
           ),

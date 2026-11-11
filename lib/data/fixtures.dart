@@ -1,26 +1,10 @@
+import '../domain/models/bible_db.dart';
 import '../domain/models/page_store.dart';
 import '../domain/models/passage.dart';
 import '../domain/models/study_library.dart';
 import '../domain/models/study_space.dart';
 import '../domain/models/tab.dart';
 import '../domain/models/tab_page.dart';
-
-/// The one resource each sample anchor reads from. Preview-only display
-/// names for the reference menu; the model carries only the id.
-const fixtureResourceNames = <String, String>{
-  'kjv': 'King James Version',
-  'matthew-henry': 'Matthew Henry',
-};
-
-/// Anchors the reference menu offers to open, in menu order. The anchor a
-/// link carries is opened into the current space as-is; spaces are never
-/// searched to resolve one.
-const fixtureLinkTabs = <StudyTab>[
-  _johnTab,
-  _psalmTab,
-  _romansTab,
-  _genesisTab,
-];
 
 const _johnTab = StudyTab(
   title: 'John 1',
@@ -284,12 +268,10 @@ final pages = <String, TabPage>{
   ),
 };
 
-/// The one place to swap preview retrieval for the real mechanism. Distinct
-/// from the libraries seeding: this seam serves content, not sessions.
-const fixturePageStore = FixturePageStore();
-
 final class FixturePageStore implements PageStore {
-  const FixturePageStore();
+  const FixturePageStore(this.bibleDb);
+
+  final BibleDB bibleDb;
 
   @override
   TabPage? pageFor(StudyTab tab) {
@@ -302,6 +284,38 @@ final class FixturePageStore implements PageStore {
       ('matthew-henry', Location(bookId: 'john', chapter: 1)) => 'commentary',
       _ => null,
     };
-    return pages[id];
+    if (pages[id] case final page?) return page;
+    // Passage search reaches chapters without shipped content: a known
+    // bible location answers with the honest placeholder page; unknown
+    // books and resources stay unresolved and fall through to the
+    // new-tab state.
+    if (tab.kind != StudyTabKind.bible ||
+        tab.resourceId != 'kjv' ||
+        location == null) {
+      return null;
+    }
+    final book = bibleDb
+        .books()
+        .where((book) => book.id == location.bookId)
+        .firstOrNull;
+    if (book == null || !bibleDb.chapters(book.id).contains(location.chapter)) {
+      return null;
+    }
+    return _placeholderPage(book, tab.title);
   }
 }
+
+TabPage _placeholderPage(Book book, String title) => TabPage(
+  title: title,
+  subtitle: book.name,
+  passages: const [
+    Passage(
+      start: 1,
+      end: 1,
+      text:
+          'Content for this chapter is not loaded in this preview. '
+          'Passage lookup reaches every book of the Bible; text ships for the '
+          'sample chapters only.',
+    ),
+  ],
+);

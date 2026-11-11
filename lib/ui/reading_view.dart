@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../domain/models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
-import 'widgets/preview_search.dart';
+import 'widgets/passage_search.dart';
 import 'config/theme.dart';
 import 'config/layout.dart';
 
@@ -13,14 +13,12 @@ class ReadingView extends StatelessWidget {
     required this.page,
     required this.isCommentary,
     required this.compact,
-    required this.onOpenNewTab,
   });
   final TabPage page;
 
   /// Rendering policy supplied by the active tab's kind, not by the page.
   final bool isCommentary;
   final bool compact;
-  final VoidCallback onOpenNewTab;
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +88,7 @@ class ReadingView extends StatelessWidget {
               constraints: const BoxConstraints(
                 maxWidth: ReadingLayout.readingMeasure,
               ),
-              child: PreviewSearch(compact: compact, onPressed: onOpenNewTab),
+              child: PassageSearch(compact: compact),
             ),
           ),
         ),
