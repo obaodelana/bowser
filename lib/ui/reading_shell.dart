@@ -81,23 +81,38 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   );
 }
 
-/// Watches the active tab and swaps the reading and new-tab views.
-class _ReadingArea extends ConsumerWidget {
+/// Watches the active tab and swaps the reading and new-tab views. The
+/// reading page's search field asks for the new-tab view; opening any page
+/// returns to reading.
+class _ReadingArea extends ConsumerStatefulWidget {
   const _ReadingArea({required this.compact});
   final bool compact;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ReadingArea> createState() => _ReadingAreaState();
+}
+
+class _ReadingAreaState extends ConsumerState<_ReadingArea> {
+  bool _newTabRequested = false;
+
+  @override
+  Widget build(BuildContext context) {
     final page = ref.watch(pageProvider);
     final tab = ref.watch(activeTabProvider);
-    if (page == null) {
-      return NewTabView(compact: compact);
+    ref.listen(pageProvider, (_, next) {
+      if (next != null && _newTabRequested) {
+        setState(() => _newTabRequested = false);
+      }
+    });
+    if (page == null || _newTabRequested) {
+      return NewTabView(compact: widget.compact);
     }
     return ReadingView(
       key: ValueKey(tab?.uuid),
       page: page,
       isCommentary: tab?.currentStudyTab.kind == StudyTabKind.commentary,
-      compact: compact,
+      compact: widget.compact,
+      onSearchTap: () => setState(() => _newTabRequested = true),
     );
   }
 }

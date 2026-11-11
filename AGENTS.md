@@ -28,6 +28,10 @@ Flutter web shell preview of the "Quiet reading" design direction (`DESIGN.md`, 
 
 - `README.md`'s Structure section predates the `lib/state/` and `lib/ui/config/` folders — trust the tree and this file over it.
 - Widget tests pump `ProviderScope(child: BowserApp())` at several viewport sizes, including a ≤700px compact state where the sidebar becomes a full-screen drawer; changes to layout/toolbar/panel must keep both breakpoint states passing.
-- `OverlayPortal` overlay children are laid out with **tight full-overlay constraints** unless wrapped in a `Positioned` with real parameters — a bare `Positioned(child: …)` (all offsets null) is *not* positioned, so the child silently stretches to the whole overlay. The search menu sizes itself via `Positioned(width: …, child: CompositedTransformFollower(…))` (see `passage_search.dart`); don't regress it to a plain `Positioned` wrapper.
-- The search menu is wrapped in `TextFieldTapRegion` (also `passage_search.dart`) because the field's `onTapOutside` unfocuses on pointer-down: without the region, clicking a suggestion row unfocuses → `_portal.hide()` unmounts the menu **between pointer-down and pointer-up**, cancelling the press so `onPressed` never fires. `tester.tap` can't catch this (down+up land in one frame with no build between) — split the gesture (`startGesture`, `pump`, `up`) to test it.
+- The new-tab search renders its results **inline in the page**, not in an
+  overlay menu — an empty query shows the recents there, which is why the
+  page has no separate recents list. The reading view's bottom search field
+  is an inert trigger (`_SearchTrigger` in `reading_view.dart`) that shows
+  the new-tab page (`_ReadingArea._newTabRequested`); don't wire a live
+  field or an `OverlayPortal` menu back into the reading view.
 - State classes validate at construction **and their mutators throw** (`StudySpace.addTab`, `StudyLibrary.selectSpace`, `Tab.back`…); a mid-rebuild throw surfaces as a widget-test failure, so prefer returning early in notifiers (e.g. unknown ids) instead of constructing invalid states. In a mutating container, forgetting `ref.notifyListeners()` after a mutation means stale UI with a passing-looking model — every session mutation ends with `_notify()`.

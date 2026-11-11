@@ -133,7 +133,8 @@ void main() {
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
 
-    // Chapter completions appear below the field, number prefixes included.
+    // Chapter completions appear inline below the field, number prefixes
+    // included.
     await tester.enterText(find.byType(TextField), 'genesis 2');
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
@@ -149,12 +150,13 @@ void main() {
       reason: 'placeholder subtitle renders as an uppercase eyebrow',
     );
 
-    // The search landed in history at chapter granularity.
+    // The search landed in history at chapter granularity, surfacing as an
+    // inline recents row on the new-tab page.
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
-    expect(find.text('RECENT SEARCHES'), findsOneWidget);
-    // Once in the recents group, once in the autofocus-open menu.
-    expect(find.text('1 search'), findsNWidgets(2));
+    // Twice: the sidebar tab the search opened, and the recents row.
+    expect(find.text('Genesis 2'), findsNWidgets(2));
+    expect(find.text('1 search'), findsOneWidget);
 
     // A verse-level repeat folds into the same chapter entry.
     await tester.enterText(find.byType(TextField), 'genesis 2:3');
@@ -164,7 +166,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
-    expect(find.text('2 searches'), findsNWidgets(2));
+    expect(find.text('Genesis 2'), findsNWidgets(2));
+    expect(find.text('2 searches'), findsOneWidget);
   });
 
   testWidgets('short prefixes show every matching book with a chapter', (
@@ -203,16 +206,36 @@ void main() {
     await tester.enterText(find.byType(TextField), 'gen 1');
     await tester.pumpAndSettle();
     expect(find.text('Genesis 10'), findsOneWidget);
-    // A real click separates down from up by frames; the menu must survive
-    // the unfocus the row's pointer-down triggers until the press lands.
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.text('Genesis 10')),
-    );
-    await tester.pump();
-    await gesture.up();
+    // A plain tap suffices: the results are inline in the page and never
+    // unmount under the pointer when the field unfocuses.
+    await tester.tap(find.text('Genesis 10'));
     await tester.pumpAndSettle();
     // Genesis 10 is valid but unloaded: the honest placeholder page opens.
     expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+  });
+
+  testWidgets('the reading search field opens the new-tab page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    // The reading page's bottom field is an inert trigger, not a live field.
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Go to a passage or search your books'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.textContaining('Try John 1:1'), findsOneWidget);
+
+    // Opening a passage from there returns to reading.
+    await tester.enterText(find.byType(TextField), 'psalm 23');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('bad spellings never open a tab', (tester) async {

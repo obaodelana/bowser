@@ -9,27 +9,26 @@ import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import 'shortcut_hint.dart';
 
-/// The live passage search field. Typing a reference opens a completion menu
-/// — recent chapters when the query is empty, then books, chapters and
-/// verses; Enter (or a click) opens the highlighted row as a study tab and
-/// records it in the search history. Enter matches nothing? It is a no-op:
-/// the query must be corrected, bad spellings never become tabs.
-///
-/// The menu opens below the new-tab field and above the reading-page bottom
-/// field, per `newTab`.
+/// The passage search field with its results inline below it, where the
+/// new-tab page's recent-searches list used to be — an empty query shows
+/// the recents, typing completes through books, chapters and verses.
+/// Enter (or a click) opens the highlighted row as a study tab and records
+/// it in the search history. Enter matches nothing? It is a no-op: the
+/// query must be corrected, bad spellings never become tabs.
 class PassageSearch extends ConsumerStatefulWidget {
   const PassageSearch({
     super.key,
     required this.compact,
-    this.newTab = false,
     this.autofocus = false,
+    this.emptyHint,
   });
 
   final bool compact;
-
-  /// Whether this is the centered new-tab field (menu opens below it).
-  final bool newTab;
   final bool autofocus;
+
+  /// Shown when no selectable row is on offer — an empty query with no
+  /// history, or a query that matches nothing.
+  final String? emptyHint;
 
   @override
   ConsumerState<PassageSearch> createState() => _PassageSearchState();
@@ -38,9 +37,6 @@ class PassageSearch extends ConsumerStatefulWidget {
 class _PassageSearchState extends ConsumerState<PassageSearch> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
-  final _link = LayerLink();
-  final _portal = OverlayPortalController();
-  double _fieldWidth = 0;
 
   /// Keyboard position among the selectable rows; hint lines are skipped.
   int _highlight = 0;
@@ -62,33 +58,16 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   }
 
   /// The selectable rows for the current query, read live so keyboard
-  /// events always act on what the menu shows.
+  /// events always act on what the page shows.
   List<SearchSuggestion> get _selectable => ref
       .read(searchSuggestionsProvider(_controller.text))
       .where((row) => row.anchor != null)
       .toList();
 
-  void _onFocus() {
-    if (_focus.hasFocus) {
-      if (ref.read(searchSuggestionsProvider(_controller.text)).isNotEmpty) {
-        _portal.show();
-      }
-    } else if (_portal.isShowing) {
-      _portal.hide();
-    }
-    setState(() {});
-  }
+  void _onFocus() => setState(() {});
 
   void _onText() {
     _highlight = 0;
-    if (_focus.hasFocus) {
-      final rows = ref.read(searchSuggestionsProvider(_controller.text));
-      if (rows.isNotEmpty && !_portal.isShowing) {
-        _portal.show();
-      } else if (rows.isEmpty && _portal.isShowing) {
-        _portal.hide();
-      }
-    }
     setState(() {});
   }
 
@@ -103,8 +82,6 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
     ref.read(searchHistoryProvider.notifier).record(anchor);
-    _controller.clear();
-    _focus.unfocus();
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -112,11 +89,8 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_portal.isShowing) {
-        _portal.hide();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
+      _focus.unfocus();
+      return KeyEventResult.handled;
     }
     final count = _selectable.length;
     if (count == 0) return KeyEventResult.ignored;
@@ -134,30 +108,24 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   @override
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
-    final focused = _focus.hasFocus;
-    // Watching (not just reading) keeps hit counts live while the menu is
-    // open and history records in the background.
+    // Watching (not just reading) keeps the rows live while history
+    // records in the background.
     final suggestions = ref.watch(searchSuggestionsProvider(_controller.text));
     final selectable = suggestions.where((row) => row.anchor != null).length;
     if (_highlight >= selectable) {
       _highlight = selectable == 0 ? 0 : selectable - 1;
     }
 
-    return CompositedTransformTarget(
-      link: _link,
-      child: Focus(
-        canRequestFocus: false,
-        onKeyEvent: _handleKey,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            _fieldWidth = constraints.maxWidth;
-            return OverlayPortal(
-              controller: _portal,
-              overlayChildBuilder: _buildMenu,
-              child: _buildField(context, p, focused),
-            );
-          },
-        ),
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildField(context, p, _focus.hasFocus),
+          SizedBox(height: widget.compact ? 10 : 18),
+          ..._buildResults(suggestions, selectable),
+        ],
       ),
     );
   }
@@ -208,77 +176,46 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
           ),
           if (!compact) ...[
             const SizedBox(width: 12),
-            ShortcutHint(
-              widget.newTab ? '↵' : '${shortcutModifier(context)} K',
-              bordered: true,
-            ),
+            const ShortcutHint('↵', bordered: true),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildMenu(BuildContext context) {
-    final p = ReadingPalette.of(context);
-    final suggestions = ref.watch(searchSuggestionsProvider(_controller.text));
+  /// The rows under the field: suggestions and hint lines, plus the page's
+  /// fallback copy when nothing selectable is on offer. They stay mounted
+  /// whatever the field's focus does, so a row's pointer-down cannot
+  /// unmount it and cancel the press.
+  List<Widget> _buildResults(
+    List<SearchSuggestion> suggestions,
+    int selectable,
+  ) {
+    final rows = <Widget>[];
     var selectableIndex = 0;
-    return Positioned(
-      width: max(_fieldWidth, 280),
-      child: CompositedTransformFollower(
-        link: _link,
-        showWhenUnlinked: false,
-        targetAnchor: widget.newTab
-            ? Alignment.bottomCenter
-            : Alignment.topCenter,
-        followerAnchor: widget.newTab
-            ? Alignment.topCenter
-            : Alignment.bottomCenter,
-        offset: Offset(0, widget.newTab ? 6 : -6),
-        // Part of the field's tap region: a row's pointer-down must not
-        // unfocus the field and unmount the menu before the press lands,
-        // or the tap is cancelled and the row never opens.
-        child: TextFieldTapRegion(
-          child: Material(
-            type: MaterialType.card,
-            color: p.menu,
-            elevation: 3,
-            shadowColor: Colors.black.withValues(alpha: .3),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(5),
-              side: BorderSide(color: p.line),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 320),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final suggestion in suggestions)
-                      if (suggestion.anchor == null)
-                        _HintRow(
-                          suggestion: suggestion,
-                          compact: widget.compact,
-                        )
-                      else
-                        _SuggestionRow(
-                          suggestion: suggestion,
-                          compact: widget.compact,
-                          highlighted: selectableIndex == _highlight,
-                          onSelect: () => _submit(suggestion),
-                          onHover: (hovering) {
-                            if (!hovering) return;
-                            setState(() => _highlight = selectableIndex++);
-                          },
-                        ),
-                  ],
-                ),
-              ),
-            ),
+    for (final suggestion in suggestions) {
+      if (suggestion.anchor == null) {
+        rows.add(_HintRow(suggestion: suggestion, compact: widget.compact));
+      } else {
+        rows.add(
+          _SuggestionRow(
+            suggestion: suggestion,
+            compact: widget.compact,
+            highlighted: selectableIndex == _highlight,
+            onSelect: () => _submit(suggestion),
+            onHover: (hovering) {
+              if (!hovering) return;
+              setState(() => _highlight = selectableIndex);
+            },
           ),
-        ),
-      ),
-    );
+        );
+        selectableIndex++;
+      }
+    }
+    if (selectable == 0 && widget.emptyHint != null) {
+      rows.add(_EmptyHint(text: widget.emptyHint!, compact: widget.compact));
+    }
+    return rows;
   }
 }
 
@@ -302,8 +239,8 @@ class _SuggestionRow extends StatefulWidget {
 }
 
 class _SuggestionRowState extends State<_SuggestionRow> {
-  /// Keyboard and hover navigation must stay usable past the menu's
-  /// scroll fold: a newly highlighted row scrolls itself into view.
+  /// Keyboard navigation must stay usable past the page's scroll fold: a
+  /// newly highlighted row scrolls itself into view.
   @override
   void didUpdateWidget(_SuggestionRow oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -327,7 +264,7 @@ class _SuggestionRowState extends State<_SuggestionRow> {
       style: TextButton.styleFrom(
         padding: EdgeInsets.symmetric(
           horizontal: widget.compact ? 12 : 24,
-          vertical: widget.compact ? 7 : 10,
+          vertical: widget.compact ? 8 : 12,
         ),
         backgroundColor: widget.highlighted
             ? (p.dark
@@ -384,6 +321,27 @@ class _HintRow extends StatelessWidget {
           fontStyle: FontStyle.italic,
           color: p.muted,
         ),
+      ),
+    );
+  }
+}
+
+/// The page's fallback line for a query with nothing selectable — the
+/// 'Try John 1:1' copy of the fresh new-tab state.
+class _EmptyHint extends StatelessWidget {
+  const _EmptyHint({required this.text, required this.compact});
+
+  final String text;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(compact ? 12 : 24, 4, compact ? 12 : 24, 0),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, height: 1.7, color: p.muted),
       ),
     );
   }

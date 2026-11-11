@@ -22,14 +22,17 @@ flutter run -d chrome
   remain desktop-only.
 
 This is not a complete Bible reader. Passage lookup **is** wired: typing a book
-name or abbreviation (with optional chapter and verse) in either search field
-completes through a local prefix trie and opens the passage as a study tab;
-chapters without shipped text open as an honest placeholder page. Searches are
-recorded in an in-memory chapter-level history that feeds the completion menu.
-Full-text search, chapter navigation, split view, reading preferences, tab
-editing, and study-space creation are not implemented. Unavailable actions are
-disabled or explicitly identified as previews. All state is in memory; reload
-resets the workspace. No backend or account is required.
+name or abbreviation (with optional chapter and verse) in the new-tab search
+field completes through a local prefix trie and opens the passage as a study
+tab; chapters without shipped text open as an honest placeholder page. The
+results render inline in the page — an empty query shows the recent searches
+there. The reading view's bottom search field is an inert trigger that opens
+the new-tab page. Searches are recorded in an in-memory chapter-level history
+that feeds the completion list. Full-text search, chapter navigation, split
+view, reading preferences, tab editing, and study-space creation are not
+implemented. Unavailable actions are disabled or explicitly identified as
+previews. All state is in memory; reload resets the workspace. No backend or
+account is required.
 
 ## Structure
 
