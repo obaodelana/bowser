@@ -1,80 +1,15 @@
 import '../models/passage.dart';
 import '../models/study_library.dart';
 import '../models/study_space.dart';
-import '../models/tab.dart';
 import '../models/tab_page.dart';
 
-const _johnTab = StudyTab(
-  title: 'John 1',
-  kind: StudyTabKind.bible,
-  resourceId: 'kjv',
-  location: Location(bookId: 'john', chapter: 1),
-);
-const _psalmTab = StudyTab(
-  title: 'Psalm 23',
-  kind: StudyTabKind.bible,
-  resourceId: 'kjv',
-  location: Location(bookId: 'ps', chapter: 23),
-);
-const _commentaryTab = StudyTab(
-  title: 'Matthew Henry',
-  kind: StudyTabKind.commentary,
-  resourceId: 'matthew-henry',
-  location: Location(bookId: 'john', chapter: 1, verse: 1),
-);
-const _romansTab = StudyTab(
-  title: 'Romans 8',
-  kind: StudyTabKind.bible,
-  resourceId: 'kjv',
-  location: Location(bookId: 'rom', chapter: 8),
-);
-const _genesisTab = StudyTab(
-  title: 'Genesis 1',
-  kind: StudyTabKind.bible,
-  resourceId: 'kjv',
-  location: Location(bookId: 'gen', chapter: 1),
-);
-
-/// A new tab starts its history with the anchor it was opened from.
-Tab _tab(String uuid, StudyTab studyTab, {bool pinned = false}) =>
-    Tab(uuid: uuid, pinned: pinned, history: [studyTab]);
-
-/// Builds the seeded study library: preview spaces, starting at the first
-/// one. Fresh instance per call — libraries are mutable, so the session owns
-/// the one it is handed.
-StudyLibrary buildFixtureLibrary() => StudyLibrary(
-  spaces: [
-    StudySpace(
-      uuid: 'gospel-of-john',
-      name: 'Gospel of John',
-      tabs: [
-        _tab('john', _johnTab, pinned: true),
-        _tab('psalm', _psalmTab, pinned: true),
-        _tab('commentary', _commentaryTab, pinned: true),
-        _tab('romans', _romansTab),
-        _tab('genesis', _genesisTab),
-      ],
-      activeTabId: 'john',
-    ),
-    StudySpace(
-      uuid: 'psalms-and-prayer',
-      name: 'Psalms & prayer',
-      tabs: [_tab('psalm', _psalmTab, pinned: true)],
-      activeTabId: 'psalm',
-    ),
-    StudySpace(
-      uuid: 'beginnings',
-      name: 'Beginnings',
-      // Pin state belongs to the tab as held by a space, so these are this
-      // space's own tabs rather than the link anchors above.
-      tabs: [
-        _tab('genesis', _genesisTab, pinned: true),
-        _tab('john', _johnTab),
-      ],
-      activeTabId: 'genesis',
-    ),
-  ],
-  activeSpaceId: 'gospel-of-john',
+/// Builds the library every session starts from: a single empty study
+/// space named 'Default'. Fresh instance per call — libraries are mutable,
+/// so the session owns the one it is handed. Tabs appear as the user
+/// searches; nothing is seeded.
+StudyLibrary buildDefaultLibrary() => StudyLibrary(
+  spaces: [StudySpace(uuid: 'default', name: 'Default', tabs: const [])],
+  activeSpaceId: 'default',
 );
 
 Passage _verse(int number, String text, {String? heading}) =>

@@ -60,7 +60,9 @@ class StudySpaceSwitcher extends StatelessWidget {
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        '${spaces[i].pinnedTabs.length} pinned · ${spaces[i].openTabs.length} open',
+                        spaces[i].tabs.isEmpty
+                            ? 'No tabs yet'
+                            : '${spaces[i].tabs.length} open',
                         style: TextStyle(color: p.muted, fontSize: 9),
                       ),
                     ],

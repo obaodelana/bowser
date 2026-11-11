@@ -31,9 +31,6 @@ final class StudySpace {
   Tab? get activeTab =>
       tabs.where((tab) => tab.uuid == activeTabId).firstOrNull;
 
-  Iterable<Tab> get pinnedTabs => tabs.where((tab) => tab.pinned);
-  Iterable<Tab> get openTabs => tabs.where((tab) => !tab.pinned);
-
   /// Adds [tab] to the open tabs; it does not become active until selected.
   void addTab(Tab tab) {
     if (tabs.any((existing) => existing.uuid == tab.uuid)) {
@@ -42,8 +39,9 @@ final class StudySpace {
     tabs.add(tab);
   }
 
-  /// Removes the tab. If the removed tab was active, the nearest remaining
-  /// tab becomes active, or no tab is active at all.
+  /// Removes the tab. If the removed tab was active, the tab to its left
+  /// becomes active — or, when it was the leftmost, the one taking its
+  /// place; with no tabs left, none is active.
   void removeTab(String tabId) {
     final index = tabs.indexWhere((tab) => tab.uuid == tabId);
     if (index == -1) {
@@ -51,7 +49,10 @@ final class StudySpace {
     }
     final removed = tabs.removeAt(index);
     if (activeTabId == tabId) {
-      activeTabId = (index < tabs.length ? tabs[index] : tabs.lastOrNull)?.uuid;
+      final neighbor = index > 0
+          ? tabs[index - 1]
+          : (tabs.isNotEmpty ? tabs.first : null);
+      activeTabId = neighbor?.uuid;
     }
     assert(activeTabId != removed.uuid, 'the removed tab never stays active');
   }

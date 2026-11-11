@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/tab.dart';
 import '../widgets/shortcut_hint.dart';
 import '../config/theme.dart';
 import '../../state/shell_state.dart';
@@ -105,29 +104,19 @@ class StudySidebar extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _TabGroup(
-                      label: 'Pinned',
-                      tabs: space.pinnedTabs.toList(),
-                      selectedId: space.activeTabId,
-                      pinned: true,
-                      compact: compact,
-                      onSelect: (id) => _openTab(ref, id),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 24,
+                    for (final tab in space.tabs)
+                      PassageTab(
+                        title: tab.currentStudyTab.title,
+                        selected: tab.uuid == space.activeTabId,
+                        compact: compact,
+                        onPressed: () => _openTab(ref, tab.uuid),
+                        onClose: () {
+                          ref
+                              .read(studySessionProvider.notifier)
+                              .closeTab(tab.uuid);
+                          onAfterNavigate?.call();
+                        },
                       ),
-                      child: Divider(height: 1, color: p.line),
-                    ),
-                    _TabGroup(
-                      label: 'Open tabs',
-                      tabs: space.openTabs.toList(),
-                      selectedId: space.activeTabId,
-                      pinned: false,
-                      compact: compact,
-                      onSelect: (id) => _openTab(ref, id),
-                    ),
                   ],
                 ),
               ),
@@ -142,61 +131,6 @@ class StudySidebar extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _TabGroup extends StatelessWidget {
-  const _TabGroup({
-    required this.label,
-    required this.tabs,
-    required this.selectedId,
-    required this.pinned,
-    required this.compact,
-    required this.onSelect,
-  });
-  final String label;
-  final List<Tab> tabs;
-  final String? selectedId;
-
-  /// Whether the group holds pinned tabs, shown by the header pin icon.
-  final bool pinned;
-  final bool compact;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Row(
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: p.muted,
-                  fontSize: 10,
-                  letterSpacing: .3,
-                ),
-              ),
-              const Spacer(),
-              if (pinned)
-                Icon(Icons.push_pin_outlined, size: 11, color: p.muted),
-            ],
-          ),
-        ),
-        for (final tab in tabs)
-          PassageTab(
-            title: tab.currentStudyTab.title,
-            selected: tab.uuid == selectedId,
-            pinned: tab.pinned,
-            compact: compact,
-            onPressed: () => onSelect(tab.uuid),
-          ),
-      ],
     );
   }
 }

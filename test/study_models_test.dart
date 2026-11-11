@@ -31,8 +31,8 @@ const notesTab = StudyTab(
   resourceId: 'me/notes',
 );
 
-Tab tabOf(String uuid, StudyTab studyTab, {bool pinned = false}) =>
-    Tab(uuid: uuid, pinned: pinned, history: [studyTab]);
+Tab tabOf(String uuid, StudyTab studyTab) =>
+    Tab(uuid: uuid, history: [studyTab]);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -88,7 +88,6 @@ void main() {
     expect(tab.firstStudyTab, johnTab, reason: 'the bottom of the stack');
     expect(tab.canBack, isTrue);
     expect(tab.canForward, isFalse);
-    expect(tab.pinned, isFalse);
 
     expect(
       () => Tab(uuid: 'tab', history: []),
@@ -163,25 +162,17 @@ void main() {
     expect(tab.history.length, 3, reason: 'walking never removes anchors');
   });
 
-  test('a pin flips in place', () {
-    final tab = tabOf('tab', johnTab)..togglePin();
-    expect(tab.pinned, isTrue);
-    tab.togglePin();
-    expect(tab.pinned, isFalse);
-  });
-
-  test('a space owns ordered tabs, pin state, and active tab identity', () {
+  test('a space owns ordered tabs and active tab identity', () {
     final space = StudySpace(
       uuid: 'space',
       name: 'Study',
-      tabs: [tabOf('bible', johnTab), tabOf('writing', notesTab, pinned: true)],
+      tabs: [tabOf('bible', johnTab), tabOf('writing', notesTab)],
       activeTabId: 'bible',
     );
 
     expect(space.uuid, 'space');
     expect(space.name, 'Study');
-    expect(space.pinnedTabs.map((tab) => tab.uuid), ['writing']);
-    expect(space.openTabs.map((tab) => tab.uuid), ['bible']);
+    expect(space.tabs.map((tab) => tab.uuid), ['bible', 'writing']);
     expect(space.activeTab?.currentStudyTab, johnTab);
   });
 
@@ -211,18 +202,23 @@ void main() {
     space.removeTab('bible');
     expect(space.activeTabId, isNull, reason: 'no tab remains to activate');
 
-    // Unselected tabs can also be removed: the active id survives.
-    final activeAndOther = StudySpace(
+    // Closing the active tab focuses its left neighbor.
+    final three = StudySpace(
       uuid: 'space',
       name: 'Study',
-      tabs: [tabOf('bible', johnTab), tabOf('writing', romansTab)],
-      activeTabId: 'bible',
-    )..removeTab('bible');
-    expect(
-      activeAndOther.activeTabId,
-      'writing',
-      reason: 'the nearest remaining tab becomes active',
-    );
+      tabs: [tabOf('a', johnTab), tabOf('b', romansTab), tabOf('c', notesTab)],
+      activeTabId: 'b',
+    )..removeTab('b');
+    expect(three.activeTabId, 'a', reason: 'the left neighbor takes over');
+
+    // Closing the leftmost active tab falls forward to the next remaining.
+    final leftmost = StudySpace(
+      uuid: 'space',
+      name: 'Study',
+      tabs: [tabOf('a', johnTab), tabOf('b', romansTab)],
+      activeTabId: 'a',
+    )..removeTab('a');
+    expect(leftmost.activeTabId, 'b', reason: 'nothing to the left — go right');
   });
 
   test('a space rejects duplicates, unknown ids, and duplicate adds', () {
@@ -276,14 +272,14 @@ void main() {
     );
   });
 
-  test('the library serves the session its spaces in switcher order', () {
-    final library = buildFixtureLibrary();
-    expect(library.spaces.map((space) => space.uuid), [
-      'gospel-of-john',
-      'psalms-and-prayer',
-      'beginnings',
-    ]);
-    expect(library.activeSpaceId, 'gospel-of-john');
+  test('every session starts from a single empty default space', () {
+    final library = buildDefaultLibrary();
+    expect(library.spaces, hasLength(1));
+    expect(library.space.uuid, 'default');
+    expect(library.space.name, 'Default');
+    expect(library.space.tabs, isEmpty);
+    expect(library.space.activeTabId, isNull);
+    expect(library.activeSpaceId, 'default');
   });
 
   test(

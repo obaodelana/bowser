@@ -71,16 +71,6 @@ class ChapterHeader extends StatelessWidget {
                 ),
               ),
             ),
-            if (!compact) ...[
-              const QuietIconButton(
-                label: 'Previous chapter — not loaded',
-                icon: Icons.arrow_back,
-              ),
-              const QuietIconButton(
-                label: 'Next chapter — not loaded',
-                icon: Icons.arrow_forward,
-              ),
-            ],
           ],
         ),
       ],
