@@ -1,0 +1,189 @@
+import '../domain/models/bible_db.dart';
+import '../domain/models/passage_query.dart';
+import '../domain/models/search_history.dart';
+import '../domain/models/search_suggestion.dart';
+import '../domain/models/tab.dart';
+import 'book_trie.dart';
+
+/// Builds the passage search menu from a query: recent chapters when the
+/// query is empty, then staged completions — books from the trie index,
+/// chapters and verses bounded by the [BibleDB] catalog, with history hits
+/// ranking their rows first.
+final class PassageSuggester {
+  PassageSuggester({required this.db, required this.index});
+
+  final BibleDB db;
+  final BookIndex index;
+
+  static const _maxRows = 12;
+  static const _maxBooks = 8;
+  static const _maxPrefix = 10;
+
+  /// How deep the book stage generates chapter rows: a bare book query
+  /// surfaces chapters 1 through this many before the row cap cuts it off.
+  static const _bookStageLevels = 5;
+
+  List<SearchSuggestion> suggest(String raw, {SearchHistory? history}) {
+    final seen = history ?? SearchHistory();
+    final query = PassageQuery.parse(raw);
+
+    // An empty query shows the most recently searched chapters.
+    if (query.isEmpty) {
+      return [
+        for (final entry in seen.entries.take(5))
+          SearchSuggestion(
+            label: entry.studyTab.title,
+            detail: _hits(entry.hits),
+            anchor: entry.studyTab,
+            hits: entry.hits,
+          ),
+      ];
+    }
+
+    final books = index.matching(query.bookText);
+    if (books.isEmpty) {
+      return [const SearchSuggestion(label: '', detail: 'No matching book')];
+    }
+
+    final rows = <SearchSuggestion>[];
+    if (query.chapter == null) {
+      _bookRows(books.take(_maxBooks), seen, rows);
+    } else {
+      for (final book in books.take(_maxBooks)) {
+        final chapters = db.chapters(book.id);
+        if (query.verse == null) {
+          final matches = _prefixed(chapters, query.chapter!);
+          if (matches.isEmpty) {
+            if (books.length == 1 && query.chapter! > chapters.length) {
+              rows.add(_hint('${book.name} has ${chapters.length} chapters'));
+            }
+            continue;
+          }
+          rows.addAll([
+            for (final chapter in matches.take(_maxPrefix))
+              _chapterRow(book, chapter, seen),
+          ]);
+          continue;
+        }
+        final verses = db.verses(book.id, query.chapter!);
+        if (verses.isEmpty) {
+          if (books.length == 1 && query.chapter! > chapters.length) {
+            rows.add(_hint('${book.name} has ${chapters.length} chapters'));
+          }
+          continue;
+        }
+        final matches = _prefixed(verses, query.verse!);
+        if (matches.isEmpty) {
+          if (books.length == 1) {
+            rows.add(
+              _hint(
+                '${book.name} ${query.chapter} has ${verses.length} verses',
+              ),
+            );
+          }
+          continue;
+        }
+        rows.addAll([
+          for (final verse in matches.take(_maxPrefix))
+            SearchSuggestion(
+              label: '${book.name} ${query.chapter}:$verse',
+              detail: 'King James Version',
+              anchor: _anchor(book, query.chapter!, verse),
+            ),
+        ]);
+      }
+    }
+    return _ranked(rows).take(_maxRows).toList();
+  }
+
+  /// Book queries have no bare book row: every matched book surfaces
+  /// through its chapter rows, level by level — chapter 1 of every book
+  /// before chapter 2 of any book — so a short prefix like 'jo' still
+  /// shows each match with at least its first chapter. History chapters
+  /// of the matched books come first and their chapters are not repeated
+  /// by the generated levels.
+  void _bookRows(
+    Iterable<Book> books,
+    SearchHistory seen,
+    List<SearchSuggestion> rows,
+  ) {
+    final matched = books.toList();
+    final matchedIds = matched.map((book) => book.id).toSet();
+    final chapterCounts = {
+      for (final book in matched) book.id: db.chapters(book.id).length,
+    };
+    final knownChapters = <String, Set<int>>{};
+    for (final entry in seen.entries) {
+      final location = entry.studyTab.location;
+      if (entry.studyTab.kind != StudyTabKind.bible || location == null) {
+        continue;
+      }
+      if (!matchedIds.contains(location.bookId)) continue;
+      (knownChapters[location.bookId] ??= {}).add(location.chapter);
+      rows.add(
+        SearchSuggestion(
+          label: entry.studyTab.title,
+          detail: _hits(entry.hits),
+          anchor: entry.studyTab,
+          hits: entry.hits,
+        ),
+      );
+    }
+    for (var level = 1; level <= _bookStageLevels; level++) {
+      for (final book in matched) {
+        if (level > chapterCounts[book.id]!) continue;
+        if (knownChapters[book.id]?.contains(level) ?? false) continue;
+        rows.add(_chapterRow(book, level, seen));
+      }
+    }
+  }
+
+  SearchSuggestion _chapterRow(Book book, int chapter, SearchHistory history) {
+    final anchor = _anchor(book, chapter, 1);
+    final index = history.indexWhere(anchor);
+    final hits = index == -1 ? null : history.entries[index].hits;
+    return SearchSuggestion(
+      label: '${book.name} $chapter',
+      detail: hits != null
+          ? _hits(hits)
+          : '${db.verses(book.id, chapter).length} verses',
+      anchor: anchor,
+      hits: hits,
+    );
+  }
+
+  StudyTab _anchor(Book book, int chapter, int verse) => StudyTab(
+    title: verse > 1 ? '${book.name} $chapter:$verse' : '${book.name} $chapter',
+    kind: StudyTabKind.bible,
+    resourceId: 'kjv',
+    location: Location(bookId: book.id, chapter: chapter, verse: verse),
+  );
+
+  SearchSuggestion _hint(String detail) =>
+      SearchSuggestion(label: '', detail: detail);
+
+  /// Numbers whose decimal form starts with the typed digits, ascending:
+  /// '2' completes to 2, 20, 21, …
+  List<int> _prefixed(List<int> numbers, int typed) => [
+    for (final number in numbers)
+      if ('$number'.startsWith('$typed')) number,
+  ];
+
+  /// Rows the history knows come first by hits, then structural matches in
+  /// generated order. The index tiebreak keeps equal-hit rows in the order
+  /// they were generated (history recency), which Dart's sort would not
+  /// guarantee on its own.
+  List<SearchSuggestion> _ranked(List<SearchSuggestion> rows) {
+    final decorated =
+        [
+          for (final (index, row) in rows.indexed)
+            (hits: row.hits ?? -1, index: index, row: row),
+        ]..sort((a, b) {
+          final byHits = b.hits.compareTo(a.hits);
+          return byHits != 0 ? byHits : a.index.compareTo(b.index);
+        });
+    return [for (final entry in decorated) entry.row];
+  }
+
+  String _hits(int hits) => hits == 1 ? '1 search' : '$hits searches';
+}
