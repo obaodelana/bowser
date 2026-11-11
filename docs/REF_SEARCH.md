@@ -53,7 +53,9 @@ Chapters of each matched book whose decimal form starts with the typed digits, a
 
 ### Stage: verse (`'genesis 2:1'`)
 
-Same number-prefix completion within the chapter's verse bound, capped at ten rows. A verse-1 row anchors at the chapter: `Location.verse` defaults to 1 and the title drops the verse (`'Genesis 2'`, not `'Genesis 2:1'`), so it folds into chapter-level history. Out-of-range verses answer `'Genesis 2 has N verses'` when the book was unambiguous. Pages always render the whole chapter regardless of the anchor's verse.
+Same number-prefix completion within the chapter's verse bound, capped at ten rows. Every verse row anchors at the chapter on the tab chrome: the row label names the verse (`'Genesis 2:3'`), but the anchor's title is `'Genesis 2'` while its `Location` keeps the verse — so the tab menu and page header show the chapter, and the reading view scrolls to the verse (`_rowKeys` + `Scrollable.ensureVisible` in `reading_view.dart`). Out-of-range verses answer `'Genesis 2 has N verses'` when the book was unambiguous. Pages always render the whole chapter regardless of the anchor's verse.
+
+Because anchors are chapter-titled, `StudySession.openTab` treats an anchor with the same resource, book and chapter as an open tab as *navigation*: the verse lands on that tab's back/forward history instead of opening a twin tab.
 
 Note one known simplification: verse rows carry the translation's own `meta().title` (cached per suggester), so the detail line is per-translation without hardcoding.
 

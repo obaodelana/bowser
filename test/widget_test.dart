@@ -1,6 +1,7 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
+import 'package:bowser/ui/config/layout.dart';
 import 'package:bowser/ui/reading_view.dart';
 import 'package:bowser/ui/sidebar/passage_tab.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
@@ -308,6 +309,43 @@ void main() {
     await _tapNewTab(tester);
     expect(find.text('Genesis 2'), findsNWidgets(2));
     expect(find.text('2 searches'), findsOneWidget);
+  });
+
+  testWidgets('a verse search drops the verse from the tab and scrolls to it', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await _searchAndOpen(tester, 'john 1:3');
+    await tester.pumpAndSettle();
+    // The header, the toolbar address and the sidebar row all name the
+    // chapter — the verse never reaches the chrome.
+    expect(find.text('John 1'), findsNWidgets(3));
+    expect(find.text('John 1:3'), findsNothing);
+
+    // The view is seated at verse 3, not the chapter top: the target row
+    // sits high in the viewport with the chapter's tail below the fold.
+    final verseTop = tester
+        .getTopLeft(find.textContaining('All things were made by him'))
+        .dy;
+    expect(verseTop, lessThan(220));
+    expect(verseTop, greaterThan(ReadingLayout.toolbarHeight(false)));
+
+    // A finer search on the same chapter navigates the same tab — no twin
+    // tab appears, and the view follows the new anchor.
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'john 1:14');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close tab'), findsOneWidget);
+    final lastVerseTop = tester
+        .getTopLeft(find.textContaining('And the Word was made flesh'))
+        .dy;
+    // Verse 14 sits lower on screen than verse 3 did — the row's height
+    // and the chapter end clamp the deep target, but it did move to it.
+    expect(lastVerseTop, greaterThan(verseTop));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('short prefixes show every matching book with a chapter', (

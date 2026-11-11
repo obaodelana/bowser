@@ -63,15 +63,37 @@ class StudySession extends Notifier<StudyLibrary> {
   /// appending it to the current space when it is not open there yet.
   /// Spaces stay distinct: the anchor comes from its source, never from
   /// another space.
+  ///
+  /// An anchor that resolves to the same resource, book and chapter as an
+  /// open tab navigates *that* tab — the verse is the same page read at a
+  /// finer position, so it lands on the tab's back/forward history rather
+  /// than a second tab titled like an existing one.
   void openTab(StudyTab anchor) {
-    final existing = state.space.tabs
-        .where((tab) => tab.currentStudyTab == anchor)
-        .firstOrNull;
-    if (existing case final tab?) {
-      state.space.selectTab(tab.uuid);
+    final space = state.space;
+    if (space.tabs.where((tab) => tab.currentStudyTab == anchor).firstOrNull
+        case final exact?) {
+      space.selectTab(exact.uuid);
+      _notify();
+      return;
+    }
+    final anchorLocation = anchor.location;
+    final host = anchorLocation == null
+        ? null
+        : space.tabs.where((tab) {
+            final current = tab.currentStudyTab;
+            final location = current.location;
+            return current.kind == anchor.kind &&
+                current.resourceId == anchor.resourceId &&
+                location != null &&
+                location.bookId == anchorLocation.bookId &&
+                location.chapter == anchorLocation.chapter;
+          }).firstOrNull;
+    if (host != null) {
+      host.push(anchor);
+      space.selectTab(host.uuid);
     } else {
       final tab = Tab(uuid: 'sample-${_openedCount++}', history: [anchor]);
-      state.space
+      space
         ..addTab(tab)
         ..selectTab(tab.uuid);
     }

@@ -130,6 +130,16 @@ void main() {
     }
   });
 
+  test('verse rows anchor their tab at chapter-granular titles', () async {
+    final rows = await suggester.suggest('genesis 2:3');
+    final anchor = rows.firstWhere((row) => row.label == 'Genesis 2:3').anchor!;
+    // The menu row names the verse, but the anchor names the chapter: the
+    // tab menu and page header drop the verse, the location keeps it so the
+    // reading view scrolls to it.
+    expect(anchor.title, 'Genesis 2');
+    expect(anchor.location!.verse, 3);
+  });
+
   test('long verse prefix families cap their rows too', () async {
     // Psalms 119 has well over twenty mock verses, so the '1' family
     // (1, 10, 11, …) overflows the per-stage cap.

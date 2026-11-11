@@ -155,6 +155,52 @@ void main() {
     expect(container.read(darkModeProvider), isTrue);
   });
 
+  test('a verse search navigates the tab already on its chapter', () async {
+    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    session.openTab(
+      const StudyTab(
+        title: 'John 3',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'john', chapter: 3),
+      ),
+    );
+
+    // A verse anchor on the same resource, book and chapter lands in the
+    // open tab — its history — instead of a twin tab.
+    session.openTab(
+      const StudyTab(
+        title: 'John 3',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'john', chapter: 3, verse: 16),
+      ),
+    );
+    var space = container.read(activeSpaceProvider);
+    expect(space.tabs, hasLength(1));
+    expect(space.activeTab!.currentStudyTab.location!.verse, 16);
+    expect(space.activeTab!.canBack, isTrue);
+    expect(
+      space.activeTab!.history.first.location!.verse,
+      1,
+      reason: 'the chapter anchor sits below the pushed verse anchor',
+    );
+
+    // A different resource, same book, opens its own tab.
+    session.openTab(
+      const StudyTab(
+        title: 'John 3',
+        kind: StudyTabKind.bible,
+        resourceId: 'asv',
+        location: Location(bookId: 'john', chapter: 3, verse: 16),
+      ),
+    );
+    space = container.read(activeSpaceProvider);
+    expect(space.tabs, hasLength(2));
+  });
+
   test('search history records at chapter granularity', () async {
     final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
     addTearDown(container.dispose);

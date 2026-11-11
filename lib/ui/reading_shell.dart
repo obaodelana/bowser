@@ -154,6 +154,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
     page: page,
     isCommentary: tab.currentStudyTab.kind == StudyTabKind.commentary,
     compact: widget.compact,
+    location: tab.currentStudyTab.location,
     onSearchTap: () => setState(() => _newTabRequested = true),
   );
 }

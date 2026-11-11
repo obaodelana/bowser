@@ -178,7 +178,11 @@ final class PassageSuggester {
   }
 
   StudyTab _anchor(Book book, int chapter, int verse) => StudyTab(
-    title: verse > 1 ? '${book.name} $chapter:$verse' : '${book.name} $chapter',
+    // Chapter-level title on every row: the tab menu, tab row and page
+    // header name the chapter; the verse lives in the location and the
+    // view scrolls to it ('John 3:16' opens a tab titled 'John 3', scrolled
+    // to verse 16). Verse-1 anchors are plain chapter anchors.
+    title: '${book.name} $chapter',
     kind: StudyTabKind.bible,
     resourceId: resourceId,
     location: Location(bookId: book.id, chapter: chapter, verse: verse),

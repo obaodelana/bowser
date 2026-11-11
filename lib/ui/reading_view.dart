@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/tab.dart';
 import '../models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
@@ -8,13 +9,18 @@ import 'widgets/shortcut_hint.dart';
 import 'config/theme.dart';
 import 'config/layout.dart';
 
-class ReadingView extends StatelessWidget {
+/// The reading page. Dumb: it renders a [TabPage] plus the commands the
+/// shell wires (search trigger). The current [location] decides where the
+/// view opens: a verse anchor scrolls its passage row to the top of the
+/// viewport instead of seating the chapter's first verses.
+class ReadingView extends StatefulWidget {
   const ReadingView({
     super.key,
     required this.page,
     required this.isCommentary,
     required this.compact,
     required this.onSearchTap,
+    this.location,
   });
   final TabPage page;
 
@@ -26,14 +32,111 @@ class ReadingView extends StatelessWidget {
   /// the new-tab page, where the live search lives.
   final VoidCallback onSearchTap;
 
+  /// The anchor whose page this is: [Location.verse] is the position the
+  /// view scrolls to once the page is laid out. Commentary pages ignore it.
+  final Location? location;
+
+  @override
+  State<ReadingView> createState() => _ReadingViewState();
+}
+
+class _ReadingViewState extends State<ReadingView> {
+  /// Verse-row targets by their first verse, so a verse anchor can find its
+  /// row's context and scroll it into view. Rows belong to a page's content,
+  /// so the map clears with every rebuilt page — stale GlobalKey reuse
+  /// across different rows would be a tree corruption.
+  final Map<int, GlobalKey> _rowKeys = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleScroll();
+  }
+
+  @override
+  void didUpdateWidget(ReadingView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Recomputed pages keep the old content on screen (see _ReadingArea),
+    // but a new page or a new anchor position re-seats the view.
+    final pageChanged = !identical(oldWidget.page, widget.page);
+    final anchorChanged = oldWidget.location != widget.location;
+    if (pageChanged) _rowKeys.clear();
+    if (pageChanged || anchorChanged) _scheduleScroll();
+  }
+
+  GlobalKey _rowKey(int start) =>
+      _rowKeys[start] ??= GlobalKey(debugLabel: 'passage $start');
+
+  /// Seats the view at the anchor's verse — the passage row covering the
+  /// verse scrolls to the top of the viewport — or at the chapter top for
+  /// verse-1 and commentary anchors. Quiet: no animation, no scrollbars
+  /// begging attention.
+  void _scheduleScroll() {
+    final location = widget.location;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.isCommentary || location == null || location.verse <= 1) {
+        _jumpToTop();
+        return;
+      }
+      final row = _rowKeys.entries
+          .where(
+            (entry) =>
+                entry.key <= location.verse &&
+                location.verse <= _rowEnd(entry.key),
+          )
+          .firstOrNull;
+      final context = row?.value.currentContext;
+      if (context == null) {
+        _jumpToTop();
+        return;
+      }
+      Scrollable.ensureVisible(
+        context,
+        duration: Duration.zero,
+        alignment: .12,
+      );
+    });
+  }
+
+  /// The inclusive end verse of the row starting at [start]; spans render
+  /// one row covering several verses.
+  int _rowEnd(int start) {
+    int end = start;
+    for (final passage in widget.page.passages) {
+      if (passage.start == start) end = passage.end;
+    }
+    return end;
+  }
+
+  final _scroll = ScrollController();
+
+  /// The reading page keeps an owned scroll position, not the ambient
+  /// primary controller, so chapter/verse anchoring and the jump back to
+  /// the chapter top stay this view's own.
+  void _jumpToTop() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    // The page and its settings via widget getters, so the long build below
+    // reads like the dumb widget it was.
+    final page = widget.page;
+    final compact = widget.compact;
     return Column(
       children: [
         Expanded(
           child: SelectionArea(
             child: SingleChildScrollView(
               primary: false,
+              controller: _scroll,
               padding: EdgeInsets.fromLTRB(
                 ReadingLayout.pageGutter(compact),
                 compact ? 44 : 48,
@@ -56,6 +159,7 @@ class ReadingView extends StatelessWidget {
                           ReadingSectionHeading(heading),
                         ],
                         ScriptureParagraph(
+                          key: _rowKey(passage.start),
                           text: passage.text,
                           verse: passage.start == passage.end
                               ? '${passage.start}'
@@ -64,7 +168,10 @@ class ReadingView extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 28),
-                      _SourceNote(page: page, isCommentary: isCommentary),
+                      _SourceNote(
+                        page: page,
+                        isCommentary: widget.isCommentary,
+                      ),
                     ],
                   ),
                 ),
@@ -104,7 +211,10 @@ class ReadingView extends StatelessWidget {
                   // search field.
                   SizedBox(width: compact ? 14 : 28),
                   Expanded(
-                    child: _SearchTrigger(compact: compact, onTap: onSearchTap),
+                    child: _SearchTrigger(
+                      compact: compact,
+                      onTap: widget.onSearchTap,
+                    ),
                   ),
                 ],
               ),
