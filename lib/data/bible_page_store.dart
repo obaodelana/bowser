@@ -38,22 +38,21 @@ final class BiblePageStore implements PageStore {
         value == null || value.isEmpty ? null : value;
     final sourceTitle = attribution(meta['title']);
     final sourceLicense = attribution(meta['license']);
-    final text = await db.verseText(book.id, location.chapter);
-    if (text.isEmpty) {
+    // One row is one passage: a span carries its text once and renders as
+    // '1–2'. No per-verse duplication.
+    final rows = await db.verseRows(book.id, location.chapter);
+    if (rows.isEmpty) {
       // A known book whose chapter the translation does not carry — a
       // partial file. The honest placeholder, never a throw.
       return _placeholderPage(book, tab.title, sourceTitle, sourceLicense);
     }
-    final verses = text.keys.toList()..sort();
+    final passages = [...rows]..sort((a, b) => a.start.compareTo(b.start));
     return TabPage(
       title: tab.title,
       subtitle: book.name,
       sourceTitle: sourceTitle,
       sourceLicense: sourceLicense,
-      passages: [
-        for (final verse in verses)
-          Passage(start: verse, end: verse, text: text[verse]!),
-      ],
+      passages: passages,
     );
   }
 

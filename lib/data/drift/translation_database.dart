@@ -31,14 +31,18 @@ class Verses extends Table {
 
   IntColumn get chapter => integer()();
 
-  IntColumn get verse => integer()();
+  /// First verse the row's text covers.
+  IntColumn get verseStart => integer()();
 
-  /// The verse body. Named 'body' in the canonical schema: drift's Table
-  /// base class owns the `text` builder name in Dart.
+  /// Last verse the row's text covers; equals [verseStart] for a single
+  /// verse. One row carries its text once — verses inside a span are not
+  /// duplicated.
+  IntColumn get verseEnd => integer()();
+
   TextColumn get body => text()();
 
   @override
-  Set<Column> get primaryKey => {bookId, chapter, verse};
+  Set<Column> get primaryKey => {bookId, chapter, verseStart};
 }
 
 /// Self-describing metadata: id, title, language, versification, license,
@@ -59,5 +63,5 @@ class TranslationDatabase extends _$TranslationDatabase {
   TranslationDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 }

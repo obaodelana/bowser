@@ -1,4 +1,5 @@
 import '../models/bible_db.dart';
+import '../models/passage.dart';
 import 'book_pack.dart';
 import 'fixtures.dart';
 
@@ -34,8 +35,16 @@ final class FakeBibleDB implements BibleDB {
   Future<List<int>> verses(String bookId, int chapter) async {
     if (!_chapterCounts.containsKey(bookId)) return const [];
     if (chapter < 1 || chapter > _chapterCounts[bookId]!) return const [];
-    final text = await verseText(bookId, chapter);
-    if (text.isNotEmpty) return text.keys.toList()..sort();
+    final rows = await verseRows(bookId, chapter);
+    if (rows.isNotEmpty) {
+      final numbers = <int>{};
+      for (final row in rows) {
+        for (var verse = row.start; verse <= row.end; verse++) {
+          numbers.add(verse);
+        }
+      }
+      return numbers.toList()..sort();
+    }
     // Mock bounds for chapters without shipped text, deterministic per
     // book and chapter so repeat sessions agree.
     final bookIndex = _chapterCounts.keys.toList().indexOf(bookId);
@@ -44,7 +53,7 @@ final class FakeBibleDB implements BibleDB {
   }
 
   @override
-  Future<Map<int, String>> verseText(String bookId, int chapter) async {
+  Future<List<Passage>> verseRows(String bookId, int chapter) async {
     final page = switch ((bookId, chapter)) {
       ('gen', 1) => pages['genesis'],
       ('john', 1) => pages['john'],
@@ -52,12 +61,8 @@ final class FakeBibleDB implements BibleDB {
       ('rom', 8) => pages['romans'],
       _ => null,
     };
-    if (page == null) return const {};
-    return {
-      for (final passage in page.passages)
-        for (var verse = passage.start; verse <= passage.end; verse++)
-          verse: passage.text,
-    };
+    if (page == null) return const [];
+    return [...page.passages]..sort((a, b) => a.start.compareTo(b.start));
   }
 
   @override

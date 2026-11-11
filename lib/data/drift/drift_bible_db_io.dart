@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
 import '../../models/bible_db.dart';
+import '../../models/passage.dart';
 import '../book_names.dart';
 import '../book_pack.dart';
 import 'translation_database.dart';
@@ -109,13 +110,26 @@ final class DriftBibleDB implements BibleDB {
   @override
   Future<List<int>> verses(String bookId, int chapter) async {
     final rows = await _chapterRows(bookId, chapter);
-    return [for (final row in rows) row.verse];
+    // The flat numbers the search needs: spans contribute every verse they
+    // cover. This is the only place rows expand — text never duplicates.
+    final numbers = <int>{};
+    for (final row in rows) {
+      for (var verse = row.verseStart; verse <= row.verseEnd; verse++) {
+        numbers.add(verse);
+      }
+    }
+    return numbers.toList()..sort();
   }
 
   @override
-  Future<Map<int, String>> verseText(String bookId, int chapter) async {
+  Future<List<Passage>> verseRows(String bookId, int chapter) async {
     final rows = await _chapterRows(bookId, chapter);
-    return {for (final row in rows) row.verse: row.body};
+    // One row is one passage: a span carries its text once and the UI
+    // labels it '1–2'. No per-verse duplication.
+    return [
+      for (final row in rows)
+        Passage(start: row.verseStart, end: row.verseEnd, text: row.body),
+    ];
   }
 
   Future<List<VerseRow>> _chapterRows(String bookId, int chapter) =>
@@ -123,6 +137,6 @@ final class DriftBibleDB implements BibleDB {
             ..where(
               (tbl) => tbl.bookId.equals(bookId) & tbl.chapter.equals(chapter),
             )
-            ..orderBy([(tbl) => OrderingTerm.asc(tbl.verse)]))
+            ..orderBy([(tbl) => OrderingTerm.asc(tbl.verseStart)]))
           .get();
 }

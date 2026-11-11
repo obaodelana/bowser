@@ -65,11 +65,15 @@ void _publish(Database source, String id, String out) {
     ));
   }
 
-  // Verses, expanded: source rows may carry one text spanning
-  // verse_start..verse_end; the canonical schema stores one row per verse.
-  // Ranges never cross chapters in the source format; refuse them if that
-  // ever changes.
-  final verses = <(String bookId, int chapter, int verse, String text)>[];
+  // Verses pass through as spans: the source may carry one text aligned to
+  // verse_start..verse_end, and the canonical schema keeps it that way —
+  // one row, one text, no per-verse duplication. The UI labels a span
+  // '1–2'. Ranges never cross chapters in the source format; refuse them if
+  // that ever changes.
+  final verses =
+      <
+        (String bookId, int chapter, int verseStart, int verseEnd, String text)
+      >[];
   final order = {
     for (final (bookId, bookOrder, _, _) in books) bookId: bookOrder,
   };
@@ -89,15 +93,14 @@ void _publish(Database source, String id, String out) {
         '$chapter:$verseStart-$chapterEnd:$verseEnd',
       );
     }
-    for (var verse = verseStart; verse <= verseEnd; verse++) {
-      verses.add((bookId, chapter, verse, text));
-    }
+    verses.add((bookId, chapter, verseStart, verseEnd, text));
   }
   verses.sort((a, b) {
     final byBook = order[a.$1]!.compareTo(order[b.$1]!);
     if (byBook != 0) return byBook;
     final byChapter = a.$2.compareTo(b.$2);
-    return byChapter != 0 ? byChapter : a.$3.compareTo(b.$3);
+    if (byChapter != 0) return byChapter;
+    return a.$3.compareTo(b.$3);
   });
 
   // Deterministic output: fresh file, fixed insert order, no timestamps.
@@ -116,8 +119,9 @@ void _publish(Database source, String id, String out) {
     target.execute(
       'CREATE TABLE verses ('
       'book_id TEXT NOT NULL, chapter INTEGER NOT NULL, '
-      'verse INTEGER NOT NULL, body TEXT NOT NULL, '
-      'PRIMARY KEY (book_id, chapter, verse))',
+      'verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL, '
+      'body TEXT NOT NULL, '
+      'PRIMARY KEY (book_id, chapter, verse_start))',
     );
     target.execute(
       'CREATE TABLE meta ('
@@ -128,19 +132,22 @@ void _publish(Database source, String id, String out) {
       'INSERT INTO books (book_id, name, book_order, usfm) VALUES (?, ?, ?, ?)',
     );
     final insertVerse = target.prepare(
-      'INSERT INTO verses (book_id, chapter, verse, body) VALUES (?, ?, ?, ?)',
+      'INSERT INTO verses (book_id, chapter, verse_start, verse_end, body) '
+      'VALUES (?, ?, ?, ?, ?)',
     );
-    // The canonical content hash: verses in final order, one line each.
-    // Deterministic input → deterministic hash, usable later as the
-    // download-verification stamp.
+    // The canonical content hash: verse rows in final order, one line each
+    // (a span is one line). Deterministic input → deterministic hash,
+    // usable later as the download-verification stamp.
     final content = BytesBuilder(copy: false);
     try {
       for (final (bookId, bookOrder, usfm, name) in books) {
         insertBook.execute([bookId, name, bookOrder, usfm]);
       }
-      for (final (bookId, chapter, verse, text) in verses) {
-        insertVerse.execute([bookId, chapter, verse, text]);
-        content.add(utf8.encode('$bookId|$chapter|$verse|$text\n'));
+      for (final (bookId, chapter, verseStart, verseEnd, text) in verses) {
+        insertVerse.execute([bookId, chapter, verseStart, verseEnd, text]);
+        content.add(
+          utf8.encode('$bookId|$chapter|$verseStart|$verseEnd|$text\n'),
+        );
       }
     } finally {
       insertBook.close();
@@ -159,7 +166,7 @@ void _publish(Database source, String id, String out) {
       'versification': '${meta['versification'] ?? ''}',
       'license': _license(meta),
       'build_date': '${meta['build_date'] ?? ''}',
-      'schema_version': '2',
+      'schema_version': '3',
       'content_sha256': contentSha,
     };
     try {
@@ -173,7 +180,7 @@ void _publish(Database source, String id, String out) {
     target.execute('VACUUM');
     // Declare the schema version in the file itself, so the app's drift
     // layer recognizes it without attempting a migration.
-    target.execute('PRAGMA user_version = 2');
+    target.execute('PRAGMA user_version = 3');
   } finally {
     target.close();
   }

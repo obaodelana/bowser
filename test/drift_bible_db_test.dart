@@ -5,9 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Seeds a canonical translation file with a known shape: two books the
-/// language pack knows, one it does not, verses inserted out of order, and
-/// a book whose chapter is missing. Exercises the real open path
-/// (read-only connection, no migrations, background isolate).
+/// language pack knows, one it does not, single verses inserted out of
+/// order, a verse span carried as one row, and a book whose chapter is
+/// missing. Exercises the real open path (read-only connection, no
+/// migrations, background isolate).
 Future<File> _seedTranslation(Directory dir) async {
   final file = File('${dir.path}/seed.sqlite');
   final db = sqlite3.open(file.path);
@@ -19,8 +20,9 @@ Future<File> _seedTranslation(Directory dir) async {
   db.execute(
     'CREATE TABLE verses ('
     'book_id TEXT NOT NULL, chapter INTEGER NOT NULL, '
-    'verse INTEGER NOT NULL, body TEXT NOT NULL, '
-    'PRIMARY KEY (book_id, chapter, verse))',
+    'verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL, '
+    'body TEXT NOT NULL, '
+    'PRIMARY KEY (book_id, chapter, verse_start))',
   );
   db.execute(
     'CREATE TABLE meta (meta_key TEXT PRIMARY KEY, meta_value TEXT NOT NULL)',
@@ -29,12 +31,14 @@ Future<File> _seedTranslation(Directory dir) async {
   db.execute("INSERT INTO books VALUES ('exod', 'Exodus', 2, 'Exod')");
   db.execute("INSERT INTO books VALUES ('xyz', 'Xyz', 3, 'Xyz')");
   // Out of order on purpose: reads must sort.
-  db.execute("INSERT INTO verses VALUES ('gen', 1, 2, 'Second verse.')");
+  db.execute("INSERT INTO verses VALUES ('gen', 1, 2, 2, 'Second verse.')");
   db.execute(
-    "INSERT INTO verses VALUES ('gen', 1, 1, 'In the beginning, seeded.')",
+    "INSERT INTO verses VALUES ('gen', 1, 1, 1, 'In the beginning, seeded.')",
   );
-  db.execute("INSERT INTO verses VALUES ('exod', 1, 1, 'Exodus opening.')");
-  db.execute("INSERT INTO verses VALUES ('xyz', 1, 1, 'Never surfaced.')");
+  // A span: one row, one text, covering verses 3–4.
+  db.execute("INSERT INTO verses VALUES ('gen', 1, 3, 4, 'Spanning text.')");
+  db.execute("INSERT INTO verses VALUES ('exod', 1, 1, 1, 'Exodus opening.')");
+  db.execute("INSERT INTO verses VALUES ('xyz', 1, 1, 1, 'Never surfaced.')");
   db.execute("INSERT INTO meta (meta_key, meta_value) VALUES ('id', 'seed')");
   db.execute(
     "INSERT INTO meta (meta_key, meta_value) VALUES ('title', 'Seed translation')",
@@ -85,26 +89,34 @@ void main() {
     expect(await db.chapters('rev'), isEmpty, reason: 'unknown book');
   });
 
-  test('verses ascend regardless of insertion order', () async {
-    final db = await DriftBibleDB.open(seedFile.path);
-    addTearDown(db.close);
-    expect(await db.verses('gen', 1), [1, 2]);
-    expect(
-      await db.verses('gen', 2),
-      isEmpty,
-      reason: 'known book, chapter the file does not carry',
-    );
-    expect(await db.verses('narnia', 1), isEmpty, reason: 'unknown book');
-  });
+  test(
+    'verse numbers expand spans, ascending regardless of insert order',
+    () async {
+      final db = await DriftBibleDB.open(seedFile.path);
+      addTearDown(db.close);
+      // Rows: 1, 2, and a 3–4 span — the flat numbers cover all four.
+      expect(await db.verses('gen', 1), [1, 2, 3, 4]);
+      expect(
+        await db.verses('gen', 2),
+        isEmpty,
+        reason: 'known book, chapter the file does not carry',
+      );
+      expect(await db.verses('narnia', 1), isEmpty, reason: 'unknown book');
+    },
+  );
 
-  test('verse text is keyed by verse number', () async {
+  test('verse rows keep spans intact — text is never duplicated', () async {
     final db = await DriftBibleDB.open(seedFile.path);
     addTearDown(db.close);
-    expect(await db.verseText('gen', 1), {
-      1: 'In the beginning, seeded.',
-      2: 'Second verse.',
-    });
-    expect(await db.verseText('gen', 2), isEmpty);
+    final rows = await db.verseRows('gen', 1);
+    expect(rows.map((row) => (row.start, row.end)), [(1, 1), (2, 2), (3, 4)]);
+    expect(rows.last.text, 'Spanning text.');
+    expect(
+      rows.where((row) => row.text == 'Spanning text.'),
+      hasLength(1),
+      reason: 'a span is one row, not a copy per verse',
+    );
+    expect(await db.verseRows('gen', 2), isEmpty);
   });
 
   test('meta is self-describing', () async {
@@ -133,12 +145,15 @@ void main() {
       expect((await db.verses('john', 1)).last, 51);
       // Apocrypha books carry real text.
       expect(
-        (await db.verseText('tob', 1)),
+        (await db.verseRows('tob', 1)),
         isNotEmpty,
         reason: 'the 81-book file ships deuterocanonical text',
       );
+      final genesis1 = await db.verseRows('gen', 1);
+      expect(genesis1.first.start, 1);
+      expect(genesis1.first.end, 1);
       expect(
-        (await db.verseText('gen', 1))[1],
+        genesis1.first.text,
         'In the beginning God created the heaven and the earth.',
       );
       final meta = await db.meta();
@@ -157,7 +172,7 @@ void main() {
       final db = await DriftBibleDB.open(file.path);
       addTearDown(db.close);
       expect(
-        (await db.verseText('gen', 1))[1],
+        (await db.verseRows('gen', 1)).first.text,
         'In the beginning God created the heavens and the earth.',
       );
       expect((await db.chapters('ps')), hasLength(150));

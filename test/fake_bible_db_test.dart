@@ -25,8 +25,11 @@ void main() {
       final john1 = await db.verses('john', 1);
       expect(john1.first, 1);
       expect(john1, everyElement(inExclusiveRange(0, 15)));
-      expect((await db.verseText('john', 1))[1], contains('In the beginning'));
-      expect(await db.verseText('genesis', 2), isEmpty);
+      expect(
+        (await db.verseRows('john', 1)).first.text,
+        contains('In the beginning'),
+      );
+      expect(await db.verseRows('gen', 2), isEmpty);
     },
   );
 }

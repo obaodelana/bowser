@@ -343,10 +343,23 @@ class $VersesTable extends Verses with TableInfo<$VersesTable, VerseRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _verseMeta = const VerificationMeta('verse');
+  static const VerificationMeta _verseStartMeta = const VerificationMeta(
+    'verseStart',
+  );
   @override
-  late final GeneratedColumn<int> verse = GeneratedColumn<int>(
-    'verse',
+  late final GeneratedColumn<int> verseStart = GeneratedColumn<int>(
+    'verse_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _verseEndMeta = const VerificationMeta(
+    'verseEnd',
+  );
+  @override
+  late final GeneratedColumn<int> verseEnd = GeneratedColumn<int>(
+    'verse_end',
     aliasedName,
     false,
     type: DriftSqlType.int,
@@ -362,7 +375,13 @@ class $VersesTable extends Verses with TableInfo<$VersesTable, VerseRow> {
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [bookId, chapter, verse, body];
+  List<GeneratedColumn> get $columns => [
+    bookId,
+    chapter,
+    verseStart,
+    verseEnd,
+    body,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -391,13 +410,21 @@ class $VersesTable extends Verses with TableInfo<$VersesTable, VerseRow> {
     } else if (isInserting) {
       context.missing(_chapterMeta);
     }
-    if (data.containsKey('verse')) {
+    if (data.containsKey('verse_start')) {
       context.handle(
-        _verseMeta,
-        verse.isAcceptableOrUnknown(data['verse']!, _verseMeta),
+        _verseStartMeta,
+        verseStart.isAcceptableOrUnknown(data['verse_start']!, _verseStartMeta),
       );
     } else if (isInserting) {
-      context.missing(_verseMeta);
+      context.missing(_verseStartMeta);
+    }
+    if (data.containsKey('verse_end')) {
+      context.handle(
+        _verseEndMeta,
+        verseEnd.isAcceptableOrUnknown(data['verse_end']!, _verseEndMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_verseEndMeta);
     }
     if (data.containsKey('body')) {
       context.handle(
@@ -411,7 +438,7 @@ class $VersesTable extends Verses with TableInfo<$VersesTable, VerseRow> {
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {bookId, chapter, verse};
+  Set<GeneratedColumn> get $primaryKey => {bookId, chapter, verseStart};
   @override
   VerseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -424,9 +451,13 @@ class $VersesTable extends Verses with TableInfo<$VersesTable, VerseRow> {
         DriftSqlType.int,
         data['${effectivePrefix}chapter'],
       )!,
-      verse: attachedDatabase.typeMapping.read(
+      verseStart: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}verse'],
+        data['${effectivePrefix}verse_start'],
+      )!,
+      verseEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}verse_end'],
       )!,
       body: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -444,15 +475,20 @@ class $VersesTable extends Verses with TableInfo<$VersesTable, VerseRow> {
 class VerseRow extends DataClass implements Insertable<VerseRow> {
   final String bookId;
   final int chapter;
-  final int verse;
 
-  /// The verse body. Named 'body' in the canonical schema: drift's Table
-  /// base class owns the `text` builder name in Dart.
+  /// First verse the row's text covers.
+  final int verseStart;
+
+  /// Last verse the row's text covers; equals [verseStart] for a single
+  /// verse. One row carries its text once — verses inside a span are not
+  /// duplicated.
+  final int verseEnd;
   final String body;
   const VerseRow({
     required this.bookId,
     required this.chapter,
-    required this.verse,
+    required this.verseStart,
+    required this.verseEnd,
     required this.body,
   });
   @override
@@ -460,7 +496,8 @@ class VerseRow extends DataClass implements Insertable<VerseRow> {
     final map = <String, Expression>{};
     map['book_id'] = Variable<String>(bookId);
     map['chapter'] = Variable<int>(chapter);
-    map['verse'] = Variable<int>(verse);
+    map['verse_start'] = Variable<int>(verseStart);
+    map['verse_end'] = Variable<int>(verseEnd);
     map['body'] = Variable<String>(body);
     return map;
   }
@@ -469,7 +506,8 @@ class VerseRow extends DataClass implements Insertable<VerseRow> {
     return VersesCompanion(
       bookId: Value(bookId),
       chapter: Value(chapter),
-      verse: Value(verse),
+      verseStart: Value(verseStart),
+      verseEnd: Value(verseEnd),
       body: Value(body),
     );
   }
@@ -482,7 +520,8 @@ class VerseRow extends DataClass implements Insertable<VerseRow> {
     return VerseRow(
       bookId: serializer.fromJson<String>(json['bookId']),
       chapter: serializer.fromJson<int>(json['chapter']),
-      verse: serializer.fromJson<int>(json['verse']),
+      verseStart: serializer.fromJson<int>(json['verseStart']),
+      verseEnd: serializer.fromJson<int>(json['verseEnd']),
       body: serializer.fromJson<String>(json['body']),
     );
   }
@@ -492,23 +531,33 @@ class VerseRow extends DataClass implements Insertable<VerseRow> {
     return <String, dynamic>{
       'bookId': serializer.toJson<String>(bookId),
       'chapter': serializer.toJson<int>(chapter),
-      'verse': serializer.toJson<int>(verse),
+      'verseStart': serializer.toJson<int>(verseStart),
+      'verseEnd': serializer.toJson<int>(verseEnd),
       'body': serializer.toJson<String>(body),
     };
   }
 
-  VerseRow copyWith({String? bookId, int? chapter, int? verse, String? body}) =>
-      VerseRow(
-        bookId: bookId ?? this.bookId,
-        chapter: chapter ?? this.chapter,
-        verse: verse ?? this.verse,
-        body: body ?? this.body,
-      );
+  VerseRow copyWith({
+    String? bookId,
+    int? chapter,
+    int? verseStart,
+    int? verseEnd,
+    String? body,
+  }) => VerseRow(
+    bookId: bookId ?? this.bookId,
+    chapter: chapter ?? this.chapter,
+    verseStart: verseStart ?? this.verseStart,
+    verseEnd: verseEnd ?? this.verseEnd,
+    body: body ?? this.body,
+  );
   VerseRow copyWithCompanion(VersesCompanion data) {
     return VerseRow(
       bookId: data.bookId.present ? data.bookId.value : this.bookId,
       chapter: data.chapter.present ? data.chapter.value : this.chapter,
-      verse: data.verse.present ? data.verse.value : this.verse,
+      verseStart: data.verseStart.present
+          ? data.verseStart.value
+          : this.verseStart,
+      verseEnd: data.verseEnd.present ? data.verseEnd.value : this.verseEnd,
       body: data.body.present ? data.body.value : this.body,
     );
   }
@@ -518,58 +567,66 @@ class VerseRow extends DataClass implements Insertable<VerseRow> {
     return (StringBuffer('VerseRow(')
           ..write('bookId: $bookId, ')
           ..write('chapter: $chapter, ')
-          ..write('verse: $verse, ')
+          ..write('verseStart: $verseStart, ')
+          ..write('verseEnd: $verseEnd, ')
           ..write('body: $body')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(bookId, chapter, verse, body);
+  int get hashCode => Object.hash(bookId, chapter, verseStart, verseEnd, body);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is VerseRow &&
           other.bookId == this.bookId &&
           other.chapter == this.chapter &&
-          other.verse == this.verse &&
+          other.verseStart == this.verseStart &&
+          other.verseEnd == this.verseEnd &&
           other.body == this.body);
 }
 
 class VersesCompanion extends UpdateCompanion<VerseRow> {
   final Value<String> bookId;
   final Value<int> chapter;
-  final Value<int> verse;
+  final Value<int> verseStart;
+  final Value<int> verseEnd;
   final Value<String> body;
   final Value<int> rowid;
   const VersesCompanion({
     this.bookId = const Value.absent(),
     this.chapter = const Value.absent(),
-    this.verse = const Value.absent(),
+    this.verseStart = const Value.absent(),
+    this.verseEnd = const Value.absent(),
     this.body = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VersesCompanion.insert({
     required String bookId,
     required int chapter,
-    required int verse,
+    required int verseStart,
+    required int verseEnd,
     required String body,
     this.rowid = const Value.absent(),
   }) : bookId = Value(bookId),
        chapter = Value(chapter),
-       verse = Value(verse),
+       verseStart = Value(verseStart),
+       verseEnd = Value(verseEnd),
        body = Value(body);
   static Insertable<VerseRow> custom({
     Expression<String>? bookId,
     Expression<int>? chapter,
-    Expression<int>? verse,
+    Expression<int>? verseStart,
+    Expression<int>? verseEnd,
     Expression<String>? body,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (bookId != null) 'book_id': bookId,
       if (chapter != null) 'chapter': chapter,
-      if (verse != null) 'verse': verse,
+      if (verseStart != null) 'verse_start': verseStart,
+      if (verseEnd != null) 'verse_end': verseEnd,
       if (body != null) 'body': body,
       if (rowid != null) 'rowid': rowid,
     });
@@ -578,14 +635,16 @@ class VersesCompanion extends UpdateCompanion<VerseRow> {
   VersesCompanion copyWith({
     Value<String>? bookId,
     Value<int>? chapter,
-    Value<int>? verse,
+    Value<int>? verseStart,
+    Value<int>? verseEnd,
     Value<String>? body,
     Value<int>? rowid,
   }) {
     return VersesCompanion(
       bookId: bookId ?? this.bookId,
       chapter: chapter ?? this.chapter,
-      verse: verse ?? this.verse,
+      verseStart: verseStart ?? this.verseStart,
+      verseEnd: verseEnd ?? this.verseEnd,
       body: body ?? this.body,
       rowid: rowid ?? this.rowid,
     );
@@ -600,8 +659,11 @@ class VersesCompanion extends UpdateCompanion<VerseRow> {
     if (chapter.present) {
       map['chapter'] = Variable<int>(chapter.value);
     }
-    if (verse.present) {
-      map['verse'] = Variable<int>(verse.value);
+    if (verseStart.present) {
+      map['verse_start'] = Variable<int>(verseStart.value);
+    }
+    if (verseEnd.present) {
+      map['verse_end'] = Variable<int>(verseEnd.value);
     }
     if (body.present) {
       map['body'] = Variable<String>(body.value);
@@ -617,7 +679,8 @@ class VersesCompanion extends UpdateCompanion<VerseRow> {
     return (StringBuffer('VersesCompanion(')
           ..write('bookId: $bookId, ')
           ..write('chapter: $chapter, ')
-          ..write('verse: $verse, ')
+          ..write('verseStart: $verseStart, ')
+          ..write('verseEnd: $verseEnd, ')
           ..write('body: $body, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1039,14 +1102,16 @@ typedef $$BooksTableProcessedTableManager =
 typedef $$VersesTableCreateCompanionBuilder = VersesCompanion Function({
   required String bookId,
   required int chapter,
-  required int verse,
+  required int verseStart,
+  required int verseEnd,
   required String body,
   Value<int> rowid,
 });
 typedef $$VersesTableUpdateCompanionBuilder = VersesCompanion Function({
   Value<String> bookId,
   Value<int> chapter,
-  Value<int> verse,
+  Value<int> verseStart,
+  Value<int> verseEnd,
   Value<String> body,
   Value<int> rowid,
 });
@@ -1070,8 +1135,13 @@ class $$VersesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get verse => $composableBuilder(
-    column: $table.verse,
+  ColumnFilters<int> get verseStart => $composableBuilder(
+    column: $table.verseStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get verseEnd => $composableBuilder(
+    column: $table.verseEnd,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1100,8 +1170,13 @@ class $$VersesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get verse => $composableBuilder(
-    column: $table.verse,
+  ColumnOrderings<int> get verseStart => $composableBuilder(
+    column: $table.verseStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get verseEnd => $composableBuilder(
+    column: $table.verseEnd,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1126,8 +1201,13 @@ class $$VersesTableAnnotationComposer
   GeneratedColumn<int> get chapter =>
       $composableBuilder(column: $table.chapter, builder: (column) => column);
 
-  GeneratedColumn<int> get verse =>
-      $composableBuilder(column: $table.verse, builder: (column) => column);
+  GeneratedColumn<int> get verseStart => $composableBuilder(
+    column: $table.verseStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get verseEnd =>
+      $composableBuilder(column: $table.verseEnd, builder: (column) => column);
 
   GeneratedColumn<String> get body =>
       $composableBuilder(column: $table.body, builder: (column) => column);
@@ -1166,13 +1246,15 @@ class $$VersesTableTableManager
               ({
                 Value<String> bookId = const Value.absent(),
                 Value<int> chapter = const Value.absent(),
-                Value<int> verse = const Value.absent(),
+                Value<int> verseStart = const Value.absent(),
+                Value<int> verseEnd = const Value.absent(),
                 Value<String> body = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VersesCompanion(
                 bookId: bookId,
                 chapter: chapter,
-                verse: verse,
+                verseStart: verseStart,
+                verseEnd: verseEnd,
                 body: body,
                 rowid: rowid,
               ),
@@ -1180,13 +1262,15 @@ class $$VersesTableTableManager
               ({
                 required String bookId,
                 required int chapter,
-                required int verse,
+                required int verseStart,
+                required int verseEnd,
                 required String body,
                 Value<int> rowid = const Value.absent(),
               }) => VersesCompanion.insert(
                 bookId: bookId,
                 chapter: chapter,
-                verse: verse,
+                verseStart: verseStart,
+                verseEnd: verseEnd,
                 body: body,
                 rowid: rowid,
               ),

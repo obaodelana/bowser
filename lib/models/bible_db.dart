@@ -1,3 +1,5 @@
+import 'passage.dart';
+
 /// A book of the Bible with its retrieval-agnostic metadata.
 ///
 /// A value object served by `BibleDB`. Ids are the source files' own book
@@ -27,7 +29,7 @@ final class Book {
 /// The interface is asynchronous: implementations answer from a database,
 /// and even in-memory fakes answer immediately-resolving futures.
 ///
-/// Missing content is not an error: [verseText] returns an empty map for
+/// Missing content is not an error: [verseRows] returns an empty list for
 /// chapters that are known but not loaded, and callers answer with the
 /// honest placeholder page.
 abstract interface class BibleDB {
@@ -42,9 +44,12 @@ abstract interface class BibleDB {
   /// the chapter is unknown to this database.
   Future<List<int>> verses(String bookId, int chapter);
 
-  /// The chapter's verse text, keyed by verse number. Empty when the chapter
-  /// is not loaded.
-  Future<Map<int, String>> verseText(String bookId, int chapter);
+  /// The chapter's verse rows, in order. Each row carries one text spanning
+  /// verses [Passage.start]..[Passage.end] — usually a single verse, but a
+  /// translation may align one text to a span, which the UI labels '1–2'.
+  /// There is no per-verse duplication: a span is one row. Empty when the
+  /// chapter is not loaded.
+  Future<List<Passage>> verseRows(String bookId, int chapter);
 
   /// The translation's self-describing metadata straight from its file or
   /// mock: id, title, language, versification, license, build date.

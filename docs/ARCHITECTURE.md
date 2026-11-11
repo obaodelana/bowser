@@ -39,19 +39,19 @@
 1. Scripture lives in *translation files*: one sqlite file per translation (KJV, ASV, ...), shipped as assets and copied onto the device on first use. Nothing is fetched at runtime yet. Downloads will join the same seam later.
 2. Every translation file follows the same canonical schema:
     1. books: book_id, name, book_order and usfm (the code the source uses, like 'Gen' and '1Sam')
-    2. verses: book_id, chapter, verse and body (the text itself)
+    2. verses: book_id, chapter, verse_start, verse_end and body — one row per passage of text. A row usually spans a single verse, but a span like 1–2 carries its text once and the UI labels it '1–2'.
     3. meta: id, title, language, versification, license, build_date and a content hash
 3. A book id is the source's own code lowercased ('gen', '1sam', 'tob'). It is the same string in `Location.bookId`, tab anchors and the databases, so there is no mapping table and no hardcoded canon. Any book a translation carries simply works.
 4. `BibleDB` is the interface everything reads scripture through. It is asynchronous, and answers:
     1. books: All books the translation carries, in the file's own order
     2. chapters: Chapter numbers available in a book
     3. verses: Verse numbers available in a chapter
-    4. verseText: The chapter's text, keyed by verse number
+    4. verseRows: The chapter's verse rows in order — one text per verse range, spans included
 5. Missing content is not an error: unknown books and chapters answer honestly empty, and the UI shows a placeholder page.
 6. `DriftBibleDB` is the real implementation. It opens a translation file read-only in a background isolate.
 7. Display names and search abbreviations come from *language packs*: `assets/book-names/<language>.json`, keyed by book id. A book the pack does not know falls back to its code. Adding a language means adding a json file.
 8. `TranslationStore` copies the bundled files into the app's support directory, hash-stamped so a republished file re-installs.
-9. `tool/publish_translation.dart` is the offline publisher: it reads a source translation database and writes the canonical file. Book codes pass through lowercased, range rows expand to one row per verse, and the output is byte-deterministic.
+9. `tool/publish_translation.dart` is the offline publisher: it reads a source translation database and writes the canonical file. Book codes pass through lowercased, range rows pass through as spans (one text, labeled '1–2' in the UI), and the output is byte-deterministic.
 10. `BiblePageStore` implements the `PageStore`. A bible tab reads its chapter from its own translation (its `resourceId`). An unknown book or resource yields null (the new-tab state).
 11. On the web, sqlite is not available. `FakeBibleDB` is used (for now).
 

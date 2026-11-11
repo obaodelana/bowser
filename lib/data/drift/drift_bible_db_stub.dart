@@ -1,4 +1,5 @@
 import '../../models/bible_db.dart';
+import '../../models/passage.dart';
 
 /// The web arm of the real [BibleDB] — a compile-time stub only. Canonical
 /// sqlite files need `dart:ffi`, which the web does not have; the provider
@@ -27,7 +28,7 @@ final class DriftBibleDB implements BibleDB {
       throw UnsupportedError('web stub');
 
   @override
-  Future<Map<int, String>> verseText(String bookId, int chapter) async =>
+  Future<List<Passage>> verseRows(String bookId, int chapter) async =>
       throw UnsupportedError('web stub');
 
   @override
