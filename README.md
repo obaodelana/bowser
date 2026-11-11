@@ -11,7 +11,8 @@ flutter run -d chrome
 ## Preview scope
 
 - Warm light/dark reading surfaces, compact vertical tabs, and selectable text.
-- KJV excerpts and explicitly illustrative commentary from the HTML mockups.
+- Real KJV and ASV text from published canonical sqlite files, and explicitly
+  illustrative commentary from the HTML mockups.
 - Fixture tab navigation, in-app back/forward, study-space switching, and a
   settings theme toggle.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
@@ -24,7 +25,7 @@ flutter run -d chrome
 This is not a complete Bible reader. Passage lookup **is** wired: typing a book
 name or abbreviation (with optional chapter and verse) in the new-tab search
 field completes through a local prefix trie and opens the passage as a study
-tab; chapters without shipped text open as an honest placeholder page. The
+tab; chapters a translation does not carry open as an honest placeholder page. The
 results render inline in the page — an empty query shows the recent searches
 there. The reading view's bottom search field is an inert trigger that opens
 the new-tab page. Searches are recorded in an in-memory chapter-level history
