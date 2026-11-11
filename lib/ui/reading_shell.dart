@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'new_tab_view.dart';
 import 'config/layout.dart';
 import 'config/theme.dart';
+import '../models/favourites.dart';
+import 'panel/right_panel.dart';
 import 'reading_view.dart';
 import '../models/tab.dart';
 import '../models/tab_page.dart';
@@ -71,7 +73,43 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                         }
                       },
                     ),
-                    Expanded(child: _ReadingArea(compact: compact)),
+                    Expanded(
+                      child: compact
+                          ? Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: _ReadingArea(compact: compact),
+                                ),
+                                if (ref.watch(
+                                  rightPanelProvider.select(
+                                    (request) => request != null,
+                                  ),
+                                ))
+                                  Positioned.fill(
+                                    child: RightPanel(
+                                      compact: true,
+                                      onAfterNavigate: () => ref
+                                          .read(rightPanelProvider.notifier)
+                                          .close(),
+                                    ),
+                                  ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Expanded(child: _ReadingArea(compact: compact)),
+                                if (ref.watch(
+                                  rightPanelProvider.select(
+                                    (request) => request != null,
+                                  ),
+                                ))
+                                  SizedBox(
+                                    width: ReadingLayout.rightPanelWidth,
+                                    child: RightPanel(compact: false),
+                                  ),
+                              ],
+                            ),
+                    ),
                   ],
                 ),
               ),
@@ -156,14 +194,29 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
         cursor == null || (delta < 0 ? cursor.previous : cursor.next) == null
         ? null
         : () => session.stepChapter(delta);
+    final anchor = tab.currentStudyTab;
+    final isBibleChapter =
+        anchor.kind == StudyTabKind.bible && anchor.location != null;
+    final isFavourite =
+        isBibleChapter &&
+        ref.watch(
+          favouritesProvider.select(
+            (favourites) =>
+                favourites.any((saved) => sameChapter(saved, anchor)),
+          ),
+        );
     return ReadingView(
       key: ValueKey(tab.uuid),
       page: page,
-      isCommentary: tab.currentStudyTab.kind == StudyTabKind.commentary,
+      isCommentary: anchor.kind == StudyTabKind.commentary,
       compact: widget.compact,
-      location: tab.currentStudyTab.location,
+      location: anchor.location,
       onPreviousChapter: step(-1),
       onNextChapter: step(1),
+      isFavourite: isFavourite,
+      onToggleFavourite: isBibleChapter
+          ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
+          : null,
       onSearchTap: () => setState(() => _newTabRequested = true),
     );
   }

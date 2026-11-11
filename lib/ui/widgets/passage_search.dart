@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
+import 'favourites_section.dart';
 import 'shortcut_hint.dart';
 
 /// The passage search field with its results inline below it, where the
@@ -84,6 +85,13 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
     unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
+    final verse = anchor.location?.verse;
+    // A verse reference does double duty: the chapter opens seated at the
+    // verse, and the right panel lines the verse up across every installed
+    // translation — exactly when more than one is installed.
+    if (verse != null && verse > 1) {
+      ref.read(rightPanelProvider.notifier).open(VersePanel(anchor));
+    }
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -136,6 +144,10 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
             selectable,
             emptyHint: rows.hasValue ? widget.emptyHint : null,
           ),
+          // At rest (empty query) the page surfaces the user's favourites
+          // below the recents; typing makes the search results the page.
+          if (_controller.text.isEmpty)
+            FavouritesSection(compact: widget.compact),
         ],
       ),
     );

@@ -208,6 +208,59 @@ void main() {
     expect(() => session.stepChapter(2), throwsArgumentError);
   });
 
+  test('favourites toggle by chapter and keep their translation', () async {
+    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    addTearDown(container.dispose);
+    final favourites = container.read(favouritesProvider.notifier);
+
+    const psalms23 = StudyTab(
+      title: 'Psalms 23',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'ps', chapter: 23),
+    );
+    const psalms23verse3 = StudyTab(
+      title: 'Psalms 23',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'ps', chapter: 23, verse: 3),
+    );
+
+    // A verse anchor saves its chapter twin, not a verse.
+    await favourites.toggle(psalms23verse3);
+    expect(container.read(favouritesProvider).single, psalms23);
+
+    // Toggling the chapter twin again — or its verse — removes the
+    // chapter favourite wherever it was staged from.
+    expect(favourites.isFavourite(psalms23), isTrue);
+    await favourites.toggle(psalms23);
+    expect(container.read(favouritesProvider), isEmpty);
+    expect(favourites.isFavourite(psalms23verse3), isFalse);
+
+    // The same chapter in another translation is another favourite.
+    const asvJohn = StudyTab(
+      title: 'John 1',
+      kind: StudyTabKind.bible,
+      resourceId: 'asv',
+      location: Location(bookId: 'john', chapter: 1),
+    );
+    await favourites.toggle(psalms23);
+    await favourites.toggle(asvJohn);
+    // Newest first.
+    expect(container.read(favouritesProvider), [asvJohn, psalms23]);
+
+    // Commentary anchors never stage.
+    await favourites.toggle(
+      const StudyTab(
+        title: 'John 1:1–5',
+        kind: StudyTabKind.commentary,
+        resourceId: 'matthew-henry',
+        location: Location(bookId: 'john', chapter: 1),
+      ),
+    );
+    expect(container.read(favouritesProvider), hasLength(2));
+  });
+
   test('theme toggles', () {
     final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
     expect(container.read(darkModeProvider), isFalse);

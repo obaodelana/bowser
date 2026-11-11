@@ -15,6 +15,12 @@ flutter run -d chrome
   chapters within a book, cross into the previous book's last chapter on a
   book's first chapter and the next book's first on a book's last, and grey
   out at the Bible's first and last chapters.
+- Favourited chapters: the heart under a chapter saves it at chapter
+  granularity, the new-tab page stages favourites in their own section
+  below the recent searches, and 'View all' opens the right panel bar.
+  The right panel also reads one verse across every installed
+  translation when a verse reference is searched. Double-tap verse tools
+  are still deferred.
 - Real KJV, ASV and BSB text from published canonical sqlite files, and
   explicitly illustrative commentary from the HTML mockups.
 - Fixture tab navigation, in-app back/forward, study-space switching,

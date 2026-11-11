@@ -9,9 +9,11 @@ import '../data/bookshelf.dart';
 import '../data/drift/drift_bible_db.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fixtures.dart';
+import '../data/memory_favourites_store.dart';
 import '../data/passage_suggester.dart';
 import '../data/translations.dart';
 import '../models/bible_db.dart';
+import '../models/favourites.dart';
 import '../models/page_store.dart';
 import '../models/search_history.dart';
 import '../models/search_suggestion.dart';
@@ -355,6 +357,173 @@ class SearchHistoryState extends Notifier<SearchHistory> {
 
 final searchHistoryProvider =
     NotifierProvider<SearchHistoryState, SearchHistory>(SearchHistoryState.new);
+
+/// The persistence seam for favourites — the store implementations (in
+/// memory today, Hive-backed later) plug in here; state only speaks the
+/// interface. Override in tests to isolate.
+final favouritesStoreProvider = Provider<FavouritesStore>(
+  (ref) => MemoryFavouritesStore(),
+);
+
+/// The user's favourited chapters, newest first. Favourites track chapters
+/// (verse anchors fold to their chapter twin), and they are translation-
+/// scoped: the anchor carries its `resourceId`, so 'Psalms 23 in KJV' and
+/// 'Psalms 23 in ASV' are two favourites.
+class FavouritesState extends Notifier<List<StudyTab>> {
+  @override
+  List<StudyTab> build() {
+    _load();
+    return const [];
+  }
+
+  Future<void> _load() async {
+    try {
+      state = await ref.read(favouritesStoreProvider).load();
+    } catch (_) {
+      // A store that cannot load answers the empty list; never a crash.
+    }
+  }
+
+  /// The favourite for [anchor]'s chapter, when there is one.
+  StudyTab? favouriteOf(StudyTab anchor) =>
+      state.where((favourite) => sameChapter(favourite, anchor)).firstOrNull;
+
+  bool isFavourite(StudyTab anchor) => favouriteOf(anchor) != null;
+
+  /// Saves or removes [anchor]'s chapter.
+  Future<void> toggle(StudyTab anchor) async {
+    if (anchor.kind != StudyTabKind.bible || anchor.location == null) return;
+    final store = ref.read(favouritesStoreProvider);
+    final existing = favouriteOf(anchor);
+    if (existing != null) {
+      await store.remove(anchor);
+      state = [
+        for (final favourite in state)
+          if (!sameChapter(favourite, anchor)) favourite,
+      ];
+    } else {
+      final twin = chapterTwin(anchor);
+      await store.add(twin);
+      state = [twin, ...state];
+    }
+  }
+}
+
+final favouritesProvider = NotifierProvider<FavouritesState, List<StudyTab>>(
+  FavouritesState.new,
+);
+
+/// What the right panel bar is showing. The panel is for special cases —
+/// reading tools around one anchor — never ordinary navigation.
+sealed class RightPanelRequest {
+  const RightPanelRequest();
+}
+
+/// The 'View all' favourites listing.
+final class FavouritesPanel extends RightPanelRequest {
+  const FavouritesPanel();
+}
+
+/// One verse read across every installed translation. [anchor] carries its
+/// verse — the reading view scrolls to it while the panel lines the
+/// translations up beside it.
+final class VersePanel extends RightPanelRequest {
+  const VersePanel(this.anchor);
+
+  final StudyTab anchor;
+}
+
+class RightPanelState extends Notifier<RightPanelRequest?> {
+  @override
+  RightPanelRequest? build() => null;
+
+  void open(RightPanelRequest view) => state = view;
+
+  void close() => state = null;
+}
+
+final rightPanelProvider =
+    NotifierProvider<RightPanelState, RightPanelRequest?>(RightPanelState.new);
+
+/// One installed translation's reading of a verse: its title, its verse-row
+/// label, and the text — null when the translation does not carry the verse.
+final class TranslationVerse {
+  const TranslationVerse({
+    required this.resourceId,
+    required this.title,
+    required this.label,
+    this.text,
+  });
+
+  final String resourceId;
+
+  /// The translation's own display title.
+  final String title;
+
+  /// The row's verse span label: '16' or '16–17'.
+  final String label;
+
+  /// The spanning row's text; null means the chapter or verse is not
+  /// carried by this translation.
+  final String? text;
+
+  bool get carried => text != null;
+}
+
+/// The [VersePanel]'s rows: one translation's reading of the requested
+/// verse per installed translation, in the registry's order. Hydration
+/// goes through each translation's `verseRows` — spans stay intact.
+final versesAcrossTranslationsProvider =
+    FutureProvider.family<List<TranslationVerse>, StudyTab>((
+      ref,
+      anchor,
+    ) async {
+      final location = anchor.location;
+      if (anchor.kind != StudyTabKind.bible || location == null) {
+        return const [];
+      }
+      final installed = ref.watch(installedTranslationsProvider);
+      final rows = <TranslationVerse>[];
+      for (final resourceId in installed) {
+        final title = await ref.watch(
+          translationTitleForProvider(resourceId).future,
+        );
+        TranslationVerse? row;
+        try {
+          final db = await ref.watch(bibleDbForProvider(resourceId).future);
+          final verseRows = await db.verseRows(
+            location.bookId,
+            location.chapter,
+          );
+          final passage = verseRows
+              .where(
+                (passage) =>
+                    passage.start <= location.verse &&
+                    location.verse <= passage.end,
+              )
+              .firstOrNull;
+          if (passage != null) {
+            row = TranslationVerse(
+              resourceId: resourceId,
+              title: title,
+              label: passage.start == passage.end
+                  ? '${passage.start}'
+                  : '${passage.start}–${passage.end}',
+              text: passage.text,
+            );
+          }
+        } catch (_) {
+          // An unopenable translation answers nothing — the panel stays honest.
+        }
+        row ??= TranslationVerse(
+          resourceId: resourceId,
+          title: title,
+          label: '${location.verse}',
+        );
+        rows.add(row);
+      }
+      return rows;
+    });
 
 /// The search rows for a query. Keyed by the query text — explicitly
 /// autoDispose, so stale keystrokes are dropped. Asynchronous: rows resolve

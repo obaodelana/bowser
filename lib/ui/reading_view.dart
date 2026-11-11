@@ -23,6 +23,8 @@ class ReadingView extends StatefulWidget {
     this.location,
     this.onPreviousChapter,
     this.onNextChapter,
+    this.isFavourite = false,
+    this.onToggleFavourite,
   });
   final TabPage page;
 
@@ -41,6 +43,13 @@ class ReadingView extends StatefulWidget {
   /// Steps one chapter forward; null greys the arrow (the last chapter of
   /// the last book).
   final VoidCallback? onNextChapter;
+
+  /// Whether the current chapter is already a favourite.
+  final bool isFavourite;
+
+  /// Toggles the current chapter's favourite; null greys the heart
+  /// (commentary pages have no chapter to save).
+  final VoidCallback? onToggleFavourite;
 
   /// The anchor whose page this is: [Location.verse] is the position the
   /// view scrolls to once the page is laid out. Commentary pages ignore it.
@@ -215,9 +224,14 @@ class _ReadingViewState extends State<ReadingView> {
                     onPressed: widget.onNextChapter,
                   ),
                   const SizedBox(width: 4),
-                  const QuietIconButton(
-                    label: 'Favourite — not available in this preview',
-                    icon: Icons.favorite_border,
+                  QuietIconButton(
+                    label: widget.isFavourite
+                        ? 'Remove this chapter from favourites'
+                        : 'Favourite this chapter',
+                    icon: widget.isFavourite
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    onPressed: widget.onToggleFavourite,
                   ),
                   // Generous air between the chapter controls and the
                   // search field.

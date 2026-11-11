@@ -2,9 +2,13 @@ import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/config/layout.dart';
+import 'package:bowser/ui/panel/right_panel.dart';
+import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
 import 'package:bowser/ui/sidebar/passage_tab.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
+import 'package:bowser/ui/toolbar/reference_address.dart';
+import 'package:bowser/ui/widgets/favourites_section.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
@@ -193,13 +197,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Public domain'), findsOneWidget);
-    // Chapter controls and the favourite placeholder sit on the search row.
+    // Chapter controls and the favourite heart sit on the search row.
     expect(find.byTooltip('Previous chapter'), findsOneWidget);
     expect(find.byTooltip('Next chapter'), findsOneWidget);
-    expect(
-      find.byTooltip('Favourite — not available in this preview'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Favourite this chapter'), findsOneWidget);
     expect(find.byType(StudySpaceIcon), findsOneWidget);
 
     // A second passage opens as its own tab; the sidebar switches back.
@@ -321,14 +322,80 @@ void main() {
     await _searchAndOpen(tester, 'john 1:3');
     await tester.pumpAndSettle();
     // The header, the toolbar address and the sidebar row all name the
-    // chapter — the verse never reaches the chrome.
-    expect(find.text('John 1'), findsNWidgets(3));
-    expect(find.text('John 1:3'), findsNothing);
+    // chapter — the verse never reaches the tab chrome. It does name the
+    // right panel, which reads the verse across every installed
+    // translation.
+    expect(
+      find.descendant(
+        of: find.byType(PassageTab),
+        matching: find.text('John 1:3'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ChapterHeader),
+        matching: find.text('John 1:3'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ReferenceAddress),
+        matching: find.text('John 1:3'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('John 1:3'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('King James Version'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('American Standard Version'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Berean Standard Bible'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.textContaining('All things were made by him'),
+      ),
+      findsNWidgets(3),
+      reason: 'every installed translation answers the verse',
+    );
+    // The panel closes quietly when asked.
+    await tester.tap(find.byTooltip('Close panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsNothing);
 
     // The view is seated at verse 3, not the chapter top: the target row
     // sits high in the viewport with the chapter's tail below the fold.
     final verseTop = tester
-        .getTopLeft(find.textContaining('All things were made by him'))
+        .getTopLeft(
+          find.descendant(
+            of: find.byType(ReadingView),
+            matching: find.textContaining('All things were made by him'),
+          ),
+        )
         .dy;
     expect(verseTop, lessThan(220));
     expect(verseTop, greaterThan(ReadingLayout.toolbarHeight(false)));
@@ -340,7 +407,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close tab'), findsOneWidget);
     final lastVerseTop = tester
-        .getTopLeft(find.textContaining('And the Word was made flesh'))
+        .getTopLeft(
+          find.descendant(
+            of: find.byType(ReadingView),
+            matching: find.textContaining('And the Word was made flesh'),
+          ),
+        )
         .dy;
     // Verse 14 sits lower on screen than verse 3 did — the row's height
     // and the chapter end clamp the deep target, but it did move to it.
@@ -399,6 +471,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(arrow('Next chapter').onPressed, isNull);
     expect(arrow('Previous chapter').onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('favourited chapters stage under the recents and in the panel', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await _searchAndOpen(tester, 'psalm 23');
+    // The heart is quiet until the chapter is saved.
+    Icon heartOf(String tooltip) => tester.widget<Icon>(
+      find.descendant(
+        of: find.ancestor(
+          of: find.byTooltip(tooltip),
+          matching: find.byType(IconButton),
+        ),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(heartOf('Favourite this chapter').icon, Icons.favorite_border);
+    await tester.tap(find.byTooltip('Favourite this chapter'));
+    await tester.pumpAndSettle();
+    expect(heartOf('Remove this chapter from favourites').icon, Icons.favorite);
+
+    // The new-tab page at rest stages the favourites under the recents.
+    await _tapNewTab(tester);
+    expect(find.text('Favourites'), findsOneWidget);
+    // One row each in the sidebar, the recents, and the favourites section.
+    expect(find.text('Psalms 23'), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byType(FavouritesSection),
+        matching: find.text('King James Version'),
+      ),
+      findsOneWidget,
+    );
+
+    // 'View all' hands the listing to the right panel.
+    await tester.tap(find.text('View all'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Psalms 23'),
+      ),
+      findsOneWidget,
+    );
+
+    // The panel's heart removes the chapter; the panel answers honestly.
+    await tester.tap(find.byTooltip('Remove from favourites'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No favourites yet'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsNothing);
+    expect(find.text('Favourites'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
