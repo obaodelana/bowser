@@ -58,7 +58,7 @@ void main() {
   test(
     'books pass through in file order, named by the language pack',
     () async {
-      final db = await DriftBibleDB.open(seedFile);
+      final db = await DriftBibleDB.open(seedFile.path);
       addTearDown(db.close);
       final books = await db.books();
       // Every book the file carries surfaces — even ones the pack does not
@@ -78,7 +78,7 @@ void main() {
   );
 
   test('chapter bounds answer per book, empty for the unknown', () async {
-    final db = await DriftBibleDB.open(seedFile);
+    final db = await DriftBibleDB.open(seedFile.path);
     addTearDown(db.close);
     expect(await db.chapters('gen'), [1]);
     expect(await db.chapters('exod'), [1]);
@@ -86,7 +86,7 @@ void main() {
   });
 
   test('verses ascend regardless of insertion order', () async {
-    final db = await DriftBibleDB.open(seedFile);
+    final db = await DriftBibleDB.open(seedFile.path);
     addTearDown(db.close);
     expect(await db.verses('gen', 1), [1, 2]);
     expect(
@@ -98,7 +98,7 @@ void main() {
   });
 
   test('verse text is keyed by verse number', () async {
-    final db = await DriftBibleDB.open(seedFile);
+    final db = await DriftBibleDB.open(seedFile.path);
     addTearDown(db.close);
     expect(await db.verseText('gen', 1), {
       1: 'In the beginning, seeded.',
@@ -108,7 +108,7 @@ void main() {
   });
 
   test('meta is self-describing', () async {
-    final db = await DriftBibleDB.open(seedFile);
+    final db = await DriftBibleDB.open(seedFile.path);
     addTearDown(db.close);
     final meta = await db.meta();
     expect(meta['id'], 'seed');
@@ -119,7 +119,7 @@ void main() {
     'the published KJV file conforms',
     () async {
       final file = File('assets/translations/kjv.sqlite');
-      final db = await DriftBibleDB.open(file);
+      final db = await DriftBibleDB.open(file.path);
       addTearDown(db.close);
       final books = await db.books();
       // The source is 'KJV + Apocrypha' — all 81 books pass through.
@@ -154,7 +154,7 @@ void main() {
     'the published ASV file carries its own text',
     () async {
       final file = File('assets/translations/asv.sqlite');
-      final db = await DriftBibleDB.open(file);
+      final db = await DriftBibleDB.open(file.path);
       addTearDown(db.close);
       expect(
         (await db.verseText('gen', 1))[1],

@@ -114,7 +114,7 @@ final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
 ) async {
   if (kIsWeb) return const FakeBibleDB();
   final store = await ref.watch(translationStoreProvider.future);
-  final db = await DriftBibleDB.open(await store.fileFor(resourceId));
+  final db = await DriftBibleDB.open(await store.pathFor(resourceId));
   ref.onDispose(db.close);
   return db;
 });
