@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Tab;
 
-import '../../domain/models/tab.dart';
-import '../../domain/models/tab_page.dart';
+import '../../models/tab.dart';
+import '../../models/tab_page.dart';
 import '../config/theme.dart';
 import 'translation_selector.dart';
 

@@ -1,4 +1,4 @@
-import 'package:bowser/domain/models/passage_query.dart';
+import 'package:bowser/models/passage_query.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

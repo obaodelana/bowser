@@ -1,19 +1,26 @@
-import '../domain/models/bible_db.dart';
-import '../domain/models/passage_query.dart';
-import '../domain/models/search_history.dart';
-import '../domain/models/search_suggestion.dart';
-import '../domain/models/tab.dart';
+import '../models/bible_db.dart';
+import '../models/passage_query.dart';
+import '../models/search_history.dart';
+import '../models/search_suggestion.dart';
+import '../models/tab.dart';
 import 'book_trie.dart';
 
-/// Builds the passage search menu from a query: recent chapters when the
+/// Builds the passage search rows from a query: recent chapters when the
 /// query is empty, then staged completions — books from the trie index,
 /// chapters and verses bounded by the [BibleDB] catalog, with history hits
 /// ranking their rows first.
 final class PassageSuggester {
-  PassageSuggester({required this.db, required this.index});
+  PassageSuggester({
+    required this.db,
+    required this.index,
+    this.resourceId = 'kjv',
+  });
 
   final BibleDB db;
   final BookIndex index;
+
+  /// The translation id the suggestion anchors carry.
+  final String resourceId;
 
   static const _maxRows = 12;
   static const _maxBooks = 8;
@@ -23,7 +30,10 @@ final class PassageSuggester {
   /// surfaces chapters 1 through this many before the row cap cuts it off.
   static const _bookStageLevels = 5;
 
-  List<SearchSuggestion> suggest(String raw, {SearchHistory? history}) {
+  Future<List<SearchSuggestion>> suggest(
+    String raw, {
+    SearchHistory? history,
+  }) async {
     final seen = history ?? SearchHistory();
     final query = PassageQuery.parse(raw);
 
@@ -47,10 +57,10 @@ final class PassageSuggester {
 
     final rows = <SearchSuggestion>[];
     if (query.chapter == null) {
-      _bookRows(books.take(_maxBooks), seen, rows);
+      await _bookRows(books.take(_maxBooks), seen, rows);
     } else {
       for (final book in books.take(_maxBooks)) {
-        final chapters = db.chapters(book.id);
+        final chapters = await db.chapters(book.id);
         if (query.verse == null) {
           final matches = _prefixed(chapters, query.chapter!);
           if (matches.isEmpty) {
@@ -61,11 +71,11 @@ final class PassageSuggester {
           }
           rows.addAll([
             for (final chapter in matches.take(_maxPrefix))
-              _chapterRow(book, chapter, seen),
+              await _chapterRow(book, chapter, seen),
           ]);
           continue;
         }
-        final verses = db.verses(book.id, query.chapter!);
+        final verses = await db.verses(book.id, query.chapter!);
         if (verses.isEmpty) {
           if (books.length == 1 && query.chapter! > chapters.length) {
             rows.add(_hint('${book.name} has ${chapters.length} chapters'));
@@ -102,16 +112,17 @@ final class PassageSuggester {
   /// shows each match with at least its first chapter. History chapters
   /// of the matched books come first and their chapters are not repeated
   /// by the generated levels.
-  void _bookRows(
+  Future<void> _bookRows(
     Iterable<Book> books,
     SearchHistory seen,
     List<SearchSuggestion> rows,
-  ) {
+  ) async {
     final matched = books.toList();
     final matchedIds = matched.map((book) => book.id).toSet();
-    final chapterCounts = {
-      for (final book in matched) book.id: db.chapters(book.id).length,
-    };
+    final chapterCounts = <String, int>{};
+    for (final book in matched) {
+      chapterCounts[book.id] = (await db.chapters(book.id)).length;
+    }
     final knownChapters = <String, Set<int>>{};
     for (final entry in seen.entries) {
       final location = entry.studyTab.location;
@@ -133,20 +144,25 @@ final class PassageSuggester {
       for (final book in matched) {
         if (level > chapterCounts[book.id]!) continue;
         if (knownChapters[book.id]?.contains(level) ?? false) continue;
-        rows.add(_chapterRow(book, level, seen));
+        rows.add(await _chapterRow(book, level, seen));
       }
     }
   }
 
-  SearchSuggestion _chapterRow(Book book, int chapter, SearchHistory history) {
+  Future<SearchSuggestion> _chapterRow(
+    Book book,
+    int chapter,
+    SearchHistory history,
+  ) async {
     final anchor = _anchor(book, chapter, 1);
     final index = history.indexWhere(anchor);
     final hits = index == -1 ? null : history.entries[index].hits;
+    final verseCount = hits != null
+        ? null
+        : (await db.verses(book.id, chapter)).length;
     return SearchSuggestion(
       label: '${book.name} $chapter',
-      detail: hits != null
-          ? _hits(hits)
-          : '${db.verses(book.id, chapter).length} verses',
+      detail: hits != null ? _hits(hits) : '$verseCount verses',
       anchor: anchor,
       hits: hits,
     );
@@ -155,7 +171,7 @@ final class PassageSuggester {
   StudyTab _anchor(Book book, int chapter, int verse) => StudyTab(
     title: verse > 1 ? '${book.name} $chapter:$verse' : '${book.name} $chapter',
     kind: StudyTabKind.bible,
-    resourceId: 'kjv',
+    resourceId: resourceId,
     location: Location(bookId: book.id, chapter: chapter, verse: verse),
   );
 

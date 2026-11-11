@@ -42,9 +42,8 @@ class NewTabView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
                       child: Text(
-                        'Passage lookup reaches every book of the preview '
-                        'catalog; chapters without shipped text open as a '
-                        'placeholder.\nFull-text search is not connected.',
+                        'Passage lookup covers every book of the installed '
+                        'translations.\nFull-text search is not connected.',
                         style: TextStyle(
                           fontSize: 10,
                           height: 1.8,

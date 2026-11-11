@@ -1,5 +1,5 @@
-import 'package:bowser/domain/models/passage.dart';
-import 'package:bowser/domain/models/tab_page.dart';
+import 'package:bowser/models/passage.dart';
+import 'package:bowser/models/tab_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

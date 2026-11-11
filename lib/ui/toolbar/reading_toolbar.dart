@@ -22,7 +22,7 @@ class ReadingToolbar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final page = ref.watch(pageProvider);
+    final page = ref.watch(pageProvider).value;
     final tab = ref.watch(activeTabProvider);
     final dark = ref.watch(darkModeProvider);
     return SizedBox(

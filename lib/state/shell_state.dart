@@ -1,17 +1,23 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/bible_page_store.dart';
 import '../data/book_trie.dart';
+import '../data/drift/drift_bible_db.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fixtures.dart';
 import '../data/passage_suggester.dart';
-import '../domain/models/bible_db.dart';
-import '../domain/models/page_store.dart';
-import '../domain/models/search_history.dart';
-import '../domain/models/search_suggestion.dart';
-import '../domain/models/study_library.dart';
-import '../domain/models/study_space.dart';
-import '../domain/models/tab.dart';
-import '../domain/models/tab_page.dart';
+import '../data/translations.dart';
+import '../models/bible_db.dart';
+import '../models/page_store.dart';
+import '../models/search_history.dart';
+import '../models/search_suggestion.dart';
+import '../models/study_library.dart';
+import '../models/study_space.dart';
+import '../models/tab.dart';
+import '../models/tab_page.dart';
 
 /// Whether the reading shell uses the dark theme.
 class DarkMode extends Notifier<bool> {
@@ -86,27 +92,65 @@ final studyLibraryProvider = Provider<StudyLibrary>(
   (ref) => buildFixtureLibrary(),
 );
 
-/// The Bible retrieval seam the search index and page store read through.
-final bibleDbProvider = Provider<BibleDB>((ref) => const FakeBibleDB());
+/// The translation the search index and suggestion anchors target. One
+/// translation serves at a time; the toolbar selector will write here.
+final activeTranslationIdProvider = Provider<String>((ref) => 'kjv');
 
-/// The one place to swap preview retrieval for the real mechanism. Distinct
-/// from [studyLibraryProvider]: this seam serves content, not sessions.
-final pageStoreProvider = Provider<PageStore>(
-  (ref) => FixturePageStore(ref.watch(bibleDbProvider)),
-);
+/// The installed translations: bundled files copied into the support
+/// directory, hashed against their assets so a republished file re-installs.
+final translationStoreProvider = FutureProvider<TranslationStore>((ref) async {
+  final store = TranslationStore();
+  await store.ensureBundled();
+  return store;
+});
 
-/// The searchable book catalog: names and abbreviations indexed by prefix.
-final bookIndexProvider = Provider<BookIndex>(
-  (ref) => BookIndex(ref.watch(bibleDbProvider).books()),
-);
+/// The [BibleDB] for a translation id, opened once per translation and kept
+/// alive for the session (families are keep-alive by default in Riverpod 3).
+/// On the web the real layer is out of scope and the fake answers instead,
+/// keeping `flutter run -d chrome` a working preview.
+final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
+  ref,
+  resourceId,
+) async {
+  if (kIsWeb) return const FakeBibleDB();
+  final store = await ref.watch(translationStoreProvider.future);
+  final db = await DriftBibleDB.open(await store.fileFor(resourceId));
+  ref.onDispose(db.close);
+  return db;
+});
 
-/// The passage search engine over [bibleDbProvider] and [bookIndexProvider].
-final suggesterProvider = Provider<PassageSuggester>(
-  (ref) => PassageSuggester(
-    db: ref.watch(bibleDbProvider),
-    index: ref.watch(bookIndexProvider),
+/// The active translation's [BibleDB].
+final activeBibleDbProvider = FutureProvider<BibleDB>(
+  (ref) => ref.watch(
+    bibleDbForProvider(ref.watch(activeTranslationIdProvider)).future,
   ),
 );
+
+/// The one place content retrieval is chosen. Distinct from
+/// [studyLibraryProvider]: this seam serves pages, not sessions. Each tab
+/// resolves through its own translation id.
+final pageStoreProvider = Provider<PageStore>(
+  (ref) => BiblePageStore(
+    dbFor: (resourceId) => ref.read(bibleDbForProvider(resourceId).future),
+  ),
+);
+
+/// The searchable book catalog: names and abbreviations indexed by prefix,
+/// restricted to the books the active translation actually carries.
+final bookIndexProvider = FutureProvider<BookIndex>((ref) async {
+  final db = await ref.watch(activeBibleDbProvider.future);
+  return BookIndex(await db.books());
+});
+
+/// The passage search engine over the active translation.
+final suggesterProvider = FutureProvider<PassageSuggester>((ref) async {
+  final db = await ref.watch(activeBibleDbProvider.future);
+  return PassageSuggester(
+    db: db,
+    index: await ref.watch(bookIndexProvider.future),
+    resourceId: ref.watch(activeTranslationIdProvider),
+  );
+});
 
 /// The record of study tabs surfaced by search, in memory like every other
 /// preview state. Verse-level searches open their verse but are recorded at
@@ -115,11 +159,12 @@ class SearchHistoryState extends Notifier<SearchHistory> {
   @override
   SearchHistory build() => SearchHistory();
 
-  void record(StudyTab anchor) {
+  Future<void> record(StudyTab anchor) async {
     if (anchor.kind != StudyTabKind.bible) return;
     final location = anchor.location;
     if (location == null) return;
-    final book = ref.read(bookIndexProvider).byId(location.bookId);
+    final book = (await ref.read(bookIndexProvider.future))
+        .byId(location.bookId);
     if (book == null) return;
     state = state.record(
       StudyTab(
@@ -136,12 +181,12 @@ class SearchHistoryState extends Notifier<SearchHistory> {
 final searchHistoryProvider =
     NotifierProvider<SearchHistoryState, SearchHistory>(SearchHistoryState.new);
 
-/// The search menu's rows for a query. Keyed by the query text — families
-/// are auto-disposed in Riverpod 3, so stale keystrokes are dropped.
-final searchSuggestionsProvider =
-    Provider.family<List<SearchSuggestion>, String>((ref, query) {
-      return ref
-          .watch(suggesterProvider)
+/// The search rows for a query. Keyed by the query text — explicitly
+/// autoDispose, so stale keystrokes are dropped. Asynchronous: rows resolve
+/// once the active translation's database has.
+final searchSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<SearchSuggestion>, String>((ref, query) async {
+      return (await ref.watch(suggesterProvider.future))
           .suggest(query, history: ref.watch(searchHistoryProvider));
     });
 
@@ -156,7 +201,10 @@ final activeTabProvider = Provider<Tab?>(
   (ref) => ref.watch(studySessionProvider).space.activeTab,
 );
 
-final pageProvider = Provider<TabPage?>((ref) {
+/// The active tab's page, resolved asynchronously through the page store.
+/// Null data means the tab references nothing resolvable — the new-tab
+/// state; loading is a page on its way.
+final pageProvider = FutureProvider<TabPage?>((ref) async {
   final tab = ref.watch(activeTabProvider);
   if (tab == null) return null;
   return ref.watch(pageStoreProvider).pageFor(tab.currentStudyTab);

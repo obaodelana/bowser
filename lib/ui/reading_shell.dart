@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'new_tab_view.dart';
 import 'config/layout.dart';
+import 'config/theme.dart';
 import 'reading_view.dart';
-import '../domain/models/tab.dart';
+import '../models/tab.dart';
+import '../models/tab_page.dart';
 import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
@@ -83,7 +85,10 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
 
 /// Watches the active tab and swaps the reading and new-tab views. The
 /// reading page's search field asks for the new-tab view; opening any page
-/// returns to reading.
+/// returns to reading. Pages resolve asynchronously: a tab switch shows a
+/// quiet loading state, an error shows a quiet failure line, and a
+/// recomputed page for the same tab keeps the old content on screen rather
+/// than flashing blank.
 class _ReadingArea extends ConsumerStatefulWidget {
   const _ReadingArea({required this.compact});
   final bool compact;
@@ -95,24 +100,83 @@ class _ReadingArea extends ConsumerStatefulWidget {
 class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   bool _newTabRequested = false;
 
+  /// The last resolved page and the tab it belongs to, so a recomputation
+  /// for the same tab never blanks the screen.
+  String? _loadedTabUuid;
+  TabPage? _loadedPage;
+
   @override
   Widget build(BuildContext context) {
-    final page = ref.watch(pageProvider);
     final tab = ref.watch(activeTabProvider);
+    // unwrapPrevious: during a reload Riverpod hands back the old value —
+    // only fresh data may claim the screen for its tab.
+    final page = ref.watch(pageProvider).unwrapPrevious();
+
     ref.listen(pageProvider, (_, next) {
-      if (next != null && _newTabRequested) {
+      if (next.value != null && _newTabRequested) {
         setState(() => _newTabRequested = false);
       }
     });
-    if (page == null || _newTabRequested) {
+    ref.listen(activeTabProvider, (previous, next) {
+      if (_newTabRequested && next?.uuid != previous?.uuid) {
+        setState(() => _newTabRequested = false);
+      }
+    });
+
+    if (_newTabRequested) {
       return NewTabView(compact: widget.compact);
     }
-    return ReadingView(
-      key: ValueKey(tab?.uuid),
-      page: page,
-      isCommentary: tab?.currentStudyTab.kind == StudyTabKind.commentary,
-      compact: widget.compact,
-      onSearchTap: () => setState(() => _newTabRequested = true),
+    if (page case AsyncData(:final value) when tab != null) {
+      // A tab that resolves to nothing references no page — the new-tab
+      // state, not a load in progress.
+      if (value == null) return NewTabView(compact: widget.compact);
+      _loadedTabUuid = tab.uuid;
+      _loadedPage = value;
+    }
+    // Content already on screen for this tab stays across a recompute; a
+    // tab switch shows a quiet loading state until the new page lands.
+    if (tab != null && _loadedTabUuid == tab.uuid && _loadedPage != null) {
+      return _pageView(_loadedPage!, tab);
+    }
+    if (page.hasError && tab != null) {
+      return _PageStatus(
+        compact: widget.compact,
+        message: 'This page could not be loaded.',
+      );
+    }
+    return tab == null
+        ? NewTabView(compact: widget.compact)
+        : _PageStatus(compact: widget.compact, message: 'Loading…');
+  }
+
+  Widget _pageView(TabPage page, Tab tab) => ReadingView(
+    key: ValueKey(tab.uuid),
+    page: page,
+    isCommentary: tab.currentStudyTab.kind == StudyTabKind.commentary,
+    compact: widget.compact,
+    onSearchTap: () => setState(() => _newTabRequested = true),
+  );
+}
+
+/// The quiet placeholder while a page resolves or after a failure.
+class _PageStatus extends StatelessWidget {
+  const _PageStatus({required this.compact, required this.message});
+
+  final bool compact;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return Center(
+      child: Text(
+        message,
+        style: TextStyle(
+          fontSize: compact ? 11 : 12,
+          height: 1.6,
+          color: p.muted,
+        ),
+      ),
     );
   }
 }

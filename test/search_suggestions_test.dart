@@ -1,42 +1,43 @@
 import 'package:bowser/data/book_trie.dart';
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/passage_suggester.dart';
-import 'package:bowser/domain/models/search_history.dart';
-import 'package:bowser/domain/models/tab.dart';
+import 'package:bowser/models/search_history.dart';
+import 'package:bowser/models/tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late PassageSuggester suggester;
 
-  setUp(() {
+  setUp(() async {
     suggester = PassageSuggester(
-      db: FakeBibleDB(),
-      index: BookIndex(FakeBibleDB().books()),
+      db: const FakeBibleDB(),
+      index: BookIndex(await const FakeBibleDB().books()),
     );
   });
 
-  test('an empty query shows nothing without history', () {
-    expect(suggester.suggest(''), isEmpty);
+  test('an empty query shows nothing without history', () async {
+    expect(await suggester.suggest(''), isEmpty);
   });
 
-  test('an empty query shows recent searches with counts', () {
+  test('an empty query shows recent searches with counts', () async {
     final history = SearchHistory().record(
       const StudyTab(
         title: 'Genesis 2',
         kind: StudyTabKind.bible,
         resourceId: 'kjv',
-        location: Location(bookId: 'genesis', chapter: 2),
+        location: Location(bookId: 'gen', chapter: 2),
       ),
       DateTime(2026),
     );
-    final rows = suggester.suggest('', history: history);
+    final rows = await suggester.suggest('', history: history);
     expect(rows.single.label, 'Genesis 2');
     expect(rows.single.detail, '1 search');
     expect(rows.single.anchor!.location!.chapter, 2);
   });
 
-  test('book queries open the first chapters, no bare book row', () {
-    final rows = suggester.suggest('gen');
+  test('book queries open the first chapters, no bare book row', () async {
+    final rows = await suggester.suggest('gen');
     expect(rows.map((row) => row.label), [
       'Genesis 1',
       'Genesis 2',
@@ -45,35 +46,38 @@ void main() {
       'Genesis 5',
     ]);
     final anchor = rows.first.anchor!;
-    expect(anchor.location!.bookId, 'genesis');
+    expect(anchor.location!.bookId, 'gen');
     expect(anchor.location!.chapter, 1);
     expect(anchor.location!.verse, 1);
     expect(anchor.title, 'Genesis 1');
   });
 
-  test('book queries surface history chapters, generated rows dedupe', () {
-    final history = SearchHistory().record(
-      const StudyTab(
-        title: 'Genesis 2',
-        kind: StudyTabKind.bible,
-        resourceId: 'kjv',
-        location: Location(bookId: 'genesis', chapter: 2),
-      ),
-      DateTime(2026),
-    );
-    final rows = suggester.suggest('gen', history: history);
-    expect(rows.map((row) => row.label), [
-      'Genesis 2',
-      'Genesis 1',
-      'Genesis 3',
-      'Genesis 4',
-      'Genesis 5',
-    ], reason: 'history ranks first; generated rows skip covered chapters');
-    expect(rows.first.detail, '1 search');
-  });
+  test(
+    'book queries surface history chapters, generated rows dedupe',
+    () async {
+      final history = SearchHistory().record(
+        const StudyTab(
+          title: 'Genesis 2',
+          kind: StudyTabKind.bible,
+          resourceId: 'kjv',
+          location: Location(bookId: 'gen', chapter: 2),
+        ),
+        DateTime(2026),
+      );
+      final rows = await suggester.suggest('gen', history: history);
+      expect(rows.map((row) => row.label), [
+        'Genesis 2',
+        'Genesis 1',
+        'Genesis 3',
+        'Genesis 4',
+        'Genesis 5',
+      ], reason: 'history ranks first; generated rows skip covered chapters');
+      expect(rows.first.detail, '1 search');
+    },
+  );
 
-  test('short prefixes show every matching book with a chapter', () {
-    final rows = suggester.suggest('jo');
+  test('short prefixes show every matching book with a chapter', () async {
+    final rows = await suggester.suggest('jo');
     // 'jo' is one of John's abbreviations, so John ranks first; the rest
     // follow by name length. The shared 'john' alias drags 1–3 John in
     // as well. Every matched book shows chapter 1 before chapter 2 of
@@ -94,8 +98,8 @@ void main() {
     ]);
   });
 
-  test('chapter queries complete by number prefix', () {
-    final rows = suggester.suggest('genesis 2');
+  test('chapter queries complete by number prefix', () async {
+    final rows = await suggester.suggest('genesis 2');
     expect(rows.first.label, 'Genesis 2');
     expect(rows.map((row) => row.label), contains('Genesis 20'));
     expect(rows.map((row) => row.label), contains('Genesis 21'));
@@ -103,70 +107,70 @@ void main() {
     expect(rows, hasLength(10));
   });
 
-  test('chapter rows know their verse bounds', () {
-    final rows = suggester.suggest('genesis 2');
+  test('chapter rows know their verse bounds', () async {
+    final rows = await suggester.suggest('genesis 2');
     final chapter = rows.firstWhere((row) => row.label == 'Genesis 2');
-    final verses = suggester.db.verses('genesis', 2);
+    final verses = await suggester.db.verses('gen', 2);
     expect(chapter.detail, '${verses.length} verses');
   });
 
-  test('verse queries complete within the chapter bound', () {
-    final rows = suggester.suggest('genesis 2:1');
+  test('verse queries complete within the chapter bound', () async {
+    final rows = await suggester.suggest('genesis 2:1');
     expect(rows.first.label, 'Genesis 2:1');
     expect(rows.first.detail, 'King James Version');
     // Verse-1 anchors are chapter tops, so the anchor itself is chapter-level.
     expect(rows.first.anchor!.title, 'Genesis 2');
     // Prefix completion reaches multi-digit verses too.
-    final verses = suggester.db.verses('genesis', 2);
+    final verses = await suggester.db.verses('gen', 2);
     if (verses.last >= 10) {
       expect(
-        suggester.suggest('genesis 2:1').map((row) => row.label),
+        (await suggester.suggest('genesis 2:1')).map((row) => row.label),
         contains('Genesis 2:10'),
       );
     }
   });
 
-  test('long verse prefix families cap their rows too', () {
+  test('long verse prefix families cap their rows too', () async {
     // Psalms 119 has well over twenty mock verses, so the '1' family
     // (1, 10, 11, …) overflows the per-stage cap.
-    final rows = suggester.suggest('psalms 119:1');
+    final rows = await suggester.suggest('psalms 119:1');
     expect(rows, hasLength(10));
     expect(rows.first.label, 'Psalms 119:1');
   });
 
-  test('huge chapter prefix families cap their rows', () {
+  test('huge chapter prefix families cap their rows', () async {
     // 'psalms 2' prefix-matches 62 chapters (2, 20–29, 200–250); the menu
     // shows the first ten and never a three-digit chapter.
-    final rows = suggester.suggest('psalms 2');
+    final rows = await suggester.suggest('psalms 2');
     expect(rows, hasLength(10));
     expect(rows.first.label, 'Psalms 2');
     expect(rows.map((row) => row.label), contains('Psalms 20'));
     expect(rows.map((row) => row.label), isNot(contains('Psalms 200')));
   });
 
-  test('out-of-range chapters answer with a bound hint', () {
-    final rows = suggester.suggest('genesis 51');
+  test('out-of-range chapters answer with a bound hint', () async {
+    final rows = await suggester.suggest('genesis 51');
     expect(rows, hasLength(1));
     expect(rows.single.anchor, isNull);
     expect(rows.single.detail, 'Genesis has 50 chapters');
   });
 
-  test('out-of-range verses answer with a bound hint', () {
-    final rows = suggester.suggest('genesis 2:99');
+  test('out-of-range verses answer with a bound hint', () async {
+    final rows = await suggester.suggest('genesis 2:99');
     expect(rows, hasLength(1));
     expect(
       rows.single.detail,
-      'Genesis 2 has ${suggester.db.verses('genesis', 2).length} verses',
+      'Genesis 2 has ${(await suggester.db.verses('gen', 2)).length} verses',
     );
   });
 
-  test('misspellings answer with a no-match hint', () {
-    final rows = suggester.suggest('generis');
+  test('misspellings answer with a no-match hint', () async {
+    final rows = await suggester.suggest('generis');
     expect(rows.single.anchor, isNull);
     expect(rows.single.detail, 'No matching book');
   });
 
-  test('history hits rank their rows first', () {
+  test('history hits rank their rows first', () async {
     final history = SearchHistory()
         .record(
           const StudyTab(
@@ -186,7 +190,7 @@ void main() {
           ),
           DateTime(2026, 1, 2),
         );
-    final rows = suggester.suggest('john 3', history: history);
+    final rows = await suggester.suggest('john 3', history: history);
     expect(rows.first.label, 'John 3');
     expect(rows.first.hits, 2);
     expect(rows.first.detail, '2 searches');

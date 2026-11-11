@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../domain/models/tab_page.dart';
+import '../models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'widgets/shortcut_hint.dart';
@@ -67,7 +67,7 @@ class ReadingView extends StatelessWidget {
                       Text(
                         isCommentary
                             ? 'Illustrative commentary for layout preview, not a quotation from Matthew Henry. Final commentary content is not selected.'
-                            : 'King James Version · Excerpt for visual preview.\nScripture text in the public domain in the United States.\nSection headings are illustrative editorial labels.',
+                            : 'Scripture text is in the public domain.',
                         style: TextStyle(
                           color: p.muted,
                           fontSize: 10,

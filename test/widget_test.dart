@@ -1,3 +1,5 @@
+import 'package:bowser/data/fake_bible_db.dart';
+import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
@@ -8,6 +10,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The fake database answers every translation id, so widget tests exercise
+/// the UI against the same mock catalog the preview shipped with — no
+/// database files, no platform channels.
+ProviderScope _scope() => ProviderScope(
+  overrides: [
+    bibleDbForProvider.overrideWith(
+      (ref, resourceId) async => const FakeBibleDB(),
+    ),
+  ],
+  child: const BowserApp(),
+);
+
 void main() {
   testWidgets('desktop sidebar toggles and keeps its state across resizing', (
     tester,
@@ -16,7 +30,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
     final sidebarIcon = tester.widget<AssetIcon>(
@@ -31,7 +46,7 @@ void main() {
     await tester.tap(find.byTooltip('Hide sidebar'));
     await tester.pumpAndSettle();
     expect(find.text('Pinned'), findsNothing);
-    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
     expect(find.byTooltip('Show sidebar'), findsOneWidget);
 
     tester.view.physicalSize = const Size(390, 844);
@@ -48,7 +63,7 @@ void main() {
     await tester.tap(find.byTooltip('Show sidebar'));
     await tester.pumpAndSettle();
     expect(find.text('Pinned'), findsOneWidget);
-    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -59,7 +74,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
       expect(find.byType(ShortcutHint), findsNWidgets(2));
       final selector = find.byWidgetPredicate(
         (widget) =>
@@ -85,8 +101,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
-    expect(find.text('The Word made flesh'), findsOneWidget);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('was with God'), findsOneWidget);
     expect(find.byType(StudySpaceIcon), findsOneWidget);
     final searchText = tester.element(
       find.text('Go to a passage or search your books'),
@@ -94,10 +111,10 @@ void main() {
     expect(DefaultTextStyle.of(searchText).style.fontFamily, 'Chrome');
     await tester.tap(find.text('Psalm 23').first);
     await tester.pumpAndSettle();
-    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
     await tester.tap(find.text('John 1').first);
     await tester.pumpAndSettle();
-    expect(find.text('The Word made flesh'), findsOneWidget);
+    expect(find.textContaining('was with God'), findsOneWidget);
     await tester.tap(find.text('Matthew Henry'));
     await tester.pumpAndSettle();
     expect(find.text('The eternal Word'), findsOneWidget);
@@ -111,7 +128,8 @@ void main() {
   testWidgets('new tab hides bottom search and opens a passage via search', (
     tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
     expect(find.text('Go to a passage or search your books'), findsOneWidget);
@@ -119,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('The beginning'), findsOneWidget);
+    expect(find.textContaining('Let there be light'), findsOneWidget);
   });
 
   testWidgets('search opens chapters, records history and shows counts', (
@@ -129,7 +147,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
 
@@ -177,7 +196,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
 
@@ -199,7 +219,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
 
@@ -221,7 +242,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     // The reading page's bottom field is an inert trigger, not a live field.
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Go to a passage or search your books'));
@@ -234,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -243,7 +265,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New tab'));
     await tester.pumpAndSettle();
 
@@ -265,7 +288,8 @@ void main() {
   });
 
   testWidgets('settings theme and study-space previews work', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Switch to dark theme'));
@@ -278,7 +302,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Psalms & prayer'));
     await tester.pumpAndSettle();
-    expect(find.text('A Psalm of David'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
     expect(find.text('Matthew Henry'), findsNothing);
   });
 
@@ -295,7 +319,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       if (size.width <= 700) expect(find.byType(ShortcutHint), findsNothing);
       if (size.width <= 700) {
@@ -317,7 +342,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
       expect(find.text('Pinned'), findsNothing);
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
@@ -326,7 +352,7 @@ void main() {
       await tester.tap(find.text('Psalm 23'));
       await tester.pumpAndSettle();
       expect(find.text('Pinned'), findsNothing);
-      expect(find.text('A Psalm of David'), findsOneWidget);
+      expect(find.textContaining('my shepherd'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
@@ -334,7 +360,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Beginnings'));
       await tester.pumpAndSettle();
-      expect(find.text('The beginning'), findsOneWidget);
+      expect(find.textContaining('Let there be light'), findsOneWidget);
       expect(find.text('Pinned'), findsNothing);
 
       await tester.tap(find.byTooltip('Open study panel'));
@@ -364,7 +390,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: BowserApp()));
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(1100, 844);

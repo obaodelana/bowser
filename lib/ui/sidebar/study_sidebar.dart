@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/models/tab.dart';
+import '../../models/tab.dart';
 import '../widgets/shortcut_hint.dart';
 import '../config/theme.dart';
 import '../../state/shell_state.dart';

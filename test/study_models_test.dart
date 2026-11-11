@@ -1,9 +1,10 @@
+import 'package:bowser/data/bible_page_store.dart';
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fixtures.dart';
-import 'package:bowser/domain/models/search_history.dart';
-import 'package:bowser/domain/models/study_library.dart';
-import 'package:bowser/domain/models/study_space.dart';
-import 'package:bowser/domain/models/tab.dart';
+import 'package:bowser/models/search_history.dart';
+import 'package:bowser/models/study_library.dart';
+import 'package:bowser/models/study_space.dart';
+import 'package:bowser/models/tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const johnTab = StudyTab(
@@ -34,6 +35,7 @@ Tab tabOf(String uuid, StudyTab studyTab, {bool pinned = false}) =>
     Tab(uuid: uuid, pinned: pinned, history: [studyTab]);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('anchors carry a title, kind, resource, and location', () {
     expect(commentaryTab.title, 'Matthew Henry');
     expect(commentaryTab.kind, StudyTabKind.commentary);
@@ -284,44 +286,56 @@ void main() {
     expect(library.activeSpaceId, 'gospel-of-john');
   });
 
-  test('fixture resolution uses resource and location, not tab identity', () {
-    final store = FixturePageStore(FakeBibleDB());
-    expect(store.pageFor(johnTab), same(pages['john']));
-    expect(store.pageFor(commentaryTab), same(pages['commentary']));
-    final placeholder = store.pageFor(
-      const StudyTab(
-        title: 'John 2',
-        kind: StudyTabKind.bible,
-        resourceId: 'kjv',
-        location: Location(bookId: 'john', chapter: 2),
-      ),
-    );
-    expect(placeholder?.title, 'John 2', reason: 'known chapters placeholder');
-    expect(
-      store.pageFor(
+  test(
+    'page resolution uses resource and location, not tab identity',
+    () async {
+      final store = BiblePageStore(
+        dbFor: (resourceId) async =>
+            resourceId == 'kjv' ? const FakeBibleDB() : null,
+      );
+      final johnPage = await store.pageFor(johnTab);
+      expect(johnPage?.title, 'John 1');
+      expect(johnPage?.subtitle, 'John', reason: 'the book names the page');
+      expect(await store.pageFor(commentaryTab), same(pages['commentary']));
+      final placeholder = await store.pageFor(
         const StudyTab(
-          title: 'Narnia 1',
+          title: 'John 2',
           kind: StudyTabKind.bible,
           resourceId: 'kjv',
-          location: Location(bookId: 'narnia', chapter: 1),
+          location: Location(bookId: 'john', chapter: 2),
         ),
-      ),
-      isNull,
-      reason: 'an unknown book yields null',
-    );
-    expect(
-      store.pageFor(
-        const StudyTab(
-          title: 'John 1 elsewhere',
-          kind: StudyTabKind.bible,
-          resourceId: 'unknown',
-          location: Location(bookId: 'john', chapter: 1),
+      );
+      expect(
+        placeholder?.title,
+        'John 2',
+        reason: 'known chapters placeholder',
+      );
+      expect(
+        await store.pageFor(
+          const StudyTab(
+            title: 'Narnia 1',
+            kind: StudyTabKind.bible,
+            resourceId: 'kjv',
+            location: Location(bookId: 'narnia', chapter: 1),
+          ),
         ),
-      ),
-      isNull,
-      reason: 'resources the fixture database does not serve yield null',
-    );
-  });
+        isNull,
+        reason: 'an unknown book yields null',
+      );
+      expect(
+        await store.pageFor(
+          const StudyTab(
+            title: 'John 1 elsewhere',
+            kind: StudyTabKind.bible,
+            resourceId: 'unknown',
+            location: Location(bookId: 'john', chapter: 1),
+          ),
+        ),
+        isNull,
+        reason: 'resources the translation registry does not serve yield null',
+      );
+    },
+  );
 
   test('search history ranks recency and counts hits', () {
     final first = DateTime(2026, 1, 1, 9);

@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/models/search_suggestion.dart';
+import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import 'shortcut_hint.dart';
@@ -59,10 +60,11 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
 
   /// The selectable rows for the current query, read live so keyboard
   /// events always act on what the page shows.
-  List<SearchSuggestion> get _selectable => ref
-      .read(searchSuggestionsProvider(_controller.text))
-      .where((row) => row.anchor != null)
-      .toList();
+  List<SearchSuggestion> get _selectable =>
+      (ref.read(searchSuggestionsProvider(_controller.text)).value ??
+              const <SearchSuggestion>[])
+          .where((row) => row.anchor != null)
+          .toList();
 
   void _onFocus() => setState(() {});
 
@@ -81,7 +83,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     final anchor = suggestion.anchor;
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
-    ref.read(searchHistoryProvider.notifier).record(anchor);
+    unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -109,8 +111,13 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
     // Watching (not just reading) keeps the rows live while history
-    // records in the background.
-    final suggestions = ref.watch(searchSuggestionsProvider(_controller.text));
+    // records in the background. unwrapPrevious: a fresh query must not
+    // inherit rows from anywhere, and the empty hint shows only once the
+    // rows have resolved — never as a flash in front of a load.
+    final rows = ref
+        .watch(searchSuggestionsProvider(_controller.text))
+        .unwrapPrevious();
+    final suggestions = rows.value ?? const <SearchSuggestion>[];
     final selectable = suggestions.where((row) => row.anchor != null).length;
     if (_highlight >= selectable) {
       _highlight = selectable == 0 ? 0 : selectable - 1;
@@ -124,7 +131,11 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
         children: [
           _buildField(context, p, _focus.hasFocus),
           SizedBox(height: widget.compact ? 10 : 18),
-          ..._buildResults(suggestions, selectable),
+          ..._buildResults(
+            suggestions,
+            selectable,
+            emptyHint: rows.hasValue ? widget.emptyHint : null,
+          ),
         ],
       ),
     );
@@ -184,13 +195,14 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   }
 
   /// The rows under the field: suggestions and hint lines, plus the page's
-  /// fallback copy when nothing selectable is on offer. They stay mounted
-  /// whatever the field's focus does, so a row's pointer-down cannot
-  /// unmount it and cancel the press.
+  /// fallback copy when the query resolved to nothing selectable. They stay
+  /// mounted whatever the field's focus does, so a row's pointer-down
+  /// cannot unmount it and cancel the press.
   List<Widget> _buildResults(
     List<SearchSuggestion> suggestions,
-    int selectable,
-  ) {
+    int selectable, {
+    String? emptyHint,
+  }) {
     final rows = <Widget>[];
     var selectableIndex = 0;
     for (final suggestion in suggestions) {
@@ -212,8 +224,8 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
         selectableIndex++;
       }
     }
-    if (selectable == 0 && widget.emptyHint != null) {
-      rows.add(_EmptyHint(text: widget.emptyHint!, compact: widget.compact));
+    if (selectable == 0 && emptyHint != null) {
+      rows.add(_EmptyHint(text: emptyHint, compact: widget.compact));
     }
     return rows;
   }

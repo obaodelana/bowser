@@ -1,10 +1,8 @@
-import '../domain/models/bible_db.dart';
-import '../domain/models/page_store.dart';
-import '../domain/models/passage.dart';
-import '../domain/models/study_library.dart';
-import '../domain/models/study_space.dart';
-import '../domain/models/tab.dart';
-import '../domain/models/tab_page.dart';
+import '../models/passage.dart';
+import '../models/study_library.dart';
+import '../models/study_space.dart';
+import '../models/tab.dart';
+import '../models/tab_page.dart';
 
 const _johnTab = StudyTab(
   title: 'John 1',
@@ -16,7 +14,7 @@ const _psalmTab = StudyTab(
   title: 'Psalm 23',
   kind: StudyTabKind.bible,
   resourceId: 'kjv',
-  location: Location(bookId: 'psalms', chapter: 23),
+  location: Location(bookId: 'ps', chapter: 23),
 );
 const _commentaryTab = StudyTab(
   title: 'Matthew Henry',
@@ -28,13 +26,13 @@ const _romansTab = StudyTab(
   title: 'Romans 8',
   kind: StudyTabKind.bible,
   resourceId: 'kjv',
-  location: Location(bookId: 'romans', chapter: 8),
+  location: Location(bookId: 'rom', chapter: 8),
 );
 const _genesisTab = StudyTab(
   title: 'Genesis 1',
   kind: StudyTabKind.bible,
   resourceId: 'kjv',
-  location: Location(bookId: 'genesis', chapter: 1),
+  location: Location(bookId: 'gen', chapter: 1),
 );
 
 /// A new tab starts its history with the anchor it was opened from.
@@ -267,55 +265,3 @@ final pages = <String, TabPage>{
     ],
   ),
 };
-
-final class FixturePageStore implements PageStore {
-  const FixturePageStore(this.bibleDb);
-
-  final BibleDB bibleDb;
-
-  @override
-  TabPage? pageFor(StudyTab tab) {
-    final location = tab.location;
-    final id = switch ((tab.resourceId, location)) {
-      ('kjv', Location(bookId: 'john', chapter: 1)) => 'john',
-      ('kjv', Location(bookId: 'psalms', chapter: 23)) => 'psalm',
-      ('kjv', Location(bookId: 'romans', chapter: 8)) => 'romans',
-      ('kjv', Location(bookId: 'genesis', chapter: 1)) => 'genesis',
-      ('matthew-henry', Location(bookId: 'john', chapter: 1)) => 'commentary',
-      _ => null,
-    };
-    if (pages[id] case final page?) return page;
-    // Passage search reaches chapters without shipped content: a known
-    // bible location answers with the honest placeholder page; unknown
-    // books and resources stay unresolved and fall through to the
-    // new-tab state.
-    if (tab.kind != StudyTabKind.bible ||
-        tab.resourceId != 'kjv' ||
-        location == null) {
-      return null;
-    }
-    final book = bibleDb
-        .books()
-        .where((book) => book.id == location.bookId)
-        .firstOrNull;
-    if (book == null || !bibleDb.chapters(book.id).contains(location.chapter)) {
-      return null;
-    }
-    return _placeholderPage(book, tab.title);
-  }
-}
-
-TabPage _placeholderPage(Book book, String title) => TabPage(
-  title: title,
-  subtitle: book.name,
-  passages: const [
-    Passage(
-      start: 1,
-      end: 1,
-      text:
-          'Content for this chapter is not loaded in this preview. '
-          'Passage lookup reaches every book of the Bible; text ships for the '
-          'sample chapters only.',
-    ),
-  ],
-);

@@ -6,7 +6,7 @@
 /// abbreviations; at Bible-reference scale it stays small and fast.
 library;
 
-import '../domain/models/bible_db.dart';
+import '../models/bible_db.dart';
 
 final class PrefixTrie<V> {
   final _TrieNode<V> _root = _TrieNode<V>();
