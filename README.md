@@ -12,8 +12,8 @@ flutter run -d chrome
 
 - Warm light/dark reading surfaces, compact vertical tabs, and selectable text.
 - KJV excerpts and explicitly illustrative commentary from the HTML mockups.
-- Fixture tab navigation, in-app back/forward, study-space switching, new-tab
-  sample references, and a settings theme toggle.
+- Fixture tab navigation, in-app back/forward, study-space switching, and a
+  settings theme toggle.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
 - At 700px and below, the sidebar is hidden. A toolbar panel button opens it
   full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
@@ -21,14 +21,24 @@ flutter run -d chrome
   icon. Its collapsed state survives window resizing (not reload). Shortcut hints
   remain desktop-only.
 
-This is not a complete Bible reader. Search, chapter navigation, split view,
-reading preferences, tab editing, and study-space creation are not implemented.
-Unavailable actions are disabled or explicitly identified as previews. All state
-is in memory; reload resets the workspace. No backend or account is required.
+This is not a complete Bible reader. Passage lookup **is** wired: typing a book
+name or abbreviation (with optional chapter and verse) in either search field
+completes through a local prefix trie and opens the passage as a study tab;
+chapters without shipped text open as an honest placeholder page. Searches are
+recorded in an in-memory chapter-level history that feeds the completion menu.
+Full-text search, chapter navigation, split view, reading preferences, tab
+editing, and study-space creation are not implemented. Unavailable actions are
+disabled or explicitly identified as previews. All state is in memory; reload
+resets the workspace. No backend or account is required.
 
 ## Structure
 
 - `lib/data/fixtures.dart`: immutable preview documents and study spaces.
+- `lib/data/fake_bible_db.dart` and `book_trie.dart`: the `BibleDB` preview
+  implementation (66 books, mock verse bounds, text for shipped chapters) and
+  the prefix index the search menu completes through.
+- `lib/data/passage_suggester.dart`: the staged search engine (books, chapters,
+  verses, history ranking).
 - `lib/ui/shell_controller.dart`: small observable preview state.
 - `lib/ui/theme.dart`: Quiet reading palette and chrome styling.
 - `lib/ui/layout.dart`: shared sidebar, toolbar, page-gutter, and reading-measure dimensions.
