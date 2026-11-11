@@ -10,11 +10,12 @@
     2. name
     3. tabs: A list of `Tab`s.
     4. activeTabId
+
+    Removing the active tab focuses the tab to its left — or, when it was the leftmost, the one taking its place; with no tabs left, none is active.
 3. A `Tab` contains
     1. uuid
-    2. pinned: Whether the tab is pinned or not.
-    3. history: A stack of `StudyTab`s (it can hold only a maximum of 25 objects at a time). These are populated when we go from one Scripture to another.
-    4. historyIndex: Pointer to `history` stack that holds where the user currently is in history
+    2. history: A stack of `StudyTab`s (it can hold only a maximum of 25 objects at a time). These are populated when we go from one Scripture to another.
+    3. historyIndex: Pointer to `history` stack that holds where the user currently is in history
 4. Each `StudyTab` captures the
     1. title
     2. resourceId (which might just be its path)
@@ -71,7 +72,7 @@
 ### State
 
 1. `shell_state.dart` holds all the providers.
-2. `studySessionProvider` owns the `StudyLibrary` and mutates it in place. Every mutation ends with `ref.notifyListeners()`.
+2. `studySessionProvider` owns the `StudyLibrary` and mutates it in place. Sessions start from one empty space named 'Default' — tabs appear only as the user searches. Every mutation (`openTab`, `selectTab`, `selectSpace`, `closeTab`) ends with `ref.notifyListeners()`.
 3. `bibleDbForProvider` maps a `resourceId` to its `BibleDB`, opened once and kept alive for the session.
 4. The search chain flows `bookIndexProvider` → `suggesterProvider` → `searchSuggestionsProvider`. The last one is keyed by what is currently in the search box.
 5. `pageProvider` resolves the active tab's page:
@@ -84,5 +85,6 @@
 
 1. `ReadingShell` owns the responsive layout: above 700px a collapsible sidebar, at or below it a full-screen drawer.
 2. `_ReadingArea` swaps between the reading view and the new-tab view, and owns the async page lifecycle from `pageProvider`.
-3. `ReadingView` renders a chapter: header, passages, and an inert search field that only opens the new-tab page.
-4. `NewTabView` holds the live search with its results rendered inline in the page (an empty query shows the recents there).
+3. `ReadingView` renders a chapter: header, passages, and a search row — disabled chapter arrows, a favourite placeholder, and an inert search field that only opens the new-tab page.
+4. The sidebar lists the space's tabs as one flat list. The trailing × on a row closes it: the closed tab's left neighbor becomes active, and closing the last tab returns to the new-tab page.
+5. `NewTabView` holds the live search with its results rendered inline in the page (an empty query shows the recents there).

@@ -50,6 +50,15 @@ class StudySession extends Notifier<StudyLibrary> {
     _notify();
   }
 
+  /// Closes a tab in the current space; unknown ids are ignored. Closing
+  /// the active tab focuses the tab to its left (or the first remaining
+  /// one) — see `StudySpace.removeTab`.
+  void closeTab(String tabId) {
+    if (!state.space.tabs.any((tab) => tab.uuid == tabId)) return;
+    state.space.removeTab(tabId);
+    _notify();
+  }
+
   /// Opens the study tab carried by a reference link or surfaced by search,
   /// appending it to the current space when it is not open there yet.
   /// Spaces stay distinct: the anchor comes from its source, never from
@@ -89,7 +98,7 @@ final studySessionProvider = NotifierProvider<StudySession, StudyLibrary>(
 /// provider container; a live connection or local storage is only another
 /// implementation of this seam.
 final studyLibraryProvider = Provider<StudyLibrary>(
-  (ref) => buildFixtureLibrary(),
+  (ref) => buildDefaultLibrary(),
 );
 
 /// The translation the search index and suggestion anchors target. One

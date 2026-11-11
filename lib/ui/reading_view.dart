@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
+import 'widgets/quiet_icon_button.dart';
 import 'widgets/shortcut_hint.dart';
 import 'config/theme.dart';
 import 'config/layout.dart';
@@ -83,7 +84,30 @@ class ReadingView extends StatelessWidget {
               constraints: const BoxConstraints(
                 maxWidth: ReadingLayout.readingMeasure,
               ),
-              child: _SearchTrigger(compact: compact, onTap: onSearchTap),
+              child: Row(
+                children: [
+                  const QuietIconButton(
+                    label: 'Previous chapter — not loaded',
+                    icon: Icons.arrow_back,
+                  ),
+                  const SizedBox(width: 4),
+                  const QuietIconButton(
+                    label: 'Next chapter — not loaded',
+                    icon: Icons.arrow_forward,
+                  ),
+                  const SizedBox(width: 4),
+                  const QuietIconButton(
+                    label: 'Favourite — not available in this preview',
+                    icon: Icons.favorite_border,
+                  ),
+                  // Generous air between the chapter controls and the
+                  // search field.
+                  SizedBox(width: compact ? 14 : 28),
+                  Expanded(
+                    child: _SearchTrigger(compact: compact, onTap: onSearchTap),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

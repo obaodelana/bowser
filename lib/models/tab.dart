@@ -5,21 +5,17 @@ enum StudyTabKind { bible, commentary, notes }
 /// How far a tab's history can reach before its oldest anchors fall off.
 const studyHistoryLimit = 25;
 
-/// An open tab: its identity, pin state, and the history of study tabs it
-/// navigated through. A new study tab is appended whenever the tab moves
-/// from one scripture to another; the cap on these anchors is
-/// [studyHistoryLimit]. `currentStudyTab` is what the tab shows now.
+/// An open tab: its identity and the history of study tabs it navigated
+/// through. A new study tab is appended whenever the tab moves from one
+/// scripture to another; the cap on these anchors is [studyHistoryLimit].
+/// `currentStudyTab` is what the tab shows now.
 ///
 /// Mutable: navigation rewrites [historyIndex] and appends anchors in
 /// place. The anchors themselves ([StudyTab]) stay immutable.
 final class Tab {
-  Tab({
-    required this.uuid,
-    this.pinned = false,
-    required List<StudyTab> history,
-    int? historyIndex,
-  }) : history = List.of(history),
-       historyIndex = historyIndex ?? history.length - 1 {
+  Tab({required this.uuid, required List<StudyTab> history, int? historyIndex})
+    : history = List.of(history),
+      historyIndex = historyIndex ?? history.length - 1 {
     if (history.isEmpty) {
       throw ArgumentError('A tab must hold at least one study tab.');
     }
@@ -30,9 +26,6 @@ final class Tab {
   }
 
   final String uuid;
-
-  /// Whether the tab sits in its space's pinned group.
-  bool pinned;
 
   /// The visited anchors, oldest first. Grows as the tab navigates, capped
   /// at [studyHistoryLimit].
@@ -77,9 +70,6 @@ final class Tab {
     if (!canForward) throw StateError('No later study tab in history.');
     historyIndex++;
   }
-
-  /// Flips the pin state.
-  void togglePin() => pinned = !pinned;
 }
 
 /// The content anchor of one reading position inside a tab.

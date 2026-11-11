@@ -2,24 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
 
-/// A sidebar tab row. The trailing affordance is a placeholder — closing and
-/// tab menus are out of preview scope, so it never intercepts taps. It is
+/// A sidebar tab row. The trailing × closes the tab ([onClose]) — it is
 /// hidden until hover on desktop (touch has no hover, so compact keeps it
-/// visible), and differs per pin state: close vs. more.
+/// visible) and always tappable when visible.
 class PassageTab extends StatefulWidget {
   const PassageTab({
     super.key,
     required this.title,
     required this.selected,
-    required this.pinned,
     required this.compact,
     required this.onPressed,
+    required this.onClose,
   });
   final String title;
   final bool selected;
-  final bool pinned;
   final bool compact;
   final VoidCallback onPressed;
+  final VoidCallback onClose;
 
   @override
   State<PassageTab> createState() => _PassageTabState();
@@ -52,18 +51,18 @@ class _PassageTabState extends State<PassageTab> {
                 ),
               ),
             ),
-            child: TextButton(
-              onPressed: widget.onPressed,
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: EdgeInsets.symmetric(
-                  horizontal: widget.compact ? 14 : 16,
-                  vertical: widget.compact ? 16 : 18,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: widget.onPressed,
+                    style: TextButton.styleFrom(
+                      alignment: Alignment.centerLeft,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: widget.compact ? 14 : 16,
+                        vertical: widget.compact ? 16 : 18,
+                      ),
+                    ),
                     child: Text(
                       widget.title,
                       maxLines: 1,
@@ -71,21 +70,27 @@ class _PassageTabState extends State<PassageTab> {
                       style: TextStyle(fontSize: widget.compact ? 11 : 12),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  // Opacity (not visibility) keeps the row layout stable
-                  // while the affordance fades in on hover.
-                  IgnorePointer(
-                    child: Opacity(
-                      opacity: widget.compact || _hovered ? 1 : 0,
-                      child: Icon(
-                        widget.pinned ? Icons.close : Icons.more_vert,
-                        size: 13,
-                        color: p.muted,
-                      ),
+                ),
+                // Opacity (not visibility) keeps the row layout stable
+                // while the × fades in on hover. Unlike the title, the ×
+                // must not sit inside the TextButton: it is its own tap
+                // target.
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Opacity(
+                    opacity: widget.compact || _hovered ? 1 : 0,
+                    child: IconButton(
+                      tooltip: 'Close tab',
+                      onPressed: widget.onClose,
+                      icon: const Icon(Icons.close, size: 14),
+                      color: p.muted,
+                      constraints: const BoxConstraints(minWidth: 28),
+                      padding: const EdgeInsets.all(6),
+                      visualDensity: VisualDensity.compact,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
