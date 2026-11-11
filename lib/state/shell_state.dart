@@ -85,6 +85,45 @@ class StudySession extends Notifier<StudyLibrary> {
     _notify();
   }
 
+  /// Switches the translation of the active tab to [resourceId], pushing a
+  /// re-anchored study tab (same title and location, new resource) so the
+  /// tab's per-chapter back/forward history can walk the switch back. Also
+  /// makes [resourceId] the target for new searches.
+  ///
+  /// The tab keeps its translation when the target does not carry its book
+  /// or the translation is not installed — the switch then only changes the
+  /// search target, never breaks an open page into the new-tab state.
+  Future<void> switchTranslation(String resourceId) async {
+    ref.read(activeTranslationIdProvider.notifier).select(resourceId);
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    final location = anchor?.location;
+    if (tab == null ||
+        anchor == null ||
+        location == null ||
+        anchor.kind != StudyTabKind.bible ||
+        anchor.resourceId == resourceId) {
+      return;
+    }
+    try {
+      final db = await ref.read(bibleDbForProvider(resourceId).future);
+      if (!(await db.books()).any((book) => book.id == location.bookId)) {
+        return; // the target translation does not carry this book
+      }
+    } catch (_) {
+      return; // unknown translation: nothing to re-anchor into
+    }
+    tab.push(
+      StudyTab(
+        title: anchor.title,
+        kind: StudyTabKind.bible,
+        resourceId: resourceId,
+        location: location,
+      ),
+    );
+    _notify();
+  }
+
   /// Mutations are in place on the mutable library, so listeners must be
   /// told explicitly — see AGENTS.md for the rebuild contract.
   void _notify() => ref.notifyListeners();
@@ -101,9 +140,26 @@ final studyLibraryProvider = Provider<StudyLibrary>(
   (ref) => buildDefaultLibrary(),
 );
 
-/// The translation the search index and suggestion anchors target. One
-/// translation serves at a time; the toolbar selector will write here.
-final activeTranslationIdProvider = Provider<String>((ref) => 'kjv');
+/// The translation the search index and suggestion anchors target, and the
+/// default new tabs open in. The reference-address selector writes here (and
+/// re-anchors the active tab through [StudySession.switchTranslation]).
+class ActiveTranslationState extends Notifier<String> {
+  @override
+  String build() => TranslationStore.bundled.keys.first;
+
+  /// Makes [id] the target translation. The selector only offers installed
+  /// ids; nothing here throws on strangers — an uninstalled id simply reads
+  /// through the fake's fallback attribution in previews.
+  void select(String id) {
+    if (id == state) return;
+    state = id;
+  }
+}
+
+final activeTranslationIdProvider =
+    NotifierProvider<ActiveTranslationState, String>(
+      ActiveTranslationState.new,
+    );
 
 /// The installed translations: bundled files copied into the support
 /// directory, hashed against their assets so a republished file re-installs.
@@ -111,6 +167,53 @@ final translationStoreProvider = FutureProvider<TranslationStore>((ref) async {
   final store = TranslationStore();
   await store.ensureBundled();
   return store;
+});
+
+/// The translation ids the app can read today — the registry the selector
+/// offers. Answers the bundled keys immediately and refines them into the
+/// installed list in the background; when the installer cannot run (widget
+/// tests have no path provider) the bundled keys stand, which the provider
+/// layer already answers for.
+class InstalledTranslations extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    _refine();
+    return TranslationStore.bundled.keys.toList();
+  }
+
+  Future<void> _refine() async {
+    try {
+      final store = await ref.read(translationStoreProvider.future);
+      final installed = await store.installed();
+      if (installed.isEmpty) return;
+      final order = TranslationStore.bundled.keys.toList();
+      int rankOf(String id) =>
+          order.contains(id) ? order.indexOf(id) : order.length;
+      state = installed
+        ..sort((a, b) {
+          final byRank = rankOf(a) - rankOf(b);
+          return byRank != 0 ? byRank : a.compareTo(b);
+        });
+    } catch (_) {
+      // No support directory in tests: the bundled keys stand in.
+    }
+  }
+}
+
+final installedTranslationsProvider =
+    NotifierProvider<InstalledTranslations, List<String>>(
+      InstalledTranslations.new,
+    );
+
+/// A translation's display title, straight from its own metadata. Answers
+/// the id uppercased when the metadata is missing.
+final translationTitleForProvider = FutureProvider.family<String, String>((
+  ref,
+  resourceId,
+) async {
+  final db = await ref.watch(bibleDbForProvider(resourceId).future);
+  final title = (await db.meta())['title'];
+  return title == null || title.isEmpty ? resourceId.toUpperCase() : title;
 });
 
 /// The [BibleDB] for a translation id, opened once per translation and kept
@@ -213,8 +316,18 @@ final activeTabProvider = Provider<Tab?>(
 /// The active tab's page, resolved asynchronously through the page store.
 /// Null data means the tab references nothing resolvable — the new-tab
 /// state; loading is a page on its way.
+///
+/// Watches the session's *current anchor* by selection, not the tab object:
+/// navigation mutates tabs in place (same `Tab` identity), so an
+/// identity-stable derivation would never see the new anchor (see
+/// AGENTS.md's rebuild contract).
 final pageProvider = FutureProvider<TabPage?>((ref) async {
   final tab = ref.watch(activeTabProvider);
-  if (tab == null) return null;
-  return ref.watch(pageStoreProvider).pageFor(tab.currentStudyTab);
+  final anchor = ref.watch(
+    studySessionProvider.select(
+      (library) => library.space.activeTab?.currentStudyTab,
+    ),
+  );
+  if (tab == null || anchor == null) return null;
+  return ref.watch(pageStoreProvider).pageFor(anchor);
 });

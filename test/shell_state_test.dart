@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The fake answers every translation id: these tests exercise the session
 /// and page-store seams, not the database layer.
 final _fakeDbOverride = bibleDbForProvider.overrideWith(
-  (ref, resourceId) async => const FakeBibleDB(),
+  (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
 );
 
 const _johnAnchor = StudyTab(
@@ -99,6 +99,53 @@ void main() {
     session.openTab(_genesisAnchor);
     expect(container.read(activeSpaceProvider).tabs.length, 1);
     expect(container.read(activeSpaceProvider).activeTabId, 'sample-0');
+  });
+
+  test(
+    'switching translation re-anchors the tab and retargets search',
+    () async {
+      final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+      addTearDown(container.dispose);
+      final session = container.read(studySessionProvider.notifier);
+      session.openTab(_johnAnchor);
+      await session.switchTranslation('asv');
+
+      // Search targets the switched translation; the tab was re-anchored onto
+      // its own history with the new resource.
+      expect(container.read(activeTranslationIdProvider), 'asv');
+      final tab = container.read(activeTabProvider)!;
+      expect(tab.currentStudyTab.location, _johnAnchor.location);
+      expect(tab.currentStudyTab.resourceId, 'asv');
+      expect(tab.currentStudyTab.title, 'John 1');
+      expect(tab.canBack, isTrue, reason: 'the switch is navigable back');
+      expect(
+        (await container.read(pageProvider.future))?.sourceTitle,
+        'American Standard Version',
+      );
+    },
+  );
+
+  test('switching keeps the tab when the book is not carried', () async {
+    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    session.openTab(
+      const StudyTab(
+        title: 'Tobit 1',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'tob', chapter: 1),
+      ),
+    );
+    await session.switchTranslation('asv');
+
+    // The target does not carry Tobit: the search target moved on, the tab
+    // kept its translation rather than breaking into the new-tab state.
+    expect(container.read(activeTranslationIdProvider), 'asv');
+    expect(
+      container.read(activeTabProvider)!.currentStudyTab.resourceId,
+      'kjv',
+    );
   });
 
   test('theme toggles', () {

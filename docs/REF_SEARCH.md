@@ -55,7 +55,7 @@ Chapters of each matched book whose decimal form starts with the typed digits, a
 
 Same number-prefix completion within the chapter's verse bound, capped at ten rows. A verse-1 row anchors at the chapter: `Location.verse` defaults to 1 and the title drops the verse (`'Genesis 2'`, not `'Genesis 2:1'`), so it folds into chapter-level history. Out-of-range verses answer `'Genesis 2 has N verses'` when the book was unambiguous. Pages always render the whole chapter regardless of the anchor's verse.
 
-Note one known simplification: verse rows carry a literal `'King James Version'` detail line even though suggesters are per-translation; the anchor's `resourceId` is correct either way.
+Note one known simplification: verse rows carry the translation's own `meta().title` (cached per suggester), so the detail line is per-translation without hardcoding.
 
 ### Ranking and capping
 

@@ -10,6 +10,7 @@ final class TranslationStore {
   static const bundled = {
     'kjv': 'assets/translations/kjv.sqlite',
     'asv': 'assets/translations/asv.sqlite',
+    'bsb': 'assets/translations/bsb.sqlite',
   };
 
   Future<List<String>> ensureBundled() async => const [];

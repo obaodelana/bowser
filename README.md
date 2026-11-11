@@ -11,10 +11,11 @@ flutter run -d chrome
 ## Preview scope
 
 - Warm light/dark reading surfaces, compact vertical tabs, and selectable text.
-- Real KJV and ASV text from published canonical sqlite files, and explicitly
-  illustrative commentary from the HTML mockups.
-- Fixture tab navigation, in-app back/forward, study-space switching, and a
-  settings theme toggle.
+- Real KJV, ASV and BSB text from published canonical sqlite files, and
+  explicitly illustrative commentary from the HTML mockups.
+- Fixture tab navigation, in-app back/forward, study-space switching,
+  translation switching (KJV/ASV/BSB from the reference-address selector), and
+  a settings theme toggle.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
 - At 700px and below, the sidebar is hidden. A toolbar panel button opens it
   full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop

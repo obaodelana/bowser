@@ -8,8 +8,15 @@ import 'fixtures.dart';
 /// the chapters the fixture pages ship; everything else answers honestly
 /// empty so the UI can show the placeholder page. Serves as the in-memory
 /// stand-in for the real Drift layer in widget tests and on the web.
+///
+/// The fixture text is KJV excerpts for every [resourceId] — the point of
+/// the parameter is per-translation metadata (title, license), so the UI
+/// shows the right attribution per translation.
 final class FakeBibleDB implements BibleDB {
-  const FakeBibleDB();
+  const FakeBibleDB({this.resourceId = 'kjv'});
+
+  /// The translation this fake answers for; keys `meta()`.
+  final String resourceId;
 
   @override
   Future<List<Book>> books() async {
@@ -52,25 +59,39 @@ final class FakeBibleDB implements BibleDB {
     return [for (var verse = 1; verse <= count; verse++) verse];
   }
 
+  /// Sample chapter keys → fixture pages. The KJV excerpts the web preview
+  /// serves for every translation; meta() still answers per resource so the
+  /// attribution reads correctly.
+  static const _fixtureChapters = {
+    ('gen', 1): 'genesis',
+    ('john', 1): 'john',
+    ('ps', 23): 'psalm',
+    ('rom', 8): 'romans',
+  };
+
   @override
   Future<List<Passage>> verseRows(String bookId, int chapter) async {
-    final page = switch ((bookId, chapter)) {
-      ('gen', 1) => pages['genesis'],
-      ('john', 1) => pages['john'],
-      ('ps', 23) => pages['psalm'],
-      ('rom', 8) => pages['romans'],
-      _ => null,
-    };
+    final pageKey = _fixtureChapters[(bookId, chapter)];
+    final page = pageKey == null ? null : pages[pageKey];
     if (page == null) return const [];
     return [...page.passages]..sort((a, b) => a.start.compareTo(b.start));
   }
 
+  static const _attribution = {
+    'kjv': ('King James Version', 'Public domain'),
+    'asv': ('American Standard Version', 'Public domain'),
+    'bsb': (
+      'Berean Standard Bible',
+      'Public domain (joined with Berean Bible)',
+    ),
+  };
+
   @override
-  Future<Map<String, String>> meta() async => const {
-    'id': 'kjv',
-    'title': 'King James Version',
+  Future<Map<String, String>> meta() async => {
+    'id': resourceId,
+    'title': _attribution[resourceId]?.$1 ?? resourceId.toUpperCase(),
     'language': 'eng',
-    'license': 'Public domain',
+    'license': _attribution[resourceId]?.$2 ?? 'Public domain',
   };
 }
 

@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 ProviderScope _scope() => ProviderScope(
   overrides: [
     bibleDbForProvider.overrideWith(
-      (ref, resourceId) async => const FakeBibleDB(),
+      (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
     ),
   ],
   child: const BowserApp(),
@@ -116,6 +116,61 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the translation selector lists installs and switches', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    final selector = find.byWidgetPredicate(
+      (widget) =>
+          widget is PopupMenuButton<String> &&
+          widget.tooltip == 'Bible translation',
+    );
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    // Every installed translation is offered, the current one checked.
+    expect(
+      find.widgetWithText(PopupMenuItem<String>, 'King James Version'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(PopupMenuItem<String>, 'American Standard Version'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(PopupMenuItem<String>, 'Berean Standard Bible'),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check), findsOneWidget);
+
+    // Switching reads the page back through the tab's new translation: the
+    // attribution line moves from KJV to ASV.
+    await tester.tap(
+      find.widgetWithText(PopupMenuItem<String>, 'American Standard Version'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.text('American Standard Version'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.text('King James Version'),
+      ),
+      findsNothing,
+    );
+    // The verse text stays mounted — the page was re-resolved in place.
+    expect(find.textContaining('was with God'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('opens on the new-tab page and opens passages through search', (
     tester,
