@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/bible_page_store.dart';
 import '../data/book_trie.dart';
+import '../data/bookshelf.dart';
 import '../data/drift/drift_bible_db.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fixtures.dart';
@@ -141,6 +142,46 @@ class StudySession extends Notifier<StudyLibrary> {
         kind: StudyTabKind.bible,
         resourceId: resourceId,
         location: location,
+      ),
+    );
+    _notify();
+  }
+
+  /// Walks the active tab one chapter along [delta] — minus one for the
+  /// back arrow, plus one for the forward arrow — within its own
+  /// translation. A book's first chapter steps into the previous book's
+  /// last; a book's last chapter steps into the next book's first. The
+  /// walk lands on the tab's own back/forward history, so the toolbar's
+  /// (still placeholder) Back/Forward will retrace it.
+  Future<void> stepChapter(int delta) async {
+    if (delta != -1 && delta != 1) {
+      throw ArgumentError.value(delta, 'delta', 'a chapter step is ±1');
+    }
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    final location = anchor?.location;
+    if (tab == null ||
+        anchor == null ||
+        location == null ||
+        anchor.kind != StudyTabKind.bible) {
+      return;
+    }
+    final shelf = await ref.read(
+      bookshelfForProvider(anchor.resourceId).future,
+    );
+    if (shelf == null) return;
+    final target = delta < 0
+        ? shelf.previous(location.bookId, location.chapter)
+        : shelf.next(location.bookId, location.chapter);
+    if (target == null) return; // the greyed extreme
+    final book = shelf.byId(target.$1);
+    if (book == null) return; // unknown book id: nothing to title it with
+    tab.push(
+      StudyTab(
+        title: '${book.name} ${target.$2}',
+        kind: StudyTabKind.bible,
+        resourceId: anchor.resourceId,
+        location: Location(bookId: target.$1, chapter: target.$2),
       ),
     );
     _notify();
@@ -334,6 +375,51 @@ final activeSpaceProvider = Provider<StudySpace>(
 final activeTabProvider = Provider<Tab?>(
   (ref) => ref.watch(studySessionProvider).space.activeTab,
 );
+
+/// The chapter destinations around the active tab's anchor: where the
+/// reading view's arrows lead, and whether they lead anywhere. Nulls mark
+/// the greyed extremes (the first and the last chapter the translation
+/// carries); the whole cursor is null for commentary tabs, which have no
+/// chapter ring to walk.
+final chapterCursorProvider = FutureProvider<ChapterCursor?>((ref) async {
+  final anchor = ref.watch(
+    studySessionProvider.select(
+      (library) => library.space.activeTab?.currentStudyTab,
+    ),
+  );
+  final location = anchor?.location;
+  if (anchor == null || anchor.kind != StudyTabKind.bible || location == null) {
+    return const ChapterCursor();
+  }
+  final shelf = await ref.watch(bookshelfForProvider(anchor.resourceId).future);
+  if (shelf == null) return const ChapterCursor();
+  return ChapterCursor(
+    previous: shelf.previous(location.bookId, location.chapter),
+    next: shelf.next(location.bookId, location.chapter),
+  );
+});
+
+/// Where the arrows lead: the resource-relative book and chapter. Records
+/// carry no titles — the UI resolves them from the same bookshelf.
+final class ChapterCursor {
+  const ChapterCursor({this.previous, this.next});
+
+  final (String, int)? previous;
+  final (String, int)? next;
+
+  bool get canPrevious => previous != null;
+  bool get canNext => next != null;
+}
+
+/// The walking ground for chapter navigation of one translation, built once
+/// per translation and kept alive with it.
+final bookshelfForProvider = FutureProvider.family<Bookshelf?, String>((
+  ref,
+  resourceId,
+) async {
+  final db = await ref.watch(bibleDbForProvider(resourceId).future);
+  return loadBookshelf(db);
+});
 
 /// The active tab's page, resolved asynchronously through the page store.
 /// Null data means the tab references nothing resolvable — the new-tab

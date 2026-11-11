@@ -194,8 +194,8 @@ void main() {
     );
     expect(find.text('Public domain'), findsOneWidget);
     // Chapter controls and the favourite placeholder sit on the search row.
-    expect(find.byTooltip('Previous chapter — not loaded'), findsOneWidget);
-    expect(find.byTooltip('Next chapter — not loaded'), findsOneWidget);
+    expect(find.byTooltip('Previous chapter'), findsOneWidget);
+    expect(find.byTooltip('Next chapter'), findsOneWidget);
     expect(
       find.byTooltip('Favourite — not available in this preview'),
       findsOneWidget,
@@ -345,6 +345,60 @@ void main() {
     // Verse 14 sits lower on screen than verse 3 did — the row's height
     // and the chapter end clamp the deep target, but it did move to it.
     expect(lastVerseTop, greaterThan(verseTop));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chapter arrows walk, cross books, and grey at extremes', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    IconButton arrow(String tooltip) => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    // Within a book: Psalm 23 steps back to Psalm 22 — a chapter the fake
+    // honestly does not carry (placeholder page), which is still a page.
+    await _searchAndOpen(tester, 'psalm 23');
+    expect(arrow('Previous chapter').onPressed, isNotNull);
+    expect(arrow('Next chapter').onPressed, isNotNull);
+    await tester.tap(find.byTooltip('Previous chapter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 22'), findsNWidgets(3));
+    expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+    // And forward again returns to the carried chapter.
+    await tester.tap(find.byTooltip('Next chapter'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('my shepherd'), findsOneWidget);
+
+    // Across books: John 1 steps back into the end of Luke.
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'john 1');
+    await tester.tap(find.byTooltip('Previous chapter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Luke 24'), findsNWidgets(3));
+
+    // Greyed extremes: Genesis 1 has nothing before it, and the last
+    // chapter of the last book (Revelation 22) has nothing after it.
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'gen 1');
+    expect(arrow('Previous chapter').onPressed, isNull);
+    expect(arrow('Next chapter').onPressed, isNotNull);
+
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'rev 22');
+    await tester.tap(find.byTooltip('Previous chapter')); // Rev 21: walk back
+    await tester.pumpAndSettle();
+    expect(find.text('Revelation 21'), findsNWidgets(3));
+    await tester.tap(find.byTooltip('Next chapter'));
+    await tester.pumpAndSettle();
+    expect(arrow('Next chapter').onPressed, isNull);
+    expect(arrow('Previous chapter').onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
 

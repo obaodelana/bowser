@@ -21,6 +21,8 @@ class ReadingView extends StatefulWidget {
     required this.compact,
     required this.onSearchTap,
     this.location,
+    this.onPreviousChapter,
+    this.onNextChapter,
   });
   final TabPage page;
 
@@ -31,6 +33,14 @@ class ReadingView extends StatefulWidget {
   /// The reading page's search field is an inert trigger: tapping it opens
   /// the new-tab page, where the live search lives.
   final VoidCallback onSearchTap;
+
+  /// Steps one chapter back; null greys the arrow (chapter 1 of the first
+  /// book, or a tab without a chapter ring such as the commentary).
+  final VoidCallback? onPreviousChapter;
+
+  /// Steps one chapter forward; null greys the arrow (the last chapter of
+  /// the last book).
+  final VoidCallback? onNextChapter;
 
   /// The anchor whose page this is: [Location.verse] is the position the
   /// view scrolls to once the page is laid out. Commentary pages ignore it.
@@ -193,14 +203,16 @@ class _ReadingViewState extends State<ReadingView> {
               ),
               child: Row(
                 children: [
-                  const QuietIconButton(
-                    label: 'Previous chapter — not loaded',
+                  QuietIconButton(
+                    label: 'Previous chapter',
                     icon: Icons.arrow_back,
+                    onPressed: widget.onPreviousChapter,
                   ),
                   const SizedBox(width: 4),
-                  const QuietIconButton(
-                    label: 'Next chapter — not loaded',
+                  QuietIconButton(
+                    label: 'Next chapter',
                     icon: Icons.arrow_forward,
+                    onPressed: widget.onNextChapter,
                   ),
                   const SizedBox(width: 4),
                   const QuietIconButton(

@@ -10,7 +10,11 @@ flutter run -d chrome
 
 ## Preview scope
 
-- Warm light/dark reading surfaces, compact vertical tabs, and selectable text.
+- Warm light/dark reading surfaces, compact vertical tabs, selectable text,
+  and chapter navigation — the reading view's back/forward arrows walk
+  chapters within a book, cross into the previous book's last chapter on a
+  book's first chapter and the next book's first on a book's last, and grey
+  out at the Bible's first and last chapters.
 - Real KJV, ASV and BSB text from published canonical sqlite files, and
   explicitly illustrative commentary from the HTML mockups.
 - Fixture tab navigation, in-app back/forward, study-space switching,
@@ -26,11 +30,13 @@ flutter run -d chrome
 This is not a complete Bible reader. Passage lookup **is** wired: typing a book
 name or abbreviation (with optional chapter and verse) in the new-tab search
 field completes through a local prefix trie and opens the passage as a study
-tab; chapters a translation does not carry open as an honest placeholder page. The
+tab; chapters a translation does not carry open as an honest placeholder page.
+A verse reference opens chapter-titled chrome with the view seated at the
+verse. The
 results render inline in the page — an empty query shows the recent searches
 there. The reading view's bottom search field is an inert trigger that opens
 the new-tab page. Searches are recorded in an in-memory chapter-level history
-that feeds the completion list. Full-text search, chapter navigation, split
+that feeds the completion list. Full-text search, split
 view, reading preferences, tab editing, and study-space creation are not
 implemented. Unavailable actions are disabled or explicitly identified as
 previews. All state is in memory; reload resets the workspace. No backend or

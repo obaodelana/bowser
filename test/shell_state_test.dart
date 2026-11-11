@@ -148,6 +148,66 @@ void main() {
     );
   });
 
+  test('chapter steps walk the active tab and respect the extremes', () async {
+    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+
+    StudyTab current() => container.read(activeTabProvider)!.currentStudyTab;
+
+    session.openTab(
+      const StudyTab(
+        title: 'Psalms 23',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'ps', chapter: 23),
+      ),
+    );
+    await session.stepChapter(-1);
+    expect(current().title, 'Psalms 22');
+    expect(current().resourceId, 'kjv', reason: 'walks the tab translation');
+    expect(container.read(activeTabProvider)!.canBack, isTrue);
+
+    // Across the book boundary: John 1 backs into Luke — into its last
+    // chapter — and a step forward returns to John 1.
+    session.openTab(_johnAnchor);
+    await session.stepChapter(-1);
+    expect(current().title, 'Luke 24');
+    await session.stepChapter(1);
+    expect(current().title, 'John 1', reason: 'Luke 24 steps forward once');
+
+    // Greyed extremes are no-ops: Genesis 1 has no previous chapter, and
+    // Revelation 22 has no next.
+    session.openTab(_genesisAnchor);
+    await session.stepChapter(-1);
+    expect(current().title, 'Genesis 1');
+    session.openTab(
+      const StudyTab(
+        title: 'Revelation 22',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'rev', chapter: 22),
+      ),
+    );
+    await session.stepChapter(1);
+    expect(current().title, 'Revelation 22');
+
+    // Commentary tabs carry no chapter ring: steps are no-ops.
+    session.openTab(
+      const StudyTab(
+        title: 'John 1:1–5',
+        kind: StudyTabKind.commentary,
+        resourceId: 'matthew-henry',
+        location: Location(bookId: 'john', chapter: 1),
+      ),
+    );
+    await session.stepChapter(1);
+    expect(current().title, 'John 1:1–5');
+
+    // And only whole steps are accepted.
+    expect(() => session.stepChapter(2), throwsArgumentError);
+  });
+
   test('theme toggles', () {
     final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
     expect(container.read(darkModeProvider), isFalse);

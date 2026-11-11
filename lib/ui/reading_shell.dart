@@ -149,14 +149,24 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
         : _PageStatus(compact: widget.compact, message: 'Loading…');
   }
 
-  Widget _pageView(TabPage page, Tab tab) => ReadingView(
-    key: ValueKey(tab.uuid),
-    page: page,
-    isCommentary: tab.currentStudyTab.kind == StudyTabKind.commentary,
-    compact: widget.compact,
-    location: tab.currentStudyTab.location,
-    onSearchTap: () => setState(() => _newTabRequested = true),
-  );
+  Widget _pageView(TabPage page, Tab tab) {
+    final cursor = ref.watch(chapterCursorProvider).value;
+    final session = ref.read(studySessionProvider.notifier);
+    VoidCallback? step(int delta) =>
+        cursor == null || (delta < 0 ? cursor.previous : cursor.next) == null
+        ? null
+        : () => session.stepChapter(delta);
+    return ReadingView(
+      key: ValueKey(tab.uuid),
+      page: page,
+      isCommentary: tab.currentStudyTab.kind == StudyTabKind.commentary,
+      compact: widget.compact,
+      location: tab.currentStudyTab.location,
+      onPreviousChapter: step(-1),
+      onNextChapter: step(1),
+      onSearchTap: () => setState(() => _newTabRequested = true),
+    );
+  }
 }
 
 /// The quiet placeholder while a page resolves or after a failure.
