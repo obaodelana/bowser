@@ -45,4 +45,8 @@ abstract interface class BibleDB {
   /// The chapter's verse text, keyed by verse number. Empty when the chapter
   /// is not loaded.
   Future<Map<int, String>> verseText(String bookId, int chapter);
+
+  /// The translation's self-describing metadata straight from its file or
+  /// mock: id, title, language, versification, license, build date.
+  Future<Map<String, String>> meta();
 }

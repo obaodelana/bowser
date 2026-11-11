@@ -33,16 +33,23 @@ final class BiblePageStore implements PageStore {
     final books = await db.books();
     final book = books.where((book) => book.id == location.bookId).firstOrNull;
     if (book == null) return null;
+    final meta = await db.meta();
+    String? attribution(String? value) =>
+        value == null || value.isEmpty ? null : value;
+    final sourceTitle = attribution(meta['title']);
+    final sourceLicense = attribution(meta['license']);
     final text = await db.verseText(book.id, location.chapter);
     if (text.isEmpty) {
       // A known book whose chapter the translation does not carry — a
       // partial file. The honest placeholder, never a throw.
-      return _placeholderPage(book, tab.title);
+      return _placeholderPage(book, tab.title, sourceTitle, sourceLicense);
     }
     final verses = text.keys.toList()..sort();
     return TabPage(
       title: tab.title,
       subtitle: book.name,
+      sourceTitle: sourceTitle,
+      sourceLicense: sourceLicense,
       passages: [
         for (final verse in verses)
           Passage(start: verse, end: verse, text: text[verse]!),
@@ -54,9 +61,16 @@ final class BiblePageStore implements PageStore {
       location.bookId == 'john' && location.chapter == 1;
 }
 
-TabPage _placeholderPage(Book book, String title) => TabPage(
+TabPage _placeholderPage(
+  Book book,
+  String title,
+  String? sourceTitle,
+  String? sourceLicense,
+) => TabPage(
   title: title,
   subtitle: book.name,
+  sourceTitle: sourceTitle,
+  sourceLicense: sourceLicense,
   passages: const [
     Passage(
       start: 1,

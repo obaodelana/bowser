@@ -1,6 +1,7 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
+import 'package:bowser/ui/reading_view.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
@@ -104,6 +105,17 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
     expect(find.textContaining('was with God'), findsOneWidget);
+    // The reading page attributes its text to the translation's own
+    // metadata (title + license), not a hardcoded line. Scoped to the
+    // reading view: the toolbar's selector shows the same title.
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.text('King James Version'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Public domain'), findsOneWidget);
     expect(find.byType(StudySpaceIcon), findsOneWidget);
     final searchText = tester.element(
       find.text('Go to a passage or search your books'),

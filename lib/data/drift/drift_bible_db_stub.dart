@@ -29,4 +29,8 @@ final class DriftBibleDB implements BibleDB {
   @override
   Future<Map<int, String>> verseText(String bookId, int chapter) async =>
       throw UnsupportedError('web stub');
+
+  @override
+  Future<Map<String, String>> meta() async =>
+      throw UnsupportedError('web stub');
 }

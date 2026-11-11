@@ -296,6 +296,9 @@ void main() {
       final johnPage = await store.pageFor(johnTab);
       expect(johnPage?.title, 'John 1');
       expect(johnPage?.subtitle, 'John', reason: 'the book names the page');
+      // Attribution comes from the translation's own metadata.
+      expect(johnPage?.sourceTitle, 'King James Version');
+      expect(johnPage?.sourceLicense, 'Public domain');
       expect(await store.pageFor(commentaryTab), same(pages['commentary']));
       final placeholder = await store.pageFor(
         const StudyTab(

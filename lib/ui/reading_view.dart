@@ -27,7 +27,6 @@ class ReadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
     return Column(
       children: [
         Expanded(
@@ -64,16 +63,7 @@ class ReadingView extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 28),
-                      Text(
-                        isCommentary
-                            ? 'Illustrative commentary for layout preview, not a quotation from Matthew Henry. Final commentary content is not selected.'
-                            : 'Scripture text is in the public domain.',
-                        style: TextStyle(
-                          color: p.muted,
-                          fontSize: 10,
-                          height: 1.8,
-                        ),
-                      ),
+                      _SourceNote(page: page, isCommentary: isCommentary),
                     ],
                   ),
                 ),
@@ -97,6 +87,46 @@ class ReadingView extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The fine print under the passages: the commentary's preview copy, or —
+/// for scripture — the translation's own title and license, straight from
+/// its metadata. Falls back to a plain public-domain line when the page
+/// carries no attribution.
+class _SourceNote extends StatelessWidget {
+  const _SourceNote({required this.page, required this.isCommentary});
+
+  final TabPage page;
+  final bool isCommentary;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    final style = TextStyle(color: p.muted, fontSize: 10, height: 1.8);
+    if (isCommentary) {
+      return Text(
+        'Illustrative commentary for layout preview, not a quotation from '
+        'Matthew Henry. Final commentary content is not selected.',
+        style: style,
+      );
+    }
+    final title = page.sourceTitle;
+    if (title == null || title.isEmpty) {
+      return Text('Scripture text is in the public domain.', style: style);
+    }
+    final license = page.sourceLicense;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: style),
+        if (license != null && license.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(license, style: style),
+          ),
       ],
     );
   }

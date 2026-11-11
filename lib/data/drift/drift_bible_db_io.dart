@@ -60,7 +60,9 @@ final class DriftBibleDB implements BibleDB {
   Future<void> close() => _db.close();
 
   /// The file's self-describing metadata (id, title, license, …), read by
-  /// the translation registry for display and versioning.
+  /// the translation registry for display and versioning, and by the page
+  /// store for attribution.
+  @override
   Future<Map<String, String>> meta() async {
     final rows = await _db.select(_db.meta).get();
     return {for (final row in rows) row.metaKey: row.metaValue};

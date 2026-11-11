@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'config/theme.dart';
 import 'config/layout.dart';
 import 'widgets/passage_search.dart';
 
@@ -12,7 +11,6 @@ class NewTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -38,18 +36,6 @@ class NewTabView extends StatelessWidget {
                       compact: compact,
                       autofocus: !compact,
                       emptyHint: 'Try John 1:1   or   “in the beginning”',
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
-                      child: Text(
-                        'Passage lookup covers every book of the installed '
-                        'translations.\nFull-text search is not connected.',
-                        style: TextStyle(
-                          fontSize: 10,
-                          height: 1.8,
-                          color: p.muted,
-                        ),
-                      ),
                     ),
                   ],
                 ),

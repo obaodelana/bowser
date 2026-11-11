@@ -59,6 +59,14 @@ final class FakeBibleDB implements BibleDB {
           verse: passage.text,
     };
   }
+
+  @override
+  Future<Map<String, String>> meta() async => const {
+    'id': 'kjv',
+    'title': 'King James Version',
+    'language': 'eng',
+    'license': 'Public domain',
+  };
 }
 
 /// Chapter counts per book, canonical order, KJV. Book ids are the lowercase
