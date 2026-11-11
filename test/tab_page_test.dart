@@ -1,38 +1,38 @@
-import 'package:bowser/domain/models/passage.dart';
-import 'package:bowser/domain/models/tab_page.dart';
+import 'package:bowser/models/passage.dart';
+import 'package:bowser/models/tab_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const single = Passage(
-    verseStart: 3,
-    verseEnd: 3,
+    start: 3,
+    end: 3,
     text:
         'All things were made by him; and without him was not any thing made.',
   );
   const range = Passage(
-    verseStart: 4,
-    verseEnd: 5,
+    start: 4,
+    end: 5,
     text: 'In him was life; and the life was the light of men.',
     heading: 'The light of men',
   );
 
   test('a passage covers an inclusive verse range', () {
-    expect(single.verseStart, 3);
-    expect(single.verseEnd, 3, reason: 'a single verse spans itself');
-    expect(range.verseStart, 4);
-    expect(range.verseEnd, 5);
+    expect(single.start, 3);
+    expect(single.end, 3, reason: 'a single verse spans itself');
+    expect(range.start, 4);
+    expect(range.end, 5);
     expect(single.heading, isNull);
     expect(range.heading, 'The light of men');
   });
 
   test('passage ranges are validated', () {
     expect(
-      () => Passage(verseStart: 0, verseEnd: 1, text: 'x'),
+      () => Passage(start: 0, end: 1, text: 'x'),
       throwsA(isA<AssertionError>()),
       reason: 'verses are counted from one',
     );
     expect(
-      () => Passage(verseStart: 5, verseEnd: 4, text: 'x'),
+      () => Passage(start: 5, end: 4, text: 'x'),
       throwsA(isA<AssertionError>()),
       reason: 'the range must not be inverted',
     );

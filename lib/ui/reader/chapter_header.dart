@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/models/tab_page.dart';
+import '../../models/tab_page.dart';
 import '../config/theme.dart';
 import '../widgets/quiet_icon_button.dart';
 

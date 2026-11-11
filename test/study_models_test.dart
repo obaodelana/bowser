@@ -1,180 +1,361 @@
+import 'package:bowser/data/bible_page_store.dart';
+import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fixtures.dart';
-import 'package:bowser/domain/models/study_library.dart';
-import 'package:bowser/domain/models/study_space.dart';
-import 'package:bowser/domain/models/study_tab.dart';
+import 'package:bowser/models/search_history.dart';
+import 'package:bowser/models/study_library.dart';
+import 'package:bowser/models/study_space.dart';
+import 'package:bowser/models/tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const johnTab = StudyTab(
+  title: 'John 1',
+  kind: StudyTabKind.bible,
+  resourceId: 'kjv',
+  location: Location(bookId: 'john', chapter: 1, verse: 14),
+);
+const commentaryTab = StudyTab(
+  title: 'Matthew Henry',
+  kind: StudyTabKind.commentary,
+  resourceId: 'matthew-henry',
+  location: Location(bookId: 'john', chapter: 1),
+);
+const romansTab = StudyTab(
+  title: 'Romans 8',
+  kind: StudyTabKind.bible,
+  resourceId: 'kjv',
+  location: Location(bookId: 'romans', chapter: 8),
+);
+const notesTab = StudyTab(
+  title: 'Notes',
+  kind: StudyTabKind.notes,
+  resourceId: 'me/notes',
+);
+
+Tab tabOf(String uuid, StudyTab studyTab, {bool pinned = false}) =>
+    Tab(uuid: uuid, pinned: pinned, history: [studyTab]);
+
 void main() {
-  const bible = BibleTab(
-    id: 'bible-tab',
-    resourceId: 'kjv',
-    isPinned: true,
-    location: BibleLocation(
-      bookId: 'john',
-      chapter: 1,
-      verse: 14,
-      characterOffset: 12,
-    ),
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('anchors carry a title, kind, resource, and location', () {
+    expect(commentaryTab.title, 'Matthew Henry');
+    expect(commentaryTab.kind, StudyTabKind.commentary);
+    expect(johnTab.location?.bookId, 'john');
+    expect(johnTab.location?.chapter, 1);
+    expect(johnTab.location?.verse, 14);
+    expect(notesTab.location, isNull, reason: 'notes have no scripture anchor');
+  });
+
+  test('anchors validate their kind against the location', () {
+    expect(
+      () => StudyTab(
+        title: 'Broken',
+        kind: StudyTabKind.commentary,
+        resourceId: 'r',
+      ),
+      throwsA(isA<AssertionError>()),
+      reason: 'only notes are locationless',
+    );
+    expect(
+      () => StudyTab(
+        title: 'Broken',
+        kind: StudyTabKind.notes,
+        resourceId: 'r',
+        location: Location(bookId: 'a', chapter: 1),
+      ),
+      throwsA(isA<AssertionError>()),
+    );
+  });
+
+  test('anchors and locations are value objects', () {
+    final sameJohn = StudyTab(
+      title: 'John 1',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'john', chapter: 1, verse: 14),
+    );
+    expect(johnTab, sameJohn);
+    expect(johnTab.hashCode, sameJohn.hashCode);
+    expect(commentaryTab, isNot(johnTab));
+  });
+
+  test('a tab shows current and first anchors and validates the index', () {
+    final tab = Tab(
+      uuid: 'tab',
+      history: [johnTab, commentaryTab],
+      historyIndex: 1,
+    );
+    expect(tab.currentStudyTab, commentaryTab);
+    expect(tab.firstStudyTab, johnTab, reason: 'the bottom of the stack');
+    expect(tab.canBack, isTrue);
+    expect(tab.canForward, isFalse);
+    expect(tab.pinned, isFalse);
+
+    expect(
+      () => Tab(uuid: 'tab', history: []),
+      throwsArgumentError,
+      reason: 'a tab needs at least one study tab',
+    );
+    expect(
+      () => Tab(uuid: 'tab', history: [johnTab], historyIndex: 1),
+      throwsArgumentError,
+      reason: 'the index must identify a study tab',
+    );
+  });
+
+  test(
+    'push appends in place, truncates forward anchors, and caps the stack',
+    () {
+      final opened = tabOf('tab', johnTab);
+      opened.push(commentaryTab);
+      expect(opened.history, [johnTab, commentaryTab]);
+      expect(opened.historyIndex, 1);
+
+      opened.back();
+      expect(opened.currentStudyTab, johnTab);
+
+      opened.push(romansTab);
+      expect(opened.history, [
+        johnTab,
+        romansTab,
+      ], reason: 'push truncates the anchors saved after the current position');
+
+      final deep = tabOf('tab', johnTab);
+      for (var i = 0; i < studyHistoryLimit + 2; i++) {
+        deep.push(
+          StudyTab(
+            title: 'Dream $i',
+            kind: StudyTabKind.notes,
+            resourceId: 'me/notes-$i',
+          ),
+        );
+      }
+      expect(
+        deep.history.length,
+        studyHistoryLimit,
+        reason: 'the history never exceeds the limit',
+      );
+      expect(deep.history.first, isNot(johnTab), reason: 'the oldest fell off');
+      expect(deep.currentStudyTab.title, 'Dream ${studyHistoryLimit + 1}');
+    },
   );
-  const commentary = CommentaryTab(
-    id: 'commentary-tab',
-    title: 'My commentary',
-    resourceId: 'matthew-henry',
-    location: CommentaryLocation(entryId: 'john-1-1-5', characterOffset: 24),
-  );
+
+  test('back and forward walk the stack without losing anchors', () {
+    final tab = tabOf('tab', johnTab)
+      ..push(commentaryTab)
+      ..push(romansTab);
+    tab
+      ..back()
+      ..back();
+    expect(tab.currentStudyTab, johnTab);
+    expect(tab.history.length, 3);
+    expect(tab.canBack, isFalse);
+
+    expect(() => tab.back(), throwsStateError);
+    tab
+      ..forward()
+      ..forward();
+    expect(tab.currentStudyTab, romansTab);
+    expect(
+      () => tab.forward(),
+      throwsStateError,
+      reason: 'the top of the stack is reached',
+    );
+    expect(tab.history.length, 3, reason: 'walking never removes anchors');
+  });
+
+  test('a pin flips in place', () {
+    final tab = tabOf('tab', johnTab)..togglePin();
+    expect(tab.pinned, isTrue);
+    tab.togglePin();
+    expect(tab.pinned, isFalse);
+  });
 
   test('a space owns ordered tabs, pin state, and active tab identity', () {
     final space = StudySpace(
-      id: 'space',
+      uuid: 'space',
       name: 'Study',
-      tabs: [commentary, bible],
-      activeTabId: bible.id,
+      tabs: [tabOf('bible', johnTab), tabOf('writing', notesTab, pinned: true)],
+      activeTabId: 'bible',
     );
 
-    expect(space.tabs, [commentary, bible]);
-    expect(space.pinnedTabs, [bible]);
-    expect(space.openTabs, [commentary]);
-    expect(space.activeTab, same(bible));
-    expect(commentary.title, 'My commentary');
+    expect(space.uuid, 'space');
+    expect(space.name, 'Study');
+    expect(space.pinnedTabs.map((tab) => tab.uuid), ['writing']);
+    expect(space.openTabs.map((tab) => tab.uuid), ['bible']);
+    expect(space.activeTab?.currentStudyTab, johnTab);
   });
 
-  test('tabs carry typed restoration anchors without storing content', () {
-    expect(bible.location.bookId, 'john');
-    expect(bible.location.chapter, 1);
-    expect(bible.location.verse, 14);
-    expect(bible.location.characterOffset, 12);
-    expect(commentary.location.entryId, 'john-1-1-5');
-    expect(commentary.location.characterOffset, 24);
-  });
+  test('a space mutates its tabs in place', () {
+    final space = StudySpace(
+      uuid: 'space',
+      name: 'Study',
+      tabs: [tabOf('bible', johnTab)],
+    );
+    final sameBible = space.tabs.single;
 
-  test('collection inputs are defensively copied and unmodifiable', () {
-    final tabs = <StudyTab>[bible];
-    final space = StudySpace(id: 'space', name: 'Study', tabs: tabs);
-    tabs.clear();
-    expect(space.tabs, [bible]);
-    expect(() => space.tabs.clear(), throwsUnsupportedError);
-  });
-
-  test('base tabs expose resources and locations for every subtype', () {
-    final tabs = <StudyTab>[bible, commentary];
-
-    expect(tabs.map((tab) => tab.resourceId), ['kjv', 'matthew-henry']);
-    expect(tabs.map((tab) => tab.location), [
-      bible.location,
-      commentary.location,
-    ]);
-    expect(tabs.map((tab) => tab.location.characterOffset), [12, 24]);
-  });
-
-  test('a space permits an empty or unselected state', () {
-    final empty = StudySpace(id: 'empty', name: 'Empty', tabs: []);
-    final unselected = StudySpace(id: 'space', name: 'Study', tabs: [bible]);
-    expect(empty.activeTab, isNull);
-    expect(unselected.activeTab, isNull);
-  });
-
-  test('a space rejects duplicate IDs and an unknown active tab', () {
+    space
+      ..addTab(tabOf('writing', romansTab))
+      ..selectTab('bible');
+    expect(space.activeTabId, 'bible');
+    expect(space.tabs.map((tab) => tab.uuid), ['bible', 'writing']);
     expect(
-      () => StudySpace(id: 'space', name: 'Study', tabs: [bible, bible]),
+      identical(space.tabs.first, sameBible),
+      isTrue,
+      reason: 'existing tabs are not rebuilt on mutation',
+    );
+
+    space.removeTab('writing');
+    expect(space.activeTabId, 'bible', reason: 'removing keeps the active one');
+    expect(space.tabs.map((tab) => tab.uuid), ['bible']);
+
+    space.removeTab('bible');
+    expect(space.activeTabId, isNull, reason: 'no tab remains to activate');
+
+    // Unselected tabs can also be removed: the active id survives.
+    final activeAndOther = StudySpace(
+      uuid: 'space',
+      name: 'Study',
+      tabs: [tabOf('bible', johnTab), tabOf('writing', romansTab)],
+      activeTabId: 'bible',
+    )..removeTab('bible');
+    expect(
+      activeAndOther.activeTabId,
+      'writing',
+      reason: 'the nearest remaining tab becomes active',
+    );
+  });
+
+  test('a space rejects duplicates, unknown ids, and duplicate adds', () {
+    final space = StudySpace(
+      uuid: 'space',
+      name: 'Study',
+      tabs: [tabOf('bible', johnTab)],
+    );
+    expect(() => space.addTab(tabOf('bible', romansTab)), throwsArgumentError);
+    expect(() => space.removeTab('unknown'), throwsArgumentError);
+    expect(() => space.selectTab('unknown'), throwsArgumentError);
+    expect(
+      () => StudySpace(
+        uuid: 'space',
+        name: 'Study',
+        tabs: [tabOf('bible', johnTab), tabOf('bible', romansTab)],
+      ),
       throwsArgumentError,
     );
     expect(
       () => StudySpace(
-        id: 'space',
+        uuid: 'space',
         name: 'Study',
-        tabs: [bible],
+        tabs: [tabOf('bible', johnTab)],
         activeTabId: 'missing',
       ),
       throwsArgumentError,
     );
   });
 
-  test('updates return modified immutable copies of the space', () {
-    final copies = StudySpace(id: 'space', name: 'Study', tabs: []);
-    final withBible = copies.addTab(bible);
-    final selected = withBible.selectTab('bible-tab');
-    final withBoth = selected.addTab(commentary);
-    expect(withBoth.tabs, [bible, commentary]);
-    expect(copies.tabs, isEmpty, reason: 'the original is not mutated');
+  test('a library rewrites its last selected space in place', () {
+    final spaces = [
+      StudySpace(uuid: 'a', name: 'A', tabs: [tabOf('t', johnTab)]),
+      StudySpace(uuid: 'b', name: 'B', tabs: [tabOf('t', romansTab)]),
+    ];
+    final library = StudyLibrary(spaces: spaces, activeSpaceId: 'b');
+    expect(library.space.uuid, 'b', reason: 'the last selected space is shown');
+
+    library.selectSpace('a');
+    expect(library.space.name, 'A');
 
     expect(
-      withBoth.removeTab('bible-tab').activeTabId,
-      'commentary-tab',
-      reason: 'the nearest remaining tab becomes active',
-    );
-    expect(withBoth.removeTab('commentary-tab').activeTabId, 'bible-tab');
-    expect(
-      withBible.removeTab('bible-tab').activeTabId,
-      isNull,
-      reason: 'removing the only tab clears the active tab',
+      () => library.selectSpace('missing'),
+      throwsArgumentError,
+      reason: 'the space selection must name a known space',
     );
     expect(
-      withBible.activeTabId,
-      isNull,
-      reason: 'the original is not mutated',
+      () => StudyLibrary(spaces: spaces, activeSpaceId: 'missing'),
+      throwsArgumentError,
+      reason: 'the active space must belong to the library',
     );
-  });
-
-  test('updates reject duplicates, unknown ids, and clear the active tab', () {
-    final opened = StudySpace(
-      id: 'space',
-      name: 'Study',
-      tabs: [commentary],
-      activeTabId: commentary.id,
-    );
-    expect(() => opened.addTab(commentary), throwsArgumentError);
-    expect(() => opened.removeTab('unknown'), throwsArgumentError);
-    expect(() => opened.selectTab('unknown'), throwsArgumentError);
-    expect(opened.selectTab(commentary.id), same(opened));
-    expect(opened.selectTab(null).activeTabId, isNull);
-  });
-
-  test('the page store exposes resource metadata', () {
-    expect(fixturePageStore.resource('kjv')?.name, 'King James Version');
-    expect(
-      fixturePageStore.resource('matthew-henry')?.blurb,
-      'Commentary on John 1',
-    );
-    expect(fixturePageStore.resource('unknown'), isNull);
   });
 
   test('the library serves the session its spaces in switcher order', () {
-    final StudyLibrary library = fixtureLibrary;
-    expect(library.spaces().map((space) => space.id), [
+    final library = buildFixtureLibrary();
+    expect(library.spaces.map((space) => space.uuid), [
       'gospel-of-john',
       'psalms-and-prayer',
       'beginnings',
     ]);
+    expect(library.activeSpaceId, 'gospel-of-john');
   });
 
-  test('fixture resolution uses resource and location, not tab identity', () {
-    expect(fixturePageFor(bible), same(pages['john']));
-    expect(fixturePageFor(commentary), same(pages['commentary']));
-    expect(
-      fixturePageFor(
-        const BibleTab(
-          id: 'john',
-          resourceId: 'unknown',
-          location: BibleLocation(bookId: 'john', chapter: 1),
-        ),
-      ),
-      isNull,
-    );
-  });
-
-  test('the page store is the retrieval seam for the same resolution', () {
-    expect(fixturePageStore.pageFor(commentary), same(pages['commentary']));
-    expect(fixturePageStore.pageFor(bible), same(pages['john']));
-    expect(
-      fixturePageStore.pageFor(
-        const BibleTab(
-          id: 'john',
+  test(
+    'page resolution uses resource and location, not tab identity',
+    () async {
+      final store = BiblePageStore(
+        dbFor: (resourceId) async =>
+            resourceId == 'kjv' ? const FakeBibleDB() : null,
+      );
+      final johnPage = await store.pageFor(johnTab);
+      expect(johnPage?.title, 'John 1');
+      expect(johnPage?.subtitle, 'John', reason: 'the book names the page');
+      // Attribution comes from the translation's own metadata.
+      expect(johnPage?.sourceTitle, 'King James Version');
+      expect(johnPage?.sourceLicense, 'Public domain');
+      expect(await store.pageFor(commentaryTab), same(pages['commentary']));
+      final placeholder = await store.pageFor(
+        const StudyTab(
+          title: 'John 2',
+          kind: StudyTabKind.bible,
           resourceId: 'kjv',
-          location: BibleLocation(bookId: 'john', chapter: 2),
+          location: Location(bookId: 'john', chapter: 2),
         ),
-      ),
-      isNull,
-      reason: 'an unresolvable reference yields null',
-    );
+      );
+      expect(
+        placeholder?.title,
+        'John 2',
+        reason: 'known chapters placeholder',
+      );
+      expect(
+        await store.pageFor(
+          const StudyTab(
+            title: 'Narnia 1',
+            kind: StudyTabKind.bible,
+            resourceId: 'kjv',
+            location: Location(bookId: 'narnia', chapter: 1),
+          ),
+        ),
+        isNull,
+        reason: 'an unknown book yields null',
+      );
+      expect(
+        await store.pageFor(
+          const StudyTab(
+            title: 'John 1 elsewhere',
+            kind: StudyTabKind.bible,
+            resourceId: 'unknown',
+            location: Location(bookId: 'john', chapter: 1),
+          ),
+        ),
+        isNull,
+        reason: 'resources the translation registry does not serve yield null',
+      );
+    },
+  );
+
+  test('search history ranks recency and counts hits', () {
+    final first = DateTime(2026, 1, 1, 9);
+    final second = DateTime(2026, 1, 2, 9);
+    var history = SearchHistory()
+        .record(johnTab, first)
+        .record(commentaryTab, second);
+
+    expect(history.entries.first.studyTab, commentaryTab);
+    expect(history.entries.first.hits, 1);
+
+    history = history.record(johnTab, DateTime(2026, 1, 3, 9));
+    expect(history.entries.first.studyTab, johnTab);
+    expect(history.entries.first.hits, 2);
+    expect(history.entries.map((entry) => entry.studyTab), [
+      johnTab,
+      commentaryTab,
+    ]);
   });
 }

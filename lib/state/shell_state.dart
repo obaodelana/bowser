@@ -1,11 +1,23 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/bible_page_store.dart';
+import '../data/book_trie.dart';
+import '../data/drift/drift_bible_db.dart';
+import '../data/fake_bible_db.dart';
 import '../data/fixtures.dart';
-import '../domain/models/page_store.dart';
-import '../domain/models/study_library.dart';
-import '../domain/models/study_space.dart';
-import '../domain/models/study_tab.dart';
-import '../domain/models/tab_page.dart';
+import '../data/passage_suggester.dart';
+import '../data/translations.dart';
+import '../models/bible_db.dart';
+import '../models/page_store.dart';
+import '../models/search_history.dart';
+import '../models/search_suggestion.dart';
+import '../models/study_library.dart';
+import '../models/study_space.dart';
+import '../models/tab.dart';
+import '../models/tab_page.dart';
 
 /// Whether the reading shell uses the dark theme.
 class DarkMode extends Notifier<bool> {
@@ -17,151 +29,183 @@ class DarkMode extends Notifier<bool> {
 
 final darkModeProvider = NotifierProvider<DarkMode, bool>(DarkMode.new);
 
-/// All study spaces of the session and which one is shown.
-class StudySessionState {
-  StudySessionState({
-    required List<StudySpace> spaces,
-    required this.activeSpaceId,
-  }) : spaces = List.unmodifiable(spaces) {
-    if (!spaces.any((space) => space.id == activeSpaceId)) {
-      throw ArgumentError('The active space must belong to the session.');
-    }
-  }
-
-  final List<StudySpace> spaces;
-  final String activeSpaceId;
-
-  StudySpace get space =>
-      spaces.firstWhere((space) => space.id == activeSpaceId);
-
-  /// A copy where [replacement] takes the place of the space with its ID.
-  StudySessionState withSpace(StudySpace replacement) => StudySessionState(
-    spaces: [
-      for (final space in spaces)
-        space.id == replacement.id ? replacement : space,
-    ],
-    activeSpaceId: activeSpaceId,
-  );
-
-  StudySessionState withActiveSpace(String spaceId) =>
-      StudySessionState(spaces: spaces, activeSpaceId: spaceId);
-}
-
-/// Preview-only session state. Nothing is written to storage or fetched.
-class StudySession extends Notifier<StudySessionState> {
+/// Preview-only session state; it owns the mutable [StudyLibrary] it seeds.
+/// Nothing is written to storage or fetched.
+class StudySession extends Notifier<StudyLibrary> {
   @override
-  StudySessionState build() {
-    // Seeded once: the session owns all further mutation, so a changing
-    // library cannot reset opened tabs underneath it.
-    final spaces = ref.read(studyLibraryProvider).spaces();
-    return StudySessionState(
-      spaces: List.of(spaces),
-      activeSpaceId: spaces.first.id,
-    );
+  StudyLibrary build() {
+    // Seeded once per provider: each container gets its own fresh library,
+    // and the session keeps mutating that instance without re-seeding.
+    return ref.read(studyLibraryProvider);
   }
+
+  var _openedCount = 0;
 
   /// Activates [tabId] within the current space; unknown ids are ignored.
   void selectTab(String? tabId) {
-    if (tabId != null && !state.space.tabs.any((tab) => tab.id == tabId)) {
+    if (tabId != null && !state.space.tabs.any((tab) => tab.uuid == tabId)) {
       return;
     }
-    state = state.withSpace(state.space.selectTab(tabId));
+    state.space.selectTab(tabId);
+    _notify();
   }
 
-  /// Opens the tab carried by a reference link, appending it to the current
-  /// space when it is not open there yet. Spaces stay distinct: the tab
-  /// definition comes from the link, never from another space.
-  void openTab(StudyTab tab) {
-    var updated = state.space;
-    if (!updated.tabs.any((existing) => existing.id == tab.id)) {
-      updated = updated.addTab(tab);
+  /// Opens the study tab carried by a reference link or surfaced by search,
+  /// appending it to the current space when it is not open there yet.
+  /// Spaces stay distinct: the anchor comes from its source, never from
+  /// another space.
+  void openTab(StudyTab anchor) {
+    final existing = state.space.tabs
+        .where((tab) => tab.currentStudyTab == anchor)
+        .firstOrNull;
+    if (existing case final tab?) {
+      state.space.selectTab(tab.uuid);
+    } else {
+      final tab = Tab(uuid: 'sample-${_openedCount++}', history: [anchor]);
+      state.space
+        ..addTab(tab)
+        ..selectTab(tab.uuid);
     }
-    state = state.withSpace(updated.selectTab(tab.id));
+    _notify();
   }
 
+  /// Changes which space is shown; unknown ids are ignored.
   void selectSpace(String spaceId) {
-    if (!state.spaces.any((space) => space.id == spaceId)) return;
-    state = state.withActiveSpace(spaceId);
+    if (!state.spaces.any((space) => space.uuid == spaceId)) return;
+    state.selectSpace(spaceId);
+    _notify();
+  }
+
+  /// Mutations are in place on the mutable library, so listeners must be
+  /// told explicitly — see AGENTS.md for the rebuild contract.
+  void _notify() => ref.notifyListeners();
+}
+
+final studySessionProvider = NotifierProvider<StudySession, StudyLibrary>(
+  StudySession.new,
+);
+
+/// The study library that seeds the session. A fresh mutable library per
+/// provider container; a live connection or local storage is only another
+/// implementation of this seam.
+final studyLibraryProvider = Provider<StudyLibrary>(
+  (ref) => buildFixtureLibrary(),
+);
+
+/// The translation the search index and suggestion anchors target. One
+/// translation serves at a time; the toolbar selector will write here.
+final activeTranslationIdProvider = Provider<String>((ref) => 'kjv');
+
+/// The installed translations: bundled files copied into the support
+/// directory, hashed against their assets so a republished file re-installs.
+final translationStoreProvider = FutureProvider<TranslationStore>((ref) async {
+  final store = TranslationStore();
+  await store.ensureBundled();
+  return store;
+});
+
+/// The [BibleDB] for a translation id, opened once per translation and kept
+/// alive for the session (families are keep-alive by default in Riverpod 3).
+/// On the web the real layer is out of scope and the fake answers instead,
+/// keeping `flutter run -d chrome` a working preview.
+final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
+  ref,
+  resourceId,
+) async {
+  if (kIsWeb) return const FakeBibleDB();
+  final store = await ref.watch(translationStoreProvider.future);
+  final db = await DriftBibleDB.open(await store.pathFor(resourceId));
+  ref.onDispose(db.close);
+  return db;
+});
+
+/// The active translation's [BibleDB].
+final activeBibleDbProvider = FutureProvider<BibleDB>(
+  (ref) => ref.watch(
+    bibleDbForProvider(ref.watch(activeTranslationIdProvider)).future,
+  ),
+);
+
+/// The one place content retrieval is chosen. Distinct from
+/// [studyLibraryProvider]: this seam serves pages, not sessions. Each tab
+/// resolves through its own translation id.
+final pageStoreProvider = Provider<PageStore>(
+  (ref) => BiblePageStore(
+    dbFor: (resourceId) => ref.read(bibleDbForProvider(resourceId).future),
+  ),
+);
+
+/// The searchable book catalog: names and abbreviations indexed by prefix,
+/// restricted to the books the active translation actually carries.
+final bookIndexProvider = FutureProvider<BookIndex>((ref) async {
+  final db = await ref.watch(activeBibleDbProvider.future);
+  return BookIndex(await db.books());
+});
+
+/// The passage search engine over the active translation.
+final suggesterProvider = FutureProvider<PassageSuggester>((ref) async {
+  final db = await ref.watch(activeBibleDbProvider.future);
+  return PassageSuggester(
+    db: db,
+    index: await ref.watch(bookIndexProvider.future),
+    resourceId: ref.watch(activeTranslationIdProvider),
+  );
+});
+
+/// The record of study tabs surfaced by search, in memory like every other
+/// preview state. Verse-level searches open their verse but are recorded at
+/// chapter granularity: history tracks chapters, never verses.
+class SearchHistoryState extends Notifier<SearchHistory> {
+  @override
+  SearchHistory build() => SearchHistory();
+
+  Future<void> record(StudyTab anchor) async {
+    if (anchor.kind != StudyTabKind.bible) return;
+    final location = anchor.location;
+    if (location == null) return;
+    final book = (await ref.read(bookIndexProvider.future))
+        .byId(location.bookId);
+    if (book == null) return;
+    state = state.record(
+      StudyTab(
+        title: '${book.name} ${location.chapter}',
+        kind: anchor.kind,
+        resourceId: anchor.resourceId,
+        location: Location(bookId: location.bookId, chapter: location.chapter),
+      ),
+      DateTime.now(),
+    );
   }
 }
 
-final studySessionProvider = NotifierProvider<StudySession, StudySessionState>(
-  StudySession.new,
-);
+final searchHistoryProvider =
+    NotifierProvider<SearchHistoryState, SearchHistory>(SearchHistoryState.new);
+
+/// The search rows for a query. Keyed by the query text — explicitly
+/// autoDispose, so stale keystrokes are dropped. Asynchronous: rows resolve
+/// once the active translation's database has.
+final searchSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<SearchSuggestion>, String>((ref, query) async {
+      return (await ref.watch(suggesterProvider.future))
+          .suggest(query, history: ref.watch(searchHistoryProvider));
+    });
 
 final activeSpaceProvider = Provider<StudySpace>(
   (ref) => ref.watch(studySessionProvider).space,
 );
 
-final activeTabProvider = Provider<StudyTab?>(
-  (ref) => ref.watch(activeSpaceProvider).activeTab,
+// Watches the session directly, not via [activeSpaceProvider]: the library
+// and its spaces mutate in place, so an identity-inspecting derivation
+// would never see a change it did not cause itself.
+final activeTabProvider = Provider<Tab?>(
+  (ref) => ref.watch(studySessionProvider).space.activeTab,
 );
 
-/// The study spaces that exist. Preview fixtures today; a live connection or
-/// local storage is only another implementation of this seam.
-final studyLibraryProvider = Provider<StudyLibrary>((ref) => fixtureLibrary);
-
-/// The one place to swap preview retrieval for the real mechanism. Distinct
-/// from [studyLibraryProvider]: this seam serves content, not sessions.
-final pageStoreProvider = Provider<PageStore>((ref) => fixturePageStore);
-
-/// Tabs the reference menu offers to open, in menu order.
-final linkTabsProvider = Provider<List<StudyTab>>((ref) => fixtureLinkTabs);
-
-final pageProvider = Provider<TabPage?>((ref) {
+/// The active tab's page, resolved asynchronously through the page store.
+/// Null data means the tab references nothing resolvable — the new-tab
+/// state; loading is a page on its way.
+final pageProvider = FutureProvider<TabPage?>((ref) async {
   final tab = ref.watch(activeTabProvider);
   if (tab == null) return null;
-  return ref.watch(pageStoreProvider).pageFor(tab);
-});
-
-/// A tab the reference menu offers, resolved to its page and resource name.
-final class TabDestination {
-  const TabDestination({
-    required this.tab,
-    required this.page,
-    required this.resourceName,
-  });
-
-  final StudyTab tab;
-  final TabPage page;
-  final String resourceName;
-}
-
-final tabDestinationsProvider = Provider<List<TabDestination>>((ref) {
-  final store = ref.watch(pageStoreProvider);
-  return [
-    for (final tab in ref.watch(linkTabsProvider))
-      if (store.pageFor(tab) case final page?)
-        TabDestination(
-          tab: tab,
-          page: page,
-          resourceName: store.resource(tab.resourceId)?.name ?? tab.resourceId,
-        ),
-  ];
-});
-
-/// Sidebar presentation for every tab of the active space, by tab id.
-final class TabSummary {
-  const TabSummary({required this.title, required this.attribution});
-
-  final String title;
-  final String? attribution;
-}
-
-final tabSummariesProvider = Provider<Map<String, TabSummary>>((ref) {
-  final space = ref.watch(activeSpaceProvider);
-  final store = ref.watch(pageStoreProvider);
-  final summaries = <String, TabSummary>{};
-  for (final tab in space.tabs) {
-    final resource = store.resource(tab.resourceId);
-    final resolvedTitle = switch (tab) {
-      CommentaryTab() => resource?.name,
-      _ => store.pageFor(tab)?.title,
-    };
-    summaries[tab.id] = TabSummary(
-      title: tab.title ?? resolvedTitle ?? tab.id,
-      attribution: tab.isPinned ? resource?.blurb : null,
-    );
-  }
-  return summaries;
+  return ref.watch(pageStoreProvider).pageFor(tab.currentStudyTab);
 });

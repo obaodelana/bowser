@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/models/study_space.dart';
+import '../../models/study_space.dart';
 import '../widgets/icons/study_space_icon.dart';
 import '../config/theme.dart';
 

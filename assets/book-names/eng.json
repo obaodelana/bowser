@@ -1,0 +1,632 @@
+{
+  "books": {
+    "gen": {
+      "name": "Genesis",
+      "abbr": [
+        "gen",
+        "ge",
+        "gn"
+      ]
+    },
+    "exod": {
+      "name": "Exodus",
+      "abbr": [
+        "ex",
+        "exo",
+        "exod"
+      ]
+    },
+    "lev": {
+      "name": "Leviticus",
+      "abbr": [
+        "lev",
+        "le",
+        "lv"
+      ]
+    },
+    "num": {
+      "name": "Numbers",
+      "abbr": [
+        "num",
+        "nu",
+        "nm"
+      ]
+    },
+    "deut": {
+      "name": "Deuteronomy",
+      "abbr": [
+        "deut",
+        "de",
+        "dt"
+      ]
+    },
+    "josh": {
+      "name": "Joshua",
+      "abbr": [
+        "josh",
+        "jsh",
+        "jos"
+      ]
+    },
+    "judg": {
+      "name": "Judges",
+      "abbr": [
+        "judg",
+        "jdgs",
+        "jd"
+      ]
+    },
+    "ruth": {
+      "name": "Ruth",
+      "abbr": [
+        "ruth",
+        "ru",
+        "rt"
+      ]
+    },
+    "1sam": {
+      "name": "1 Samuel",
+      "abbr": [
+        "1sam",
+        "1sa",
+        "1sm",
+        "1s",
+        "samuel"
+      ]
+    },
+    "2sam": {
+      "name": "2 Samuel",
+      "abbr": [
+        "2sam",
+        "2sa",
+        "2sm",
+        "2s",
+        "samuel"
+      ]
+    },
+    "1kgs": {
+      "name": "1 Kings",
+      "abbr": [
+        "1kgs",
+        "1ki",
+        "1k",
+        "kings"
+      ]
+    },
+    "2kgs": {
+      "name": "2 Kings",
+      "abbr": [
+        "2kgs",
+        "2ki",
+        "2k",
+        "kings"
+      ]
+    },
+    "1chr": {
+      "name": "1 Chronicles",
+      "abbr": [
+        "1chr",
+        "1ch",
+        "1chron",
+        "chronicles"
+      ]
+    },
+    "2chr": {
+      "name": "2 Chronicles",
+      "abbr": [
+        "2chr",
+        "2ch",
+        "2chron",
+        "chronicles"
+      ]
+    },
+    "ezra": {
+      "name": "Ezra",
+      "abbr": [
+        "ezr",
+        "ez"
+      ]
+    },
+    "neh": {
+      "name": "Nehemiah",
+      "abbr": [
+        "neh",
+        "ne"
+      ]
+    },
+    "esth": {
+      "name": "Esther",
+      "abbr": [
+        "esth",
+        "est",
+        "es"
+      ]
+    },
+    "job": {
+      "name": "Job",
+      "abbr": [
+        "job",
+        "jb"
+      ]
+    },
+    "ps": {
+      "name": "Psalms",
+      "abbr": [
+        "psalm",
+        "ps",
+        "psa",
+        "psms",
+        "pss"
+      ]
+    },
+    "prov": {
+      "name": "Proverbs",
+      "abbr": [
+        "prov",
+        "pr",
+        "pv"
+      ]
+    },
+    "eccl": {
+      "name": "Ecclesiastes",
+      "abbr": [
+        "eccl",
+        "ecc",
+        "ec"
+      ]
+    },
+    "song": {
+      "name": "Song of Solomon",
+      "abbr": [
+        "song",
+        "sos",
+        "songofsongs"
+      ]
+    },
+    "isa": {
+      "name": "Isaiah",
+      "abbr": [
+        "isa",
+        "is"
+      ]
+    },
+    "jer": {
+      "name": "Jeremiah",
+      "abbr": [
+        "jer",
+        "jr"
+      ]
+    },
+    "lam": {
+      "name": "Lamentations",
+      "abbr": [
+        "lam",
+        "la"
+      ]
+    },
+    "ezek": {
+      "name": "Ezekiel",
+      "abbr": [
+        "ezek",
+        "eze"
+      ]
+    },
+    "dan": {
+      "name": "Daniel",
+      "abbr": [
+        "dan",
+        "dn"
+      ]
+    },
+    "hos": {
+      "name": "Hosea",
+      "abbr": [
+        "hos",
+        "ho"
+      ]
+    },
+    "joel": {
+      "name": "Joel",
+      "abbr": [
+        "joel",
+        "jl"
+      ]
+    },
+    "amos": {
+      "name": "Amos",
+      "abbr": [
+        "amos",
+        "am"
+      ]
+    },
+    "obad": {
+      "name": "Obadiah",
+      "abbr": [
+        "obad",
+        "ob"
+      ]
+    },
+    "jonah": {
+      "name": "Jonah",
+      "abbr": [
+        "jonah",
+        "jon"
+      ]
+    },
+    "mic": {
+      "name": "Micah",
+      "abbr": [
+        "mic",
+        "mi"
+      ]
+    },
+    "nah": {
+      "name": "Nahum",
+      "abbr": [
+        "nah",
+        "na"
+      ]
+    },
+    "hab": {
+      "name": "Habakkuk",
+      "abbr": [
+        "hab",
+        "hb"
+      ]
+    },
+    "zeph": {
+      "name": "Zephaniah",
+      "abbr": [
+        "zeph",
+        "zep"
+      ]
+    },
+    "hag": {
+      "name": "Haggai",
+      "abbr": [
+        "hag",
+        "hg"
+      ]
+    },
+    "zech": {
+      "name": "Zechariah",
+      "abbr": [
+        "zech",
+        "zec"
+      ]
+    },
+    "mal": {
+      "name": "Malachi",
+      "abbr": [
+        "mal",
+        "ml"
+      ]
+    },
+    "matt": {
+      "name": "Matthew",
+      "abbr": [
+        "matt",
+        "mat",
+        "mt"
+      ]
+    },
+    "mark": {
+      "name": "Mark",
+      "abbr": [
+        "mark",
+        "mrk",
+        "mk"
+      ]
+    },
+    "luke": {
+      "name": "Luke",
+      "abbr": [
+        "luke",
+        "lk",
+        "lu"
+      ]
+    },
+    "john": {
+      "name": "John",
+      "abbr": [
+        "john",
+        "jn",
+        "jo"
+      ]
+    },
+    "acts": {
+      "name": "Acts",
+      "abbr": [
+        "acts",
+        "ac"
+      ]
+    },
+    "rom": {
+      "name": "Romans",
+      "abbr": [
+        "rom",
+        "ro",
+        "rm"
+      ]
+    },
+    "1cor": {
+      "name": "1 Corinthians",
+      "abbr": [
+        "1cor",
+        "1co",
+        "1c",
+        "corinthians"
+      ]
+    },
+    "2cor": {
+      "name": "2 Corinthians",
+      "abbr": [
+        "2cor",
+        "2co",
+        "2c",
+        "corinthians"
+      ]
+    },
+    "gal": {
+      "name": "Galatians",
+      "abbr": [
+        "gal",
+        "ga"
+      ]
+    },
+    "eph": {
+      "name": "Ephesians",
+      "abbr": [
+        "eph",
+        "ep"
+      ]
+    },
+    "phil": {
+      "name": "Philippians",
+      "abbr": [
+        "phil",
+        "php",
+        "ph"
+      ]
+    },
+    "col": {
+      "name": "Colossians",
+      "abbr": [
+        "col"
+      ]
+    },
+    "1thess": {
+      "name": "1 Thessalonians",
+      "abbr": [
+        "1thess",
+        "1th",
+        "1ts",
+        "thessalonians"
+      ]
+    },
+    "2thess": {
+      "name": "2 Thessalonians",
+      "abbr": [
+        "2thess",
+        "2th",
+        "2ts",
+        "thessalonians"
+      ]
+    },
+    "1tim": {
+      "name": "1 Timothy",
+      "abbr": [
+        "1tim",
+        "1ti",
+        "1t",
+        "timothy"
+      ]
+    },
+    "2tim": {
+      "name": "2 Timothy",
+      "abbr": [
+        "2tim",
+        "2ti",
+        "2t",
+        "timothy"
+      ]
+    },
+    "titus": {
+      "name": "Titus",
+      "abbr": [
+        "titus",
+        "ti",
+        "tt"
+      ]
+    },
+    "phlm": {
+      "name": "Philemon",
+      "abbr": [
+        "philem",
+        "phlm",
+        "phile"
+      ]
+    },
+    "heb": {
+      "name": "Hebrews",
+      "abbr": [
+        "heb",
+        "he"
+      ]
+    },
+    "jas": {
+      "name": "James",
+      "abbr": [
+        "james",
+        "jas",
+        "jm"
+      ]
+    },
+    "1pet": {
+      "name": "1 Peter",
+      "abbr": [
+        "1pet",
+        "1pe",
+        "1p",
+        "peter"
+      ]
+    },
+    "2pet": {
+      "name": "2 Peter",
+      "abbr": [
+        "2pet",
+        "2pe",
+        "2p",
+        "peter"
+      ]
+    },
+    "1john": {
+      "name": "1 John",
+      "abbr": [
+        "1john",
+        "1jn",
+        "1jo",
+        "1j",
+        "john"
+      ]
+    },
+    "2john": {
+      "name": "2 John",
+      "abbr": [
+        "2john",
+        "2jn",
+        "2jo",
+        "2j",
+        "john"
+      ]
+    },
+    "3john": {
+      "name": "3 John",
+      "abbr": [
+        "3john",
+        "3jn",
+        "3jo",
+        "3j",
+        "john"
+      ]
+    },
+    "jude": {
+      "name": "Jude",
+      "abbr": [
+        "jude",
+        "jud",
+        "jd"
+      ]
+    },
+    "rev": {
+      "name": "Revelation",
+      "abbr": [
+        "rev",
+        "rv"
+      ]
+    },
+    "tob": {
+      "name": "Tobit",
+      "abbr": [
+        "tob",
+        "tobit"
+      ]
+    },
+    "jdt": {
+      "name": "Judith",
+      "abbr": [
+        "jdt",
+        "judith"
+      ]
+    },
+    "addesth": {
+      "name": "Additions to Esther",
+      "abbr": [
+        "addesth",
+        "additions"
+      ]
+    },
+    "wis": {
+      "name": "Wisdom of Solomon",
+      "abbr": [
+        "wis",
+        "wisdom"
+      ]
+    },
+    "sir": {
+      "name": "Sirach",
+      "abbr": [
+        "sir",
+        "ecclesiasticus"
+      ]
+    },
+    "bar": {
+      "name": "Baruch",
+      "abbr": [
+        "bar",
+        "baruch"
+      ]
+    },
+    "epjer": {
+      "name": "Epistle of Jeremiah",
+      "abbr": [
+        "epjer"
+      ]
+    },
+    "prazar": {
+      "name": "Prayer of Azariah",
+      "abbr": [
+        "prazar",
+        "azariah"
+      ]
+    },
+    "sus": {
+      "name": "Susanna",
+      "abbr": [
+        "sus",
+        "susanna"
+      ]
+    },
+    "bel": {
+      "name": "Bel and the Dragon",
+      "abbr": [
+        "bel"
+      ]
+    },
+    "1macc": {
+      "name": "1 Maccabees",
+      "abbr": [
+        "1macc",
+        "maccabees"
+      ]
+    },
+    "2macc": {
+      "name": "2 Maccabees",
+      "abbr": [
+        "2macc",
+        "maccabees"
+      ]
+    },
+    "1esd": {
+      "name": "1 Esdras",
+      "abbr": [
+        "1esd",
+        "esdras"
+      ]
+    },
+    "2esd": {
+      "name": "2 Esdras",
+      "abbr": [
+        "2esd",
+        "esdras"
+      ]
+    },
+    "prman": {
+      "name": "Prayer of Manasseh",
+      "abbr": [
+        "prman",
+        "manasseh"
+      ]
+    }
+  }
+}
