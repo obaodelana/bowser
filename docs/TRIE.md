@@ -15,38 +15,38 @@
 Deliberately minimal:
 
 - **Nodes** hold a `Map<String, _TrieNode>` keyed by single characters and a `List<V> values`. A value lives on the node where its key *ends*, so keys that are prefixes of each other ('jo' is an abbreviation of 'john') each keep their own entry.
-- **`add(key, value)`** walks/creates the node chain and appends the value unless the node already holds it — values per node are deduplicated and kept in **insertion order**.
+- **`add(key, value)`** walks/creates the node chain and appends the value unless the node already holds it. Values per node are deduplicated and kept in **insertion order**.
 - **`valuesFor(prefix)`** walks the prefix; a missing child returns an empty const set (a miss, not an error). Otherwise it collects the node's values plus every descendant's, depth-first, so results come back in insertion order, deduplicated into a `Set<V>`.
 
 Callers must pass keys through `normalizeKey` themselves; `add` and `valuesFor` never normalize. `BookIndex` is the only in-repo caller and does so consistently.
 
-At Bible-catalog scale (a few hundred books and aliases at most) none of this is performance-sensitive: a lookup is one O(len) walk plus one small subtree walk. The trie exists for correctness of prefix semantics, not speed.
+At book-catalog scale (a few hundred books and aliases at most) none of this is performance-sensitive: a lookup is one O(len) walk plus one small subtree walk. The trie exists for correctness of prefix semantics, not speed.
 
 ## `BookIndex`
 
-Built from whatever list of `Book` values a `BibleDB.books()` returns — there is no book table in Dart. Every book id is the source translation file's own code, lowercased ('gen', '1sam', 'tob'), and the same string shows up in `Location.bookId`, tab anchors, and the databases, so books the app has never heard of (apocrypha included) work with no code changes. Each book contributes:
+Built from whatever list of `Book` values a `BibleDB.books()` returns; there is no book table in Dart. Every book id is the source translation file's own code, lowercased ('gen', '1sam', 'tob'), and the same string shows up in `Location.bookId`, tab anchors, and the databases, so books the app has never heard of (apocrypha included) work with no code changes. Each book contributes:
 
 - its **normalized name** (`'Genesis'` becomes `'genesis'`), and
 - every **normalized abbreviation** (`'gen'`, `'ge'`, `'gn'`, …).
 
-Names and abbreviations are data too: they come from the language pack in `assets/book-names/eng.json`, parsed by `book_names.dart` and loaded by `loadBookPack` in `book_pack.dart` (the publisher tool shares the same class). A book the pack does not know falls back to the translation file's stored name, then to its raw code — the index never throws on an unknown book.
+Names and abbreviations are data too: they come from the language pack in `assets/book-names/eng.json`, parsed by `book_names.dart` and loaded by `loadBookPack` in `book_pack.dart` (the publisher tool shares the same class). A book the pack does not know falls back to the translation file's stored name, then to its raw code, so the index never throws on an unknown book.
 
 ### Ranking (`matching(bookText)`)
 
 `matching` normalizes the query, collects the matching book ids, and sorts:
 
-1. **Exact match first** — the key equals the book's normalized name *or* one of its normalized abbreviations. This is why `'jo'` (a literal abbreviation of John) ranks John ahead of Job and Joel, and `'gen'` ranks Genesis alone.
-2. **Shorter name first** — `'samuel'` surfaces '1 Samuel' before '2 Samuel' is even distinguishable; among partials, the likeliest completions are the shortest.
-3. **File order** — remaining ties break by the book's position in the list `books()` returned: the translation file's `book_order` column for real databases, the fake's canonical order for tests and the web.
+1. **Exact match first**: the key equals the book's normalized name *or* one of its normalized abbreviations. This is why `'jo'` (a literal abbreviation of John) ranks John ahead of Job and Joel, and `'gen'` ranks Genesis alone.
+2. **Shorter name first**: `'samuel'` surfaces '1 Samuel' before '2 Samuel' is even distinguishable, so among partials the likeliest completions come first.
+3. **File order**: remaining ties break by the book's position in the list `books()` returned (the translation file's `book_order` column for real databases, the fake's canonical order for tests and the web).
 
-An empty key after normalization returns an empty list; a misspelling that prefix-matches nothing also returns nothing — callers turn that into a "no matching book" hint row, never an error.
+An empty key after normalization returns an empty list; a misspelling that prefix-matches nothing also returns nothing. Callers turn that into a "no matching book" hint row, never an error.
 
 ### Aliases are shared on purpose
 
-Several books deliberately share an abbreviation key, which is what makes bare names complete to both volumes: `'samuel'` → 1 & 2 Samuel, `'kings'` → 1 & 2 Kings, `'corinthians'` → both Corinthians, and `'john'` → the gospel **and** the three epistles (each epistle lists `'john'` among its abbreviations). Consequences worth knowing:
+Several books deliberately share an abbreviation key, which is what makes bare names complete to both volumes: `'samuel'` covers 1 & 2 Samuel, `'kings'` covers 1 & 2 Kings, `'corinthians'` covers both Corinthians, and `'john'` covers the gospel **and** the three epistles (each epistle lists `'john'` among its abbreviations). Consequences worth knowing:
 
 - `'john'` completes to four books, gospel first.
-- `'jo'` matches eight books (the five you'd expect **plus** 1–3 John via the shared `'john'` key) — this is why the suggester caps matched books rather than assuming a handful.
+- `'jo'` matches eight books (the five you'd expect **plus** 1–3 John via the shared `'john'` key), which is why the suggester caps matched books rather than assuming a handful.
 - Removing a shared alias is an edit to the pack JSON (`assets/book-names/eng.json`), not a code change; it reshapes what short prefixes offer.
 
 ## Where the index lives at runtime
@@ -55,8 +55,8 @@ Several books deliberately share an abbreviation key, which is what makes bare n
 
 Two consumers:
 
-- `PassageSuggester` — `matching()` drives the book stage of suggestions.
-- `SearchHistoryState.record` — `byId()` resolves a searched location's book back to its display name when folding a verse search into its chapter-twin history entry.
+- `PassageSuggester`: `matching()` drives the book stage of suggestions.
+- `SearchHistoryState.record`: `byId()` resolves a searched location's book back to its display name when folding a verse search into its chapter-twin history entry.
 
 ## What the tests pin
 
@@ -65,7 +65,7 @@ Two consumers:
 ## Changing things safely
 
 - Adding a language: drop `assets/book-names/<language>.json` and have the translation file declare it in its metadata. No Dart changes.
-- Adding books (apocrypha, new editions): publish a translation file that carries them — identity flows through automatically. Optionally add pack entries for display names; without one, the book shows and searches by its raw code.
-- Editing aliases: edit the pack JSON. Keep abbreviations lowercase alphanumeric — `normalizeKey` will not rescue mixed-case aliases with punctuation.
-- Adding a second value type to the trie: `PrefixTrie` is generic and insertion-ordered; but remember values-per-node are deduplicated by equality, so equal values at one key collapse.
-- Do not add normalization inside the trie — the normalize step is a separate, tested function precisely so query parsing and indexing normalize identically.
+- Adding books (apocrypha, new editions): publish a translation file that carries them; identity flows through automatically. Optionally add pack entries for display names; without one, the book shows and searches by its raw code.
+- Editing aliases: edit the pack JSON. Keep abbreviations lowercase alphanumeric, because `normalizeKey` will not rescue mixed-case aliases with punctuation.
+- Adding a second value type to the trie: `PrefixTrie` is generic and insertion-ordered, but values per node are deduplicated by equality, so equal values at one key collapse.
+- Do not add normalization inside the trie; the normalize step is a separate, tested function precisely so query parsing and indexing normalize identically.
