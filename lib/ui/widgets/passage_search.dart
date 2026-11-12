@@ -37,8 +37,13 @@ class PassageSearch extends ConsumerStatefulWidget {
 }
 
 class _PassageSearchState extends ConsumerState<PassageSearch> {
+  static const _debounceDuration = Duration(milliseconds: 500);
+
   final _controller = TextEditingController();
   final _focus = FocusNode();
+
+  Timer? _debounceTimer;
+  String _debouncedQuery = '';
 
   /// Keyboard position among the selectable rows; hint lines are skipped.
   int _highlight = 0;
@@ -52,6 +57,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _controller.removeListener(_onText);
     _focus.removeListener(_onFocus);
     _controller.dispose();
@@ -59,25 +65,64 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     super.dispose();
   }
 
+  bool get _isDebouncing =>
+      _controller.text.isNotEmpty && _debouncedQuery != _controller.text;
+
   /// The selectable rows for the current query, read live so keyboard
   /// events always act on what the page shows.
-  List<SearchSuggestion> get _selectable =>
-      (ref.read(searchSuggestionsProvider(_controller.text)).value ??
-              const <SearchSuggestion>[])
-          .where((row) => row.anchor != null)
-          .toList();
+  List<SearchSuggestion> get _selectable {
+    if (_isDebouncing) return const <SearchSuggestion>[];
+    return (ref.read(searchSuggestionsProvider(_debouncedQuery)).value ??
+            const <SearchSuggestion>[])
+        .where((row) => row.anchor != null)
+        .toList();
+  }
 
   void _onFocus() => setState(() {});
 
   void _onText() {
     _highlight = 0;
+    final text = _controller.text;
+    if (text.isEmpty) {
+      _debounceTimer?.cancel();
+      _debouncedQuery = '';
+      setState(() {});
+      return;
+    }
+
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_debounceDuration, () {
+      if (!mounted) return;
+      setState(() {
+        _debouncedQuery = text;
+        _highlight = 0;
+      });
+    });
     setState(() {});
   }
 
-  void _onSubmitted(String value) {
-    final selectable = _selectable;
-    if (selectable.isEmpty) return;
-    _submit(selectable[min(_highlight, selectable.length - 1)]);
+  Future<void> _onSubmitted(String value) async {
+    _debounceTimer?.cancel();
+    if (_debouncedQuery != value) {
+      _debouncedQuery = value;
+      setState(() {});
+    }
+
+    final sub = ref.listenManual<AsyncValue<List<SearchSuggestion>>>(
+      searchSuggestionsProvider(value),
+      (prev, next) {},
+    );
+    try {
+      final rows = await ref.read(searchSuggestionsProvider(value).future);
+      final selectable = rows.where((row) => row.anchor != null).toList();
+      if (selectable.isNotEmpty) {
+        _submit(selectable[min(_highlight, selectable.length - 1)]);
+      }
+    } catch (_) {
+      // Query resolved to nothing valid.
+    } finally {
+      sub.close();
+    }
   }
 
   void _submit(SearchSuggestion suggestion) {
@@ -122,10 +167,14 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     // records in the background. unwrapPrevious: a fresh query must not
     // inherit rows from anywhere, and the empty hint shows only once the
     // rows have resolved — never as a flash in front of a load.
-    final rows = ref
-        .watch(searchSuggestionsProvider(_controller.text))
-        .unwrapPrevious();
-    final suggestions = rows.value ?? const <SearchSuggestion>[];
+    final rows = _isDebouncing
+        ? const AsyncValue<List<SearchSuggestion>>.loading()
+        : ref
+              .watch(searchSuggestionsProvider(_debouncedQuery))
+              .unwrapPrevious();
+    final suggestions = _isDebouncing
+        ? const <SearchSuggestion>[]
+        : (rows.value ?? const <SearchSuggestion>[]);
     final selectable = suggestions.where((row) => row.anchor != null).length;
     if (_highlight >= selectable) {
       _highlight = selectable == 0 ? 0 : selectable - 1;
@@ -142,7 +191,9 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
           ..._buildResults(
             suggestions,
             selectable,
-            emptyHint: rows.hasValue ? widget.emptyHint : null,
+            emptyHint: (!_isDebouncing && rows.hasValue)
+                ? widget.emptyHint
+                : null,
           ),
           // At rest (empty query) the page surfaces the user's favourites
           // below the recents; typing makes the search results the page.

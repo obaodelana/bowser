@@ -269,6 +269,7 @@ void main() {
     // Chapter completions appear inline below the field, number prefixes
     // included.
     await tester.enterText(find.byType(TextField), 'genesis 2');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
     expect(find.text('Genesis 20'), findsOneWidget);
@@ -292,6 +293,7 @@ void main() {
 
     // A verse-level repeat folds into the same chapter entry.
     await tester.enterText(find.byType(TextField), 'genesis 2:3');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2:3'), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -521,6 +523,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'jo');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     // No bare book rows: every match surfaces through its chapter rows.
     expect(find.text('John 1'), findsOneWidget);
@@ -538,6 +541,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'gen 1');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 10'), findsOneWidget);
     // A plain tap suffices: the results are inline in the page and never
@@ -554,6 +558,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'generis');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('No matching book'), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -563,6 +568,7 @@ void main() {
     expect(find.byType(PassageTab), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'genesis 51');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis has 50 chapters'), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -578,6 +584,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'shepherd');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
     // The keyword group leads when no reference matched, with a 'Verses'
@@ -595,22 +602,56 @@ void main() {
   });
 
   testWidgets(
-    'search results show both references and keyword hits when query matches both',
+    'reference queries omit keyword verse hits when query matches a reference',
     (tester) async {
       _desktop(tester);
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'john');
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
-      // Reference completions lead.
+      // Reference completions show.
       expect(find.text('John 1'), findsOneWidget);
 
-      // Followed by the keyword group under 'Verses'.
-      expect(find.text('Verses'), findsOneWidget);
-      expect(find.text('John 1:6'), findsOneWidget);
+      // Keyword verse hits ('Verses' heading and verse snippets) are omitted.
+      expect(find.text('Verses'), findsNothing);
+      expect(find.text('John 1:6'), findsNothing);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('search suggestions are debounced by 500ms', (tester) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'shepherd');
+    // Pump 200ms — debouncer has not fired yet, no suggestions shown yet.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Verses'), findsNothing);
+    expect(find.text('Psalms 23:1'), findsNothing);
+
+    // Pump past the 500ms threshold (another 350ms).
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('Verses'), findsOneWidget);
+    expect(find.text('Psalms 23:1'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Enter key immediately submits search even before debounce timer fires',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'shepherd');
+      // Immediate Enter without waiting for the 500ms timer:
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Psalms 23'), findsNWidgets(3));
     },
   );
 

@@ -364,4 +364,38 @@ void main() {
     expect(rows.first.label, 'Genesis 2');
     expect(rows.first.detail, '1 search');
   });
+
+  test('reference queries omit keyword verse suggestions', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+
+    final rows = await container.read(searchSuggestionsProvider('john').future);
+    expect(rows.any((r) => r.label == 'John 1'), isTrue);
+    expect(rows.any((r) => r.detail == 'Verses'), isFalse);
+  });
+
+  test('out of bounds reference queries return bounds hint and omit keyword suggestions', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+
+    final rows = await container.read(
+      searchSuggestionsProvider('genesis 51').future,
+    );
+    expect(rows.single.detail, 'Genesis has 50 chapters');
+    expect(rows.any((r) => r.detail == 'Verses'), isFalse);
+  });
+
+  test(
+    'keyword queries return verse suggestions under Verses heading',
+    () async {
+      final container = ProviderContainer.test(overrides: _fakeDbOverride);
+      addTearDown(container.dispose);
+
+      final rows = await container.read(
+        searchSuggestionsProvider('shepherd').future,
+      );
+      expect(rows.first.detail, 'Verses');
+      expect(rows.any((r) => r.label.contains('Psalms 23:1')), isTrue);
+    },
+  );
 }

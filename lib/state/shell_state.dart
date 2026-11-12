@@ -578,30 +578,35 @@ final versesAcrossTranslationsProvider =
     });
 
 /// The search rows for a query: reference completions from the passage
-/// suggester, then the keyword (full-text) group under them — or leading
-/// them when the query matched no reference at all, the "obviously not a
-/// reference" case. Keyed by the query text — explicitly autoDispose, so
-/// stale keystrokes are dropped.
+/// suggester, or keyword (full-text) hits under a 'Verses' heading when the
+/// query is not a reference. When the user is obviously typing a reference,
+/// keyword suggestions are omitted to keep the chrome clean and focused.
+/// Keyed by the query text — explicitly autoDispose, so stale keystrokes
+/// are dropped.
 final searchSuggestionsProvider = FutureProvider.autoDispose
     .family<List<SearchSuggestion>, String>((ref, query) async {
       final passage = await (await ref.watch(suggesterProvider.future))
           .suggest(query, history: ref.watch(searchHistoryProvider));
-      final hasReferences = passage.any((row) => row.anchor != null);
-      final verses = await ref.watch(verseHitsProvider(query).future);
+      if (query.trim().isEmpty) return passage;
 
+      final hasReferences = passage.any((row) => row.anchor != null);
+      final isReferenceHint = passage.any(
+        (row) =>
+            row.anchor == null &&
+            (row.detail.contains('chapters') || row.detail.contains('verses')),
+      );
+
+      if (hasReferences || isReferenceHint) {
+        // Query is a scripture reference. Only show reference completions
+        // and honest bounds hints — never full-text keyword suggestions.
+        return passage;
+      }
+
+      final verses = await ref.watch(verseHitsProvider(query).future);
       if (verses.isEmpty) return passage;
 
       const heading = SearchSuggestion(label: '', detail: 'Verses');
-      if (!hasReferences) {
-        // With no reference rows to lead, the keyword group takes priority
-        // and the passage hints ('No matching book') drop — misleading copy
-        // over real results.
-        return [heading, ...verses];
-      } else {
-        // Both show in search results: reference completions lead, followed
-        // by the keyword verse hits under their 'Verses' heading.
-        return [...passage, heading, ...verses];
-      }
+      return [heading, ...verses];
     });
 
 /// The on-device verse keyword-search index: built from the installed
