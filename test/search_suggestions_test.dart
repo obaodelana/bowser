@@ -117,7 +117,7 @@ void main() {
   test('verse queries complete within the chapter bound', () async {
     final rows = await suggester.suggest('genesis 2:1');
     expect(rows.first.label, 'Genesis 2:1');
-    expect(rows.first.detail, 'King James Version');
+    expect(rows.first.detail, 'KJV');
     // Verse-1 anchors are chapter tops, so the anchor itself is chapter-level.
     expect(rows.first.anchor!.title, 'Genesis 2');
     // Prefix completion reaches multi-digit verses too.

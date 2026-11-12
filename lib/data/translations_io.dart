@@ -68,6 +68,15 @@ final class TranslationStore {
     ];
   }
 
+  /// The installed stamps — translation id → content hash — the search
+  /// index reconciles against (its staleness enforcement point).
+  Future<Map<String, String>> stamps() async => _readStamps(await dir());
+
+  /// A writable file path in the support directory root — where the
+  /// app-owned `search.sqlite` index lives today.
+  Future<String> writablePath(String name) async =>
+      '${(await dir()).parent.path}/$name';
+
   /// The installed path for [resourceId]; throws when the translation is
   /// not installed — callers resolve ids through [installed] first.
   Future<String> pathFor(String resourceId) async {

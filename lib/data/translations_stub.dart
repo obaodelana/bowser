@@ -17,6 +17,13 @@ final class TranslationStore {
 
   Future<List<String>> installed() async => const [];
 
+  Future<Map<String, String>> stamps() async => const {};
+
+  Future<String> writablePath(String name) async => throw UnsupportedError(
+    'Translation files are native-only; the web preview answers the '
+    'in-memory fake.',
+  );
+
   Future<String> pathFor(String resourceId) async => throw UnsupportedError(
     'Translation files are native-only; the web preview answers the '
     'in-memory fake.',

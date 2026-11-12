@@ -22,10 +22,7 @@ class TranslationSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ReadingPalette.of(context);
     final installed = ref.watch(installedTranslationsProvider);
-    final titles = [
-      for (final id in installed)
-        id.toUpperCase(),
-    ];
+    final titles = [for (final id in installed) id.toUpperCase()];
     // The address names the page's own translation: the active tab's
     // resource, or the target translation when no tab is open. Selected
     // from the session, not the identity-stable tab object — switching

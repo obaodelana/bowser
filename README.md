@@ -23,6 +23,10 @@ flutter run -d chrome
   are still deferred.
 - Real KJV, ASV and BSB text from published canonical sqlite files, and
   explicitly illustrative commentary from the HTML mockups.
+- Full-text verse search: queries that do not match a reference complete against
+  an on-device FTS5 index (prefix matching, bm25 ranking, naive snippets),
+  grouped under a 'Verses' heading; opening a hit navigates to the chapter seated
+  at the verse.
 - Fixture tab navigation, in-app back/forward, study-space switching,
   translation switching (KJV/ASV/BSB from the reference-address selector), and
   a settings theme toggle.
@@ -42,7 +46,7 @@ verse. The
 results render inline in the page — an empty query shows the recent searches
 there. The reading view's bottom search field is an inert trigger that opens
 the new-tab page. Searches are recorded in an in-memory chapter-level history
-that feeds the completion list. Full-text search, split
+that feeds the completion list. Split
 view, reading preferences, tab editing, and study-space creation are not
 implemented. Unavailable actions are disabled or explicitly identified as
 previews. All state is in memory; reload resets the workspace. No backend or

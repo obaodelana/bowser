@@ -1,4 +1,5 @@
 import 'package:bowser/data/fake_bible_db.dart';
+import 'package:bowser/data/fake_search_index.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/config/layout.dart';
@@ -19,12 +20,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The fake database answers every translation id, so widget tests exercise
 /// the UI against the same mock catalog the preview shipped with — no
-/// database files, no platform channels.
+/// database files, no platform channels. The fake search index serves the
+/// same fixture chapters as keyword hits.
 ProviderScope _scope() => ProviderScope(
   overrides: [
     bibleDbForProvider.overrideWith(
       (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
     ),
+    searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
   ],
   child: const BowserApp(),
 );
@@ -113,10 +116,7 @@ void main() {
       final selectorBottom = tester.getBottomLeft(selector).dy;
       await tester.tap(selector);
       await tester.pumpAndSettle();
-      final menuItem = find.widgetWithText(
-        PopupMenuItem<String>,
-        'King James Version',
-      );
+      final menuItem = find.widgetWithText(PopupMenuItem<String>, 'KJV');
       expect(tester.getTopLeft(menuItem).dy, greaterThan(selectorBottom));
       expect(tester.takeException(), isNull);
     },
@@ -138,25 +138,14 @@ void main() {
     await tester.tap(selector);
     await tester.pumpAndSettle();
     // Every installed translation is offered, the current one checked.
-    expect(
-      find.widgetWithText(PopupMenuItem<String>, 'King James Version'),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(PopupMenuItem<String>, 'American Standard Version'),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(PopupMenuItem<String>, 'Berean Standard Bible'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(PopupMenuItem<String>, 'KJV'), findsOneWidget);
+    expect(find.widgetWithText(PopupMenuItem<String>, 'ASV'), findsOneWidget);
+    expect(find.widgetWithText(PopupMenuItem<String>, 'BSB'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
 
     // Switching reads the page back through the tab's new translation: the
     // attribution line moves from KJV to ASV.
-    await tester.tap(
-      find.widgetWithText(PopupMenuItem<String>, 'American Standard Version'),
-    );
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'ASV'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -354,24 +343,15 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: find.byType(RightPanel),
-        matching: find.text('King James Version'),
-      ),
+      find.descendant(of: find.byType(RightPanel), matching: find.text('KJV')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: find.byType(RightPanel),
-        matching: find.text('American Standard Version'),
-      ),
+      find.descendant(of: find.byType(RightPanel), matching: find.text('ASV')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: find.byType(RightPanel),
-        matching: find.text('Berean Standard Bible'),
-      ),
+      find.descendant(of: find.byType(RightPanel), matching: find.text('BSB')),
       findsOneWidget,
     );
     expect(
@@ -588,6 +568,30 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.byType(PassageTab), findsNothing);
+  });
+
+  testWidgets('keyword searches surface matching verses and open them', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'shepherd');
+    await tester.pumpAndSettle();
+
+    // The keyword group leads when no reference matched, with a 'Verses'
+    // category heading and naive snippet.
+    expect(find.text('Verses'), findsOneWidget);
+    expect(find.text('Psalms 23:1'), findsOneWidget);
+    expect(find.textContaining('shepherd'), findsWidgets);
+
+    // Submitting opens the verse's chapter seated at the verse.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23'), findsNWidgets(3));
+    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('settings theme and study-space previews work', (tester) async {

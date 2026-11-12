@@ -8,13 +8,17 @@ import '../data/book_trie.dart';
 import '../data/bookshelf.dart';
 import '../data/drift/drift_bible_db.dart';
 import '../data/fake_bible_db.dart';
+import '../data/fake_search_index.dart';
 import '../data/fixtures.dart';
 import '../data/memory_favourites_store.dart';
 import '../data/passage_suggester.dart';
+import '../data/search/fts_query.dart';
+import '../data/search/search_index.dart';
 import '../data/translations.dart';
 import '../models/bible_db.dart';
 import '../models/favourites.dart';
 import '../models/page_store.dart';
+import '../models/search_index.dart';
 import '../models/search_history.dart';
 import '../models/search_suggestion.dart';
 import '../models/study_library.dart';
@@ -525,13 +529,119 @@ final versesAcrossTranslationsProvider =
       return rows;
     });
 
-/// The search rows for a query. Keyed by the query text — explicitly
-/// autoDispose, so stale keystrokes are dropped. Asynchronous: rows resolve
-/// once the active translation's database has.
+/// The search rows for a query: reference completions from the passage
+/// suggester, then the keyword (full-text) group under them — or leading
+/// them when the query matched no reference at all, the "obviously not a
+/// reference" case. Keyed by the query text — explicitly autoDispose, so
+/// stale keystrokes are dropped.
 final searchSuggestionsProvider = FutureProvider.autoDispose
     .family<List<SearchSuggestion>, String>((ref, query) async {
-      return (await ref.watch(suggesterProvider.future))
+      final passage = await (await ref.watch(suggesterProvider.future))
           .suggest(query, history: ref.watch(searchHistoryProvider));
+      final hasReferences = passage.any((row) => row.anchor != null);
+
+      // Only show FTE results when what the user is typing is obviously
+      // not a reference
+      if (!hasReferences) {
+        final verses = await ref.watch(verseHitsProvider(query).future);
+        if (verses.isEmpty) return passage;
+        const heading = SearchSuggestion(label: '', detail: 'Verses');
+        // With no reference rows to lead, the keyword group takes priority
+        // and the passage hints ('No matching book') drop — misleading copy
+        // over real results.
+        return [heading, ...verses];
+      } else {
+        return passage;
+      }
+    });
+
+/// The on-device verse keyword-search index: built from the installed
+/// translations' published files, reconciled at open (installs are
+/// stamp-driven deltas; removals drop a source's documents; a tokenizer
+/// identity change rebuilds). Null data means full-text search is
+/// unavailable on this device — the UI shows its quiet unavailable line,
+/// never a crash. The web answers the in-memory fake so
+/// `flutter run -d chrome` keeps a working preview.
+final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
+  if (kIsWeb) return FakeSearchIndex();
+  try {
+    final store = await ref.watch(translationStoreProvider.future);
+    final installed = await store.installed();
+    if (installed.isEmpty) return null;
+    final stamps = await store.stamps();
+    final sources = <SourceTranslation>[];
+    for (final id in installed) {
+      final db = await ref.watch(bibleDbForProvider(id).future);
+      final language = (await db.meta())['language'] ?? 'eng';
+      sources.add(
+        SourceTranslation(
+          id: id,
+          path: await store.pathFor(id),
+          contentSha256: stamps[id] ?? '',
+          language: language.isEmpty ? 'eng' : language,
+        ),
+      );
+    }
+    final index = await SearchIndexImpl.open(
+      await store.writablePath('search.sqlite'),
+      sources,
+    );
+    ref.onDispose(() {
+      index?.close();
+    });
+    return index;
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Keyword (full-text) hits for a query, hydrated into selectable rows:
+/// one row per verse hit, opened at its chapter with the verse kept in
+/// the location (the reading view seats there), the detail line a naive
+/// snippet of the spanning row's text. Scoped to the active translation
+/// in v1. Keyed by the raw query and autoDispose — the same
+/// stale-keystroke-drop contract as the reference rows.
+final verseHitsProvider = FutureProvider.autoDispose
+    .family<List<SearchSuggestion>, String>((ref, query) async {
+      final tokens = tokensOf(query);
+      final index = await ref.watch(searchIndexProvider.future);
+      if (index == null || tokens.isEmpty) return const [];
+      final resourceId = ref.watch(activeTranslationIdProvider);
+      final hits = await index.search(query, sourceId: resourceId);
+      if (hits.isEmpty) return const [];
+      final db = await ref.watch(activeBibleDbProvider.future);
+      final books = await ref.watch(bookIndexProvider.future);
+      final rows = <SearchSuggestion>[];
+      for (final hit in hits) {
+        final book = books.byId(hit.bookId);
+        if (book == null) continue;
+        final passage = (await db.verseRows(
+          hit.bookId,
+          hit.chapter,
+        )).where((passage) => passage.start == hit.verseStart).firstOrNull;
+        final span = hit.verseStart == hit.verseEnd
+            ? '${hit.verseStart}'
+            : '${hit.verseStart}–${hit.verseEnd}';
+        rows.add(
+          SearchSuggestion(
+            label: '${book.name} ${hit.chapter}:$span',
+            detail: passage == null
+                ? resourceId
+                : verseSnippet(passage.text, tokens),
+            anchor: StudyTab(
+              title: '${book.name} ${hit.chapter}',
+              kind: StudyTabKind.bible,
+              resourceId: resourceId,
+              location: Location(
+                bookId: hit.bookId,
+                chapter: hit.chapter,
+                verse: hit.verseStart,
+              ),
+            ),
+          ),
+        );
+      }
+      return rows;
     });
 
 final activeSpaceProvider = Provider<StudySpace>(
