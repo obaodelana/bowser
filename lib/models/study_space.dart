@@ -64,4 +64,21 @@ final class StudySpace {
     }
     activeTabId = tabId;
   }
+
+  Map<String, dynamic> toJson() => {
+    'uuid': uuid,
+    'name': name,
+    'activeTabId': activeTabId,
+    'tabs': [for (final tab in tabs) tab.toJson()],
+  };
+
+  factory StudySpace.fromJson(Map<dynamic, dynamic> json) => StudySpace(
+    uuid: json['uuid'] as String,
+    name: json['name'] as String,
+    activeTabId: json['activeTabId'] as String?,
+    tabs: [
+      for (final item in (json['tabs'] as List))
+        Tab.fromJson(item as Map<dynamic, dynamic>),
+    ],
+  );
 }

@@ -29,4 +29,31 @@ final class StudyLibrary {
     }
     activeSpaceId = spaceId;
   }
+
+  Map<String, dynamic> toJson() => {
+    'activeSpaceId': activeSpaceId,
+    'spaces': [for (final space in spaces) space.toJson()],
+  };
+
+  factory StudyLibrary.fromJson(Map<dynamic, dynamic> json) => StudyLibrary(
+    activeSpaceId: json['activeSpaceId'] as String,
+    spaces: [
+      for (final item in (json['spaces'] as List))
+        StudySpace.fromJson(item as Map<dynamic, dynamic>),
+    ],
+  );
+}
+
+/// The persistence seam for study libraries (spaces, tabs, and their history).
+/// A real storage helper implements this (Hive-backed in production, in-memory
+/// for tests); callers speak only this interface.
+abstract interface class StudyLibraryStore {
+  /// Loads the persisted library, or null when nothing has been saved yet.
+  Future<StudyLibrary?> load();
+
+  /// Persists [library].
+  Future<void> save(StudyLibrary library);
+
+  /// Releases store resources.
+  Future<void> close();
 }

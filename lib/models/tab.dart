@@ -70,6 +70,21 @@ final class Tab {
     if (!canForward) throw StateError('No later study tab in history.');
     historyIndex++;
   }
+
+  Map<String, dynamic> toJson() => {
+    'uuid': uuid,
+    'historyIndex': historyIndex,
+    'history': [for (final anchor in history) anchor.toJson()],
+  };
+
+  factory Tab.fromJson(Map<dynamic, dynamic> json) => Tab(
+    uuid: json['uuid'] as String,
+    historyIndex: json['historyIndex'] as int?,
+    history: [
+      for (final item in (json['history'] as List))
+        StudyTab.fromJson(item as Map<dynamic, dynamic>),
+    ],
+  );
 }
 
 /// The content anchor of one reading position inside a tab.
@@ -106,6 +121,22 @@ final class StudyTab {
 
   @override
   int get hashCode => Object.hash(title, kind, resourceId, location);
+
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'kind': kind.name,
+    'resourceId': resourceId,
+    if (location != null) 'location': location!.toJson(),
+  };
+
+  factory StudyTab.fromJson(Map<dynamic, dynamic> json) => StudyTab(
+    title: json['title'] as String,
+    kind: StudyTabKind.values.byName(json['kind'] as String),
+    resourceId: json['resourceId'] as String,
+    location: json['location'] == null
+        ? null
+        : Location.fromJson(json['location'] as Map<dynamic, dynamic>),
+  );
 }
 
 /// A reading position inside a resource: book, chapter, and verse, counted
@@ -133,4 +164,16 @@ final class Location {
 
   @override
   int get hashCode => Object.hash(bookId, chapter, verse);
+
+  Map<String, dynamic> toJson() => {
+    'bookId': bookId,
+    'chapter': chapter,
+    'verse': verse,
+  };
+
+  factory Location.fromJson(Map<dynamic, dynamic> json) => Location(
+    bookId: json['bookId'] as String,
+    chapter: json['chapter'] as int,
+    verse: (json['verse'] as int?) ?? 1,
+  );
 }

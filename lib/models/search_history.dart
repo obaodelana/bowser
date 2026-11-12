@@ -34,6 +34,18 @@ final class SearchEntry {
 
   @override
   int get hashCode => Object.hash(studyTab, hits, lastAccessed);
+
+  Map<String, dynamic> toJson() => {
+    'studyTab': studyTab.toJson(),
+    'hits': hits,
+    'lastAccessed': lastAccessed.toIso8601String(),
+  };
+
+  factory SearchEntry.fromJson(Map<dynamic, dynamic> json) => SearchEntry(
+    studyTab: StudyTab.fromJson(json['studyTab'] as Map<dynamic, dynamic>),
+    hits: json['hits'] as int,
+    lastAccessed: DateTime.parse(json['lastAccessed'] as String),
+  );
 }
 
 /// The recency-ranked record of study tabs added by searching. The most
@@ -68,4 +80,27 @@ final class SearchHistory {
     ];
     return SearchHistory(entries: [entry, ...rest]);
   }
+
+  Map<String, dynamic> toJson() => {
+    'entries': [for (final entry in entries) entry.toJson()],
+  };
+
+  factory SearchHistory.fromJson(Map<dynamic, dynamic> json) => SearchHistory(
+    entries: [
+      for (final item in (json['entries'] as List))
+        SearchEntry.fromJson(item as Map<dynamic, dynamic>),
+    ],
+  );
+}
+
+/// The persistence seam for search history.
+abstract interface class SearchHistoryStore {
+  /// Loads the persisted search history, or an empty history.
+  Future<SearchHistory> load();
+
+  /// Persists [history].
+  Future<void> save(SearchHistory history);
+
+  /// Releases store resources.
+  Future<void> close();
 }

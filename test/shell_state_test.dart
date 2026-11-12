@@ -1,4 +1,5 @@
 import 'package:bowser/data/fake_bible_db.dart';
+import 'package:bowser/data/fake_search_index.dart';
 import 'package:bowser/models/tab.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,9 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The fake answers every translation id: these tests exercise the session
 /// and page-store seams, not the database layer.
-final _fakeDbOverride = bibleDbForProvider.overrideWith(
-  (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
-);
+final _fakeDbOverride = [
+  bibleDbForProvider.overrideWith(
+    (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+  ),
+  searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+];
 
 const _johnAnchor = StudyTab(
   title: 'John 1',
@@ -28,7 +32,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('selection updates the active tab in the session', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     // The workspace starts empty: opening an anchor creates its tab.
     final session = container.read(studySessionProvider.notifier);
@@ -44,7 +48,7 @@ void main() {
   });
 
   test('closing a tab focuses its left neighbor, or nothing at all', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
     session
@@ -67,7 +71,7 @@ void main() {
   });
 
   test('switching spaces works within the default library', () {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     expect(container.read(activeSpaceProvider).name, 'Default');
     container.read(studySessionProvider.notifier).selectSpace('default');
@@ -79,7 +83,7 @@ void main() {
   });
 
   test('reference links open into the current space only', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
     session.openTab(_genesisAnchor);
@@ -104,7 +108,7 @@ void main() {
   test(
     'switching translation re-anchors the tab and retargets search',
     () async {
-      final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+      final container = ProviderContainer.test(overrides: _fakeDbOverride);
       addTearDown(container.dispose);
       final session = container.read(studySessionProvider.notifier);
       session.openTab(_johnAnchor);
@@ -126,7 +130,7 @@ void main() {
   );
 
   test('switching keeps the tab when the book is not carried', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
     session.openTab(
@@ -149,7 +153,7 @@ void main() {
   });
 
   test('chapter steps walk the active tab and respect the extremes', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
 
@@ -209,7 +213,7 @@ void main() {
   });
 
   test('favourites toggle by chapter and keep their translation', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final favourites = container.read(favouritesProvider.notifier);
 
@@ -262,14 +266,14 @@ void main() {
   });
 
   test('theme toggles', () {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     expect(container.read(darkModeProvider), isFalse);
     container.read(darkModeProvider.notifier).toggle();
     expect(container.read(darkModeProvider), isTrue);
   });
 
   test('a verse search navigates the tab already on its chapter', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
     session.openTab(
@@ -315,7 +319,7 @@ void main() {
   });
 
   test('search history records at chapter granularity', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final history = container.read(searchHistoryProvider.notifier);
     await history.record(
@@ -344,7 +348,7 @@ void main() {
   });
 
   test('search suggestions rank with live history', () async {
-    final container = ProviderContainer.test(overrides: [_fakeDbOverride]);
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     await container
         .read(searchHistoryProvider.notifier)

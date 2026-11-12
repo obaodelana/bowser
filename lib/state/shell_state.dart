@@ -11,6 +11,8 @@ import '../data/fake_bible_db.dart';
 import '../data/fake_search_index.dart';
 import '../data/fixtures.dart';
 import '../data/memory_favourites_store.dart';
+import '../data/memory_search_history_store.dart';
+import '../data/memory_study_library_store.dart';
 import '../data/passage_suggester.dart';
 import '../data/search/fts_query.dart';
 import '../data/search/search_index.dart';
@@ -43,10 +45,27 @@ class StudySession extends Notifier<StudyLibrary> {
   StudyLibrary build() {
     // Seeded once per provider: each container gets its own fresh library,
     // and the session keeps mutating that instance without re-seeding.
-    return ref.read(studyLibraryProvider);
+    final library = ref.read(studyLibraryProvider);
+    _openedCount = _computeNextOpenedCount(library);
+    return library;
   }
 
   var _openedCount = 0;
+
+  static int _computeNextOpenedCount(StudyLibrary library) {
+    var maxNum = -1;
+    final pattern = RegExp(r'^sample-(\d+)$');
+    for (final space in library.spaces) {
+      for (final tab in space.tabs) {
+        final match = pattern.firstMatch(tab.uuid);
+        if (match != null) {
+          final num = int.tryParse(match.group(1)!);
+          if (num != null && num > maxNum) maxNum = num;
+        }
+      }
+    }
+    return maxNum + 1;
+  }
 
   /// Activates [tabId] within the current space; unknown ids are ignored.
   void selectTab(String? tabId) {
@@ -195,11 +214,20 @@ class StudySession extends Notifier<StudyLibrary> {
 
   /// Mutations are in place on the mutable library, so listeners must be
   /// told explicitly — see AGENTS.md for the rebuild contract.
-  void _notify() => ref.notifyListeners();
+  void _notify() {
+    ref.notifyListeners();
+    unawaited(ref.read(studyLibraryStoreProvider).save(state));
+  }
 }
 
 final studySessionProvider = NotifierProvider<StudySession, StudyLibrary>(
   StudySession.new,
+);
+
+/// The persistence seam for the study library (spaces, tabs, and their history).
+/// Plugs in here; state only speaks the interface. Override in tests to isolate.
+final studyLibraryStoreProvider = Provider<StudyLibraryStore>(
+  (ref) => MemoryStudyLibraryStore(),
 );
 
 /// The study library that seeds the session. A fresh mutable library per
@@ -333,12 +361,31 @@ final suggesterProvider = FutureProvider<PassageSuggester>((ref) async {
   );
 });
 
-/// The record of study tabs surfaced by search, in memory like every other
-/// preview state. Verse-level searches open their verse but are recorded at
-/// chapter granularity: history tracks chapters, never verses.
+/// The persistence seam for search history. Plugs in here; state only speaks
+/// the interface. Override in tests to isolate.
+final searchHistoryStoreProvider = Provider<SearchHistoryStore>(
+  (ref) => MemorySearchHistoryStore(),
+);
+
+/// The record of study tabs surfaced by search. Verse-level searches open their
+/// verse but are recorded at chapter granularity: history tracks chapters, never verses.
 class SearchHistoryState extends Notifier<SearchHistory> {
   @override
-  SearchHistory build() => SearchHistory();
+  SearchHistory build() {
+    _load();
+    return SearchHistory();
+  }
+
+  Future<void> _load() async {
+    try {
+      final history = await ref.read(searchHistoryStoreProvider).load();
+      if (history.entries.isNotEmpty) {
+        state = history;
+      }
+    } catch (_) {
+      // Degrades gracefully to an empty history on read failure.
+    }
+  }
 
   Future<void> record(StudyTab anchor) async {
     if (anchor.kind != StudyTabKind.bible) return;
@@ -356,6 +403,7 @@ class SearchHistoryState extends Notifier<SearchHistory> {
       ),
       DateTime.now(),
     );
+    unawaited(ref.read(searchHistoryStoreProvider).save(state));
   }
 }
 
@@ -539,19 +587,20 @@ final searchSuggestionsProvider = FutureProvider.autoDispose
       final passage = await (await ref.watch(suggesterProvider.future))
           .suggest(query, history: ref.watch(searchHistoryProvider));
       final hasReferences = passage.any((row) => row.anchor != null);
+      final verses = await ref.watch(verseHitsProvider(query).future);
 
-      // Only show FTE results when what the user is typing is obviously
-      // not a reference
+      if (verses.isEmpty) return passage;
+
+      const heading = SearchSuggestion(label: '', detail: 'Verses');
       if (!hasReferences) {
-        final verses = await ref.watch(verseHitsProvider(query).future);
-        if (verses.isEmpty) return passage;
-        const heading = SearchSuggestion(label: '', detail: 'Verses');
         // With no reference rows to lead, the keyword group takes priority
         // and the passage hints ('No matching book') drop — misleading copy
         // over real results.
         return [heading, ...verses];
       } else {
-        return passage;
+        // Both show in search results: reference completions lead, followed
+        // by the keyword verse hits under their 'Verses' heading.
+        return [...passage, heading, ...verses];
       }
     });
 

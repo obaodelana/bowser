@@ -594,6 +594,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'search results show both references and keyword hits when query matches both',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'john');
+      await tester.pumpAndSettle();
+
+      // Reference completions lead.
+      expect(find.text('John 1'), findsOneWidget);
+
+      // Followed by the keyword group under 'Verses'.
+      expect(find.text('Verses'), findsOneWidget);
+      expect(find.text('John 1:6'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('settings theme and study-space previews work', (tester) async {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();

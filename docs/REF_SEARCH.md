@@ -113,13 +113,14 @@ The real layer is drift (`lib/data/drift/`): published canonical sqlite files, o
 
 ## What is not implemented
 
-- Persistence of any kind: history and sessions reset on reload.
+- Split view, reading preferences, tab editing, and study-space creation.
 
 ## What the tests pin
 
 - `test/passage_query_test.dart`: the parsing rules above.
 - `test/fts_query_test.dart`: token extraction, plain-mode prefix query compilation, and naive snippet formatting.
 - `test/search_index_test.dart`: on-device SQLite FTS5 index lifecycle (reconciliation, stamp deltas, contentless deletes, tokenizer switching).
+- `test/hive_persistence_test.dart`: Hive-backed storage for tabs, study spaces, search history, and favourites with custom compaction.
 - `test/search_suggestions_test.dart`: every stage, meaning recents, level-based book rows (`'gen'`, `'jo'` with the John-epistles reality), prefix caps (`hasLength(10)` on `'genesis 2'`, `'psalms 2'`, `'psalms 119:1'`), bound hints, misspellings, and history ranking with dedupe.
 - `test/widget_test.dart`: the UI contract, meaning Enter and click both open, short prefixes render every book, bad spellings open nothing, recents show with counts, live translation switching, and keyword verse searches.
 - `test/book_trie_test.dart`: the catalog completion rules (see `docs/TRIE.md`).

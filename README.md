@@ -30,6 +30,8 @@ flutter run -d chrome
 - Fixture tab navigation, in-app back/forward, study-space switching,
   translation switching (KJV/ASV/BSB from the reference-address selector), and
   a settings theme toggle.
+- Persistence: tabs, study spaces, search history and favourites are persisted
+  via Hive with tailored compaction strategies; reload restores your workspace.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
 - At 700px and below, the sidebar is hidden. A toolbar panel button opens it
   full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
@@ -49,8 +51,7 @@ the new-tab page. Searches are recorded in an in-memory chapter-level history
 that feeds the completion list. Split
 view, reading preferences, tab editing, and study-space creation are not
 implemented. Unavailable actions are disabled or explicitly identified as
-previews. All state is in memory; reload resets the workspace. No backend or
-account is required.
+previews. No backend or account is required.
 
 ## Structure
 
