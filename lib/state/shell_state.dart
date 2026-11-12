@@ -82,6 +82,7 @@ class StudySession extends Notifier<StudyLibrary> {
   void closeTab(String tabId) {
     if (!state.space.tabs.any((tab) => tab.uuid == tabId)) return;
     state.space.removeTab(tabId);
+    ref.read(readingPositionsProvider).forget(tabId);
     _notify();
   }
 
@@ -753,6 +754,32 @@ final bookshelfForProvider = FutureProvider.family<Bookshelf?, String>((
   final db = await ref.watch(bibleDbForProvider(resourceId).future);
   return loadBookshelf(db);
 });
+
+/// The per-tab reading scroll memory, session-scoped: for each tab, the
+/// anchor its scroll position was saved under and the offset itself. A
+/// tab switch away and back restores the offset the user left the page
+/// at instead of re-seating the anchor; a fresh navigation in the tab
+/// (anchor changed) still seats the new anchor. Deliberately in-memory
+/// and never notified — it is view smoothing, not session state: nothing
+/// to persist, nothing to rebuild, closed tabs leave entries until the
+/// session dies (bounded by the tabs a session opens).
+final readingPositionsProvider = Provider<ReadingPositions>(
+  (ref) => ReadingPositions(),
+);
+
+final class ReadingPositions {
+  final _positions = <String, (StudyTab, double)>{};
+
+  /// The offset [tabUuid]'s view was last scrolled to and the anchor it
+  /// was saved under, or null when the tab has no remembered position.
+  (StudyTab, double)? forTab(String tabUuid) => _positions[tabUuid];
+
+  void remember(String tabUuid, StudyTab anchor, double offset) =>
+      _positions[tabUuid] = (anchor, offset);
+
+  /// Drops a closed tab's entry — its uuid never comes back.
+  void forget(String tabUuid) => _positions.remove(tabUuid);
+}
 
 /// The active tab's page, resolved asynchronously through the page store.
 /// Null data means the tab references nothing resolvable — the new-tab

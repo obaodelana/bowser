@@ -232,6 +232,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   Widget _pageView(TabPage page, Tab tab) {
     final cursor = ref.watch(chapterCursorProvider).value;
     final session = ref.read(studySessionProvider.notifier);
+    final positions = ref.read(readingPositionsProvider);
     VoidCallback? step(int delta) =>
         cursor == null || (delta < 0 ? cursor.previous : cursor.next) == null
         ? null
@@ -247,19 +248,34 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
                 favourites.any((saved) => sameChapter(saved, anchor)),
           ),
         );
-    return ReadingView(
-      key: ValueKey(tab.uuid),
-      page: page,
-      isCommentary: anchor.kind == StudyTabKind.commentary,
-      compact: widget.compact,
-      location: anchor.location,
-      onPreviousChapter: step(-1),
-      onNextChapter: step(1),
-      isFavourite: isFavourite,
-      onToggleFavourite: isBibleChapter
-          ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
-          : null,
-      onSearchTap: () => setState(() => _newTabRequested = true),
+    // The saved offset only speaks for the anchor it was saved under: a
+    // fresh navigation in this tab must still seat the new anchor, while
+    // a plain tab switch away and back restores where the user left it.
+    final saved = positions.forTab(tab.uuid);
+    final restoreOffset = saved != null && saved.$1 == anchor ? saved.$2 : null;
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.depth == 0 &&
+            notification.metrics.hasContentDimensions) {
+          positions.remember(tab.uuid, anchor, notification.metrics.pixels);
+        }
+        return false;
+      },
+      child: ReadingView(
+        key: ValueKey(tab.uuid),
+        page: page,
+        isCommentary: anchor.kind == StudyTabKind.commentary,
+        compact: widget.compact,
+        location: anchor.location,
+        restoreOffset: restoreOffset,
+        onPreviousChapter: step(-1),
+        onNextChapter: step(1),
+        isFavourite: isFavourite,
+        onToggleFavourite: isBibleChapter
+            ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
+            : null,
+        onSearchTap: () => setState(() => _newTabRequested = true),
+      ),
     );
   }
 }

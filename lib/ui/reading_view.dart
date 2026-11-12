@@ -12,7 +12,9 @@ import 'config/layout.dart';
 /// The reading page. Dumb: it renders a [TabPage] plus the commands the
 /// shell wires (search trigger). The current [location] decides where the
 /// view opens: a verse anchor scrolls its passage row to the top of the
-/// viewport instead of seating the chapter's first verses.
+/// viewport instead of seating the chapter's first verses. A remembered
+/// [restoreOffset] (same anchor the view was left scrolled under) wins
+/// instead — switching tabs away and back keeps the user's position.
 class ReadingView extends StatefulWidget {
   const ReadingView({
     super.key,
@@ -21,6 +23,7 @@ class ReadingView extends StatefulWidget {
     required this.compact,
     required this.onSearchTap,
     this.location,
+    this.restoreOffset,
     this.onPreviousChapter,
     this.onNextChapter,
     this.isFavourite = false,
@@ -55,6 +58,11 @@ class ReadingView extends StatefulWidget {
   /// view scrolls to once the page is laid out. Commentary pages ignore it.
   final Location? location;
 
+  /// The scroll offset the view returns to when it is non-null: the shell
+  /// only passes an offset saved under the same anchor, so this never
+  /// competes with a fresh verse anchor. Clamped to the content.
+  final double? restoreOffset;
+
   @override
   State<ReadingView> createState() => _ReadingViewState();
 }
@@ -69,22 +77,43 @@ class _ReadingViewState extends State<ReadingView> {
   @override
   void initState() {
     super.initState();
-    _scheduleScroll();
+    _restoreOrSeat();
   }
 
   @override
   void didUpdateWidget(ReadingView oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Recomputed pages keep the old content on screen (see _ReadingArea),
-    // but a new page or a new anchor position re-seats the view.
+    // but a new page or a new anchor position re-seats the view. The
+    // anchor deciding seat-vs-restore is the shell's: it passes a
+    // restoreOffset only when the remembered anchor still matches, so an
+    // anchor change here always means a fresh navigation.
     final pageChanged = !identical(oldWidget.page, widget.page);
     final anchorChanged = oldWidget.location != widget.location;
     if (pageChanged) _rowKeys.clear();
-    if (pageChanged || anchorChanged) _scheduleScroll();
+    if (anchorChanged) {
+      _scheduleScroll();
+    } else if (pageChanged) {
+      _restoreOrSeat();
+    }
   }
 
   GlobalKey _rowKey(int start) =>
       _rowKeys[start] ??= GlobalKey(debugLabel: 'passage $start');
+
+  /// Restores the remembered offset when the shell handed one over —
+  /// the tab-switch case — and otherwise seats the anchor.
+  void _restoreOrSeat() {
+    final restore = widget.restoreOffset;
+    if (restore != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.jumpTo(restore.clamp(0.0, _scroll.position.maxScrollExtent));
+      });
+      return;
+    }
+    _scheduleScroll();
+  }
 
   /// Seats the view at the anchor's verse — the passage row covering the
   /// verse scrolls to the top of the viewport — or at the chapter top for

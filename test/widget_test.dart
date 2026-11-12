@@ -402,6 +402,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('switching tabs away and back keeps the scroll position', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    ScrollPosition readingPosition() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(ReadingView),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+
+    await _searchAndOpen(tester, 'genesis 1');
+    await tester.pumpAndSettle();
+    // The user scrolls down a while.
+    await tester.drag(find.byType(ReadingView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final scrolled = readingPosition().pixels;
+    expect(scrolled, greaterThan(200));
+
+    // Opening another chapter is another tab; the session switches to it.
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'genesis 2');
+    await tester.pumpAndSettle();
+    expect(readingPosition().pixels, 0);
+
+    // Returning to the first tab restores where the user left it — the
+    // anchor is unchanged, so no re-seat to the chapter top.
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'genesis 1');
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    expect(readingPosition().pixels, greaterThan(200));
+
+    // A fresh navigation in the same tab still seats the new anchor.
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'genesis 1:3');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final verseTop = tester
+        .getTopLeft(
+          find.descendant(
+            of: find.byType(ReadingView),
+            matching: find.textContaining('Let there be light'),
+          ),
+        )
+        .dy;
+    expect(verseTop, greaterThan(ReadingLayout.toolbarHeight(false)));
+  });
+
   testWidgets('chapter arrows walk, cross books, and grey at extremes', (
     tester,
   ) async {
