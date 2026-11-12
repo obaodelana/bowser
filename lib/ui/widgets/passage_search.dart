@@ -37,7 +37,7 @@ class PassageSearch extends ConsumerStatefulWidget {
 }
 
 class _PassageSearchState extends ConsumerState<PassageSearch> {
-  static const _debounceDuration = Duration(milliseconds: 500);
+  static const _debounceDuration = Duration(milliseconds: 125);
 
   final _controller = TextEditingController();
   final _focus = FocusNode();

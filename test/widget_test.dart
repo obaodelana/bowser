@@ -622,19 +622,19 @@ void main() {
     },
   );
 
-  testWidgets('search suggestions are debounced by 500ms', (tester) async {
+  testWidgets('search suggestions are debounced by 125ms', (tester) async {
     _desktop(tester);
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'shepherd');
-    // Pump 200ms — debouncer has not fired yet, no suggestions shown yet.
-    await tester.pump(const Duration(milliseconds: 200));
+    // Pump 50ms — debouncer has not fired yet, no suggestions shown yet.
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Verses'), findsNothing);
     expect(find.text('Psalms 23:1'), findsNothing);
 
-    // Pump past the 500ms threshold (another 350ms).
-    await tester.pump(const Duration(milliseconds: 350));
+    // Pump past the 125ms threshold (another 100ms).
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     expect(find.text('Verses'), findsOneWidget);
     expect(find.text('Psalms 23:1'), findsOneWidget);
@@ -648,7 +648,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'shepherd');
-      // Immediate Enter without waiting for the 500ms timer:
+      // Immediate Enter without waiting for the debounce timer:
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('Psalms 23'), findsNWidgets(3));
