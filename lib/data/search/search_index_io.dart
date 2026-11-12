@@ -159,7 +159,7 @@ final class SearchIndexImpl implements SearchIndex {
 
 const _porterTokenizer = 'porter unicode61';
 const _plainTokenizer = 'unicode61';
-const _schemaVersion = '1';
+const _schemaVersion = '2';
 
 void _entry(List<Object?> init) async {
   final ready = init[0] as SendPort;
@@ -275,6 +275,7 @@ const _createDocuments = '''
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
     book_id TEXT NOT NULL,
+    book_order INTEGER NOT NULL,
     chapter INTEGER NOT NULL,
     verse_start INTEGER NOT NULL,
     verse_end INTEGER NOT NULL
@@ -331,6 +332,8 @@ Future<List<Object?>> _run(Database db, List<Object?> command) async {
   }
 }
 
+/// One search: bm25 confidence first, then the canonical tiebreak — the
+/// file's own book order, chapter, verse — for equal scores.
 List<Object?> _search(Database db, String match, String sourceId, int limit) {
   final rows = db.select(
     '''
@@ -339,7 +342,7 @@ List<Object?> _search(Database db, String match, String sourceId, int limit) {
     FROM verse_search
     JOIN documents d ON d.id = verse_search.rowid
     WHERE verse_search MATCH ? AND d.source_id = ?
-    ORDER BY score ASC, d.id ASC
+    ORDER BY score ASC, d.book_order ASC, d.chapter ASC, d.verse_start ASC
     LIMIT ?
     ''',
     [match, sourceId, limit],
@@ -388,10 +391,14 @@ Future<List<Object?>> _install(
         )
         ..execute(
           '''
-          INSERT INTO documents (source_id, book_id, chapter, verse_start, verse_end)
-          SELECT ?, book_id, chapter, verse_start, verse_end
-          FROM src.verses
-          ORDER BY book_id, chapter, verse_start
+          INSERT INTO documents
+            (source_id, book_id, book_order, chapter, verse_start, verse_end)
+          SELECT ?, v.book_id,
+                 COALESCE(b.book_order, 1000000),
+                 v.chapter, v.verse_start, v.verse_end
+          FROM src.verses v
+          LEFT JOIN src.books b ON b.book_id = v.book_id
+          ORDER BY v.book_id, v.chapter, v.verse_start
           ''',
           [id],
         )

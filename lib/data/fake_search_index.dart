@@ -6,17 +6,19 @@ import 'search/fts_query.dart';
 /// The in-memory [SearchIndex] for the web preview and widget tests: the
 /// shipped fixture chapters are the corpus, matched token-by-token in
 /// Dart (every token must occur, the same plain-mode AND the real index
-/// applies). Every translation id answers — the fake databases serve the
-/// same fixture text for any resource, so scoping by translation is a
-/// no-op here, honestly.
+/// applies). Hits answer in canonical reading order; there is no bm25
+/// here, so every hit reports a neutral score. Every translation id
+/// answers — the fake databases serve the same fixture text for any
+/// resource, so scoping by translation is a no-op here, honestly.
 final class FakeSearchIndex implements SearchIndex {
   FakeSearchIndex();
 
-  /// The chapters the fake databases carry text for, in reading order.
+  /// The chapters the fake databases carry text for, in canonical book
+  /// order (the ranking's book/chapter/verse tiebreak order).
   static const _shippedChapters = <(String, int, String)>[
     ('gen', 1, 'genesis'),
-    ('john', 1, 'john'),
     ('ps', 23, 'psalm'),
+    ('john', 1, 'john'),
     ('rom', 8, 'romans'),
   ];
 
@@ -52,7 +54,7 @@ final class FakeSearchIndex implements SearchIndex {
             chapter: chapter,
             verseStart: start,
             verseEnd: end,
-            score: hits.length.toDouble(),
+            score: 0,
           ),
         );
         if (hits.length >= limit) break;

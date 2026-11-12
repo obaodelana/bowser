@@ -70,6 +70,52 @@ void main() {
     return path;
   }
 
+  /// A richer translation for the ranking and normalization tests: [books]
+  /// places book ids in canonical order (deliberately not alphabetical),
+  /// [verses] adds rows `(bookId, chapter, start, end, text)`.
+  String publishBooks(
+    String id, {
+    Map<String, int> books = const {'gen': 1},
+    List<(String, int, int, int, String)> verses = const [],
+  }) {
+    final path = '${temp.path}/$id.sqlite';
+    final existing = File(path);
+    if (existing.existsSync()) existing.deleteSync();
+    final db = sqlite3.open(path);
+    db
+      ..execute('''
+        CREATE TABLE books (
+          book_id TEXT PRIMARY KEY, name TEXT NOT NULL,
+          book_order INTEGER NOT NULL, usfm TEXT NOT NULL)
+      ''')
+      ..execute('''
+        CREATE TABLE verses (
+          book_id TEXT NOT NULL, chapter INTEGER NOT NULL,
+          verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL,
+          body TEXT NOT NULL,
+          PRIMARY KEY (book_id, chapter, verse_start))
+      ''');
+    for (final MapEntry(:key, :value) in books.entries) {
+      db.execute("INSERT INTO books VALUES (?, ?, ?, 'X')", [key, key, value]);
+    }
+    for (final (bookId, chapter, start, end, text) in verses) {
+      db.execute('INSERT INTO verses VALUES (?, ?, ?, ?, ?)', [
+        bookId,
+        chapter,
+        start,
+        end,
+        text,
+      ]);
+    }
+    db
+      ..execute(
+        'CREATE TABLE meta (meta_key TEXT PRIMARY KEY, meta_value TEXT NOT NULL)',
+      )
+      ..execute("INSERT INTO meta VALUES ('id', '$id')")
+      ..close();
+    return path;
+  }
+
   Future<SearchIndexImpl?> open(
     List<({String id, String path, String sha, String language})> sources,
   ) => SearchIndexImpl.open(indexPath, [
@@ -192,5 +238,65 @@ void main() {
     ]);
     addTearDown(back!.close);
     expect(await back.search('creating', sourceId: 'kjv'), hasLength(1));
+  });
+
+  test('ties rank canonically: book order, then chapter, then verse', () async {
+    // Book ids sort alphabetically 'gen' < 'zzz', but canonically 'zzz'
+    // is the first book — the ranking must follow the file's orders.
+    final kjv = publishBooks(
+      'kjv',
+      books: {'zzz': 1, 'gen': 2},
+      verses: [
+        ('zzz', 1, 1, 1, 'truth'),
+        ('gen', 2, 3, 3, 'truth'),
+        ('gen', 3, 1, 1, 'truth'),
+      ],
+    );
+    final index = await open([
+      (id: 'kjv', path: kjv, sha: 'sha-1', language: 'eng'),
+    ]);
+    addTearDown(index!.close);
+
+    // Three single-token documents carry identical bm25 scores, so the
+    // canonical tiebreak alone decides the order: first book, then
+    // chapter, then verse — never the alphabetical id order.
+    final hits = await index.search('truth', sourceId: 'kjv');
+    expect(hits.map((hit) => (hit.bookId, hit.chapter, hit.verseStart)), [
+      ('zzz', 1, 1),
+      ('gen', 2, 3),
+      ('gen', 3, 1),
+    ]);
+  });
+
+  test('a legacy schema file is dropped and rebuilt', () async {
+    // A v1-shaped file (no book_order): the shape test
+    // rejects it, the open recreates the schema and reconciliation
+    // reinstalls from the published files — derived state, self-healing.
+    final db = sqlite3.open(indexPath);
+    db
+      ..execute(
+        'CREATE TABLE sources (id TEXT PRIMARY KEY, content_sha256 TEXT NOT '
+        'NULL, verse_count INTEGER NOT NULL, indexed_at TEXT NOT NULL)',
+      )
+      ..execute(
+        'CREATE TABLE documents (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'source_id TEXT NOT NULL, book_id TEXT NOT NULL, chapter INTEGER '
+        'NOT NULL, verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL)',
+      )
+      ..execute("INSERT INTO sources VALUES ('kjv', 'old-sha', 0, 'yesterday')")
+      ..execute(
+        'CREATE TABLE search_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+      )
+      ..execute(
+        "INSERT INTO search_config (key, value) VALUES ('schema_version', '1')",
+      )
+      ..close();
+
+    final index = await open([
+      (id: 'kjv', path: publish('kjv'), sha: 'sha-1', language: 'eng'),
+    ]);
+    addTearDown(index!.close);
+    expect(await index.search('beginning', sourceId: 'kjv'), hasLength(1));
+    expect(await index.indexedShas(), containsPair('kjv', 'sha-1'));
   });
 }

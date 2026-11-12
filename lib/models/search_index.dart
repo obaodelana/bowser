@@ -7,8 +7,8 @@ import 'verse_hit.dart';
 abstract interface class SearchIndex {
   /// The verse rows matching [raw] (plain-mode AND query, final token
   /// completed by prefix — see `data/search/fts_query.dart`), scoped to
-  /// the one [sourceId] translation, ranked by bm25 then document order,
-  /// capped at [limit].
+  /// the one [sourceId] translation, ranked by bm25 score then canonically
+  /// (book order, chapter, verse), capped at [limit].
   Future<List<VerseHit>> search(
     String raw, {
     required String sourceId,
