@@ -22,15 +22,6 @@ final class PassageSuggester {
   /// The translation id the suggestion anchors carry.
   final String resourceId;
 
-  Future<String>? _title;
-
-  /// The translation's own display title, cached after the first read —
-  /// verse rows carry it as their detail line.
-  Future<String> translationTitle() => _title ??= db.meta().then((meta) {
-    final title = meta['title'];
-    return title == null || title.isEmpty ? resourceId : title;
-  });
-
   static const _maxRows = 12;
   static const _maxBooks = 8;
   static const _maxPrefix = 10;
@@ -106,7 +97,7 @@ final class PassageSuggester {
           for (final verse in matches.take(_maxPrefix))
             SearchSuggestion(
               label: '${book.name} ${query.chapter}:$verse',
-              detail: await translationTitle(),
+              detail: resourceId.toUpperCase(),
               anchor: _anchor(book, query.chapter!, verse),
             ),
         ]);

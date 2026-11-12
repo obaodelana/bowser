@@ -195,7 +195,7 @@ class _VerseList extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        verse.title,
+                        verse.resourceId.toUpperCase(),
                         style: TextStyle(
                           fontSize: compact ? 9 : 10,
                           letterSpacing: .8,

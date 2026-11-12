@@ -24,7 +24,7 @@ class TranslationSelector extends ConsumerWidget {
     final installed = ref.watch(installedTranslationsProvider);
     final titles = [
       for (final id in installed)
-        ref.watch(translationTitleForProvider(id)).value ?? id.toUpperCase(),
+        id.toUpperCase(),
     ];
     // The address names the page's own translation: the active tab's
     // resource, or the target translation when no tab is open. Selected
@@ -37,7 +37,6 @@ class TranslationSelector extends ConsumerWidget {
     );
     final String current =
         activeTabResource ?? ref.watch(activeTranslationIdProvider);
-    final currentTitle = ref.watch(translationTitleForProvider(current)).value;
     return PopupMenuButton<String>(
       tooltip: 'Bible translation',
       position: PopupMenuPosition.under,
@@ -71,9 +70,7 @@ class TranslationSelector extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              short
-                  ? current.toUpperCase()
-                  : currentTitle ?? current.toUpperCase(),
+              current.toUpperCase(),
               style: TextStyle(fontSize: compact ? 9 : 11, color: p.muted),
             ),
             Icon(Icons.keyboard_arrow_down, size: 13, color: p.muted),
