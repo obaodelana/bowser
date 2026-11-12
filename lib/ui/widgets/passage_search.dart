@@ -162,10 +162,14 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
     final verse = anchor.location?.verse;
     // A verse reference does double duty: the chapter opens seated at the
-    // verse, and the right panel lines the verse up across every installed
-    // translation — exactly when more than one is installed.
+    // verse, and the opened tab's own panel lines the verse up across
+    // every installed translation — exactly when more than one is
+    // installed.
     if (verse != null && verse > 1) {
-      ref.read(rightPanelProvider.notifier).open(VersePanel(anchor));
+      final tab = ref.read(activeTabProvider);
+      if (tab != null) {
+        ref.read(tabPanelProvider.notifier).open(tab.uuid, VersePanel(anchor));
+      }
     }
   }
 

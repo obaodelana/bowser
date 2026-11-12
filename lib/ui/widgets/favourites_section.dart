@@ -48,8 +48,8 @@ class FavouritesSection extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => ref
-                      .read(rightPanelProvider.notifier)
-                      .open(const FavouritesPanel()),
+                      .read(tabPanelProvider.notifier)
+                      .open(newTabPanelKey, const FavouritesPanel()),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, 26),
                     padding: const EdgeInsets.symmetric(horizontal: 4),

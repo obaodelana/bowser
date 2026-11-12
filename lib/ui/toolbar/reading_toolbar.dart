@@ -25,6 +25,14 @@ class ReadingToolbar extends ConsumerWidget {
     final page = ref.watch(pageProvider).value;
     final tab = ref.watch(activeTabProvider);
     final dark = ref.watch(darkModeProvider);
+    // The panel belongs to a tab: the toggle drives the active tab's own
+    // entry (or the new-tab view's), so it swaps with the tabs.
+    final panelOpen = ref.watch(
+      activePanelProvider.select((request) => request != null),
+    );
+    final panelKey = ref.watch(
+      activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+    );
     return SizedBox(
       height: ReadingLayout.toolbarHeight(compact),
       child: Padding(
@@ -56,11 +64,24 @@ class ReadingToolbar extends ConsumerWidget {
             Expanded(
               child: ReferenceAddress(tab: tab, page: page, compact: compact),
             ),
-            if (!compact)
-              const QuietIconButton(
-                label: 'Split view — not available in this preview',
-                icon: Icons.vertical_split_outlined,
+            // The right panel's toggle: opens the active tab's panel (the
+            // default listing when nothing was asked of it) or closes it.
+            // The icon is the sidebar frame mirrored — the panel on the
+            // other side.
+            IconButton(
+              tooltip: panelOpen ? 'Close panel' : 'Open panel',
+              onPressed: () =>
+                  ref.read(tabPanelProvider.notifier).toggle(panelKey),
+              icon: Transform(
+                transform: Matrix4.diagonal3Values(-1, 1, 1),
+                alignment: Alignment.center,
+                child: AssetIcon(
+                  'assets/icons/sidebar.svg',
+                  color: ReadingPalette.of(context).muted,
+                  size: 18,
+                ),
               ),
+            ),
             SettingsMenu(
               dark: dark,
               onToggleTheme: () => ref.read(darkModeProvider.notifier).toggle(),

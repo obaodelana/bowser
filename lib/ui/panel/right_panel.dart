@@ -6,14 +6,24 @@ import '../../state/shell_state.dart';
 import '../config/theme.dart';
 
 /// The right panel bar: special cases beside the reading surface — never
-/// ordinary navigation. Today it carries the favourites listing opened by
-/// the new-tab page's 'View all', and a verse read across every installed
-/// translation.
+/// ordinary navigation. It belongs to a tab: the host resolves the owning
+/// tab's request and hands it in, so each tab carries its own panel. Today
+/// it shows the favourites listing (the new-tab page's default, opened by
+/// its 'View all') and a verse read across every installed translation;
+/// the closing is the toolbar's panel toggle, not a control in here.
 ///
 /// Dumb about layout: the host decides whether it is a desktop column or a
 /// compact full-screen surface; the panel just fills the space it is given.
 class RightPanel extends ConsumerWidget {
-  const RightPanel({super.key, required this.compact, this.onAfterNavigate});
+  const RightPanel({
+    super.key,
+    required this.request,
+    required this.compact,
+    this.onAfterNavigate,
+  });
+
+  /// What the owning tab asked the panel to show.
+  final RightPanelRequest request;
 
   final bool compact;
 
@@ -24,8 +34,6 @@ class RightPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ReadingPalette.of(context);
-    final request = ref.watch(rightPanelProvider);
-    if (request == null) return const SizedBox.shrink();
     final (title, subtitle) = switch (request) {
       FavouritesPanel() => ('Favourites', 'Chapters you saved'),
       VersePanel(:final anchor) => (
@@ -45,46 +53,30 @@ class RightPanel extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(
               compact ? 20 : 24,
               compact ? 24 : 28,
-              compact ? 12 : 16,
+              compact ? 20 : 24,
               16,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        subtitle.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: compact ? 8 : 9,
-                          letterSpacing: 1.7,
-                          height: 1.6,
-                          color: p.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        title,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Reading',
-                          fontSize: compact ? 22 : 26,
-                          letterSpacing: -.7,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
+                Text(
+                  subtitle.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: compact ? 8 : 9,
+                    letterSpacing: 1.7,
+                    height: 1.6,
+                    color: p.muted,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Close panel',
-                  onPressed: () =>
-                      ref.read(rightPanelProvider.notifier).close(),
-                  icon: const Icon(Icons.close, size: 16),
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(36, 36),
-                    visualDensity: VisualDensity.compact,
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Reading',
+                    fontSize: compact ? 22 : 26,
+                    letterSpacing: -.7,
+                    height: 1.2,
                   ),
                 ),
               ],

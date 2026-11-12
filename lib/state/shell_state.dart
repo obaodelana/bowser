@@ -120,6 +120,8 @@ class StudySession extends Notifier<StudyLibrary> {
     if (!state.space.tabs.any((tab) => tab.uuid == tabId)) return;
     state.space.removeTab(tabId);
     ref.read(readingPositionsProvider).forget(tabId);
+    // The panel belonged to the tab; it goes with it.
+    ref.read(tabPanelProvider.notifier).close(tabId);
     _notify();
   }
 
@@ -555,13 +557,16 @@ final favouritesProvider = NotifierProvider<FavouritesState, List<StudyTab>>(
   FavouritesState.new,
 );
 
-/// What the right panel bar is showing. The panel is for special cases —
-/// reading tools around one anchor — never ordinary navigation.
+/// What a tab's right panel is showing. The panel is for special cases —
+/// reading tools around one anchor — never ordinary navigation. One more
+/// request kind joins here when the verse tools land; the parallels stay
+/// with [VersePanel].
 sealed class RightPanelRequest {
   const RightPanelRequest();
 }
 
-/// The 'View all' favourites listing.
+/// The 'View all' favourites listing — also the panel's default content
+/// wherever nothing more specific has been requested.
 final class FavouritesPanel extends RightPanelRequest {
   const FavouritesPanel();
 }
@@ -575,17 +580,38 @@ final class VersePanel extends RightPanelRequest {
   final StudyTab anchor;
 }
 
-class RightPanelState extends Notifier<RightPanelRequest?> {
+/// The panel map's key for the new-tab view, which is no tab of its own.
+const newTabPanelKey = 'new-tab';
+
+/// The right panel, per tab: each tab carries its own request — switching
+/// tabs swaps panels — and the new-tab view carries one under the reserved
+/// [newTabPanelKey]. A present entry means the panel is open there; absent
+/// means closed. Session-transient, like the reading positions: nothing
+/// here reaches the persisted stores.
+class TabPanelState extends Notifier<Map<String, RightPanelRequest>> {
   @override
-  RightPanelRequest? build() => null;
+  Map<String, RightPanelRequest> build() => const {};
 
-  void open(RightPanelRequest view) => state = view;
+  /// Opens [key]'s panel on [request], replacing whatever it showed.
+  void open(String key, RightPanelRequest request) =>
+      state = {...state, key: request};
 
-  void close() => state = null;
+  /// Closes [key]'s panel; the request is forgotten, so reopening answers
+  /// the default listing.
+  void close(String key) => state = {
+    for (final entry in state.entries)
+      if (entry.key != key) entry.key: entry.value,
+  };
+
+  /// Opens [key]'s panel on the default listing, or closes it.
+  void toggle(String key) =>
+      state.containsKey(key) ? close(key) : open(key, const FavouritesPanel());
 }
 
-final rightPanelProvider =
-    NotifierProvider<RightPanelState, RightPanelRequest?>(RightPanelState.new);
+final tabPanelProvider =
+    NotifierProvider<TabPanelState, Map<String, RightPanelRequest>>(
+      TabPanelState.new,
+    );
 
 /// One installed translation's reading of a verse: its title, its verse-row
 /// label, and the text — null when the translation does not carry the verse.
@@ -855,6 +881,18 @@ final activeSpaceProvider = Provider<StudySpace>(
 final activeTabProvider = Provider<Tab?>(
   (ref) => ref.watch(studySessionProvider).space.activeTab,
 );
+
+/// The request of the panel belonging to what is on screen — the active
+/// tab's own entry, or the new-tab view's under [newTabPanelKey]. Null
+/// means the panel is closed there. Watches the session directly (see the
+/// note on [activeTabProvider]): the key must follow the live session, or
+/// a tab switch would keep showing the previous tab's panel.
+final activePanelProvider = Provider<RightPanelRequest?>((ref) {
+  final key = ref.watch(
+    activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+  );
+  return ref.watch(tabPanelProvider.select((panels) => panels[key]));
+});
 
 /// The chapter destinations around the active tab's anchor: where the
 /// reading view's arrows lead, and whether they lead anywhere. Nulls mark

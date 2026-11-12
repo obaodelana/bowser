@@ -340,10 +340,23 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await _tapNewTab(tester);
-    // Twice: the restored result row and the verse panel the search
-    // opened (the verse stays out of the tab chrome, not out of the
-    // panel).
-    expect(find.text('Genesis 2:3'), findsNWidgets(2));
+    // The restored query shows its result row. The verse panel the search
+    // opened belongs to the Genesis 2 tab — the verse stays out of the tab
+    // chrome, not out of that tab's panel — so it does not follow us here;
+    // the new-tab page's panel is its own, and closed.
+    expect(find.text('Genesis 2:3'), findsOneWidget);
+    expect(find.byType(RightPanel), findsNothing);
+    // Returning to the tab brings its verse panel back.
+    await tester.tap(find.text('Genesis 2').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Genesis 2:3'),
+      ),
+      findsOneWidget,
+    );
+    await _tapNewTab(tester);
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsNWidgets(2));
@@ -411,7 +424,8 @@ void main() {
       findsNWidgets(3),
       reason: 'every installed translation answers the verse',
     );
-    // The panel closes quietly when asked.
+    // The panel closes quietly when asked — via the toolbar's toggle, now
+    // that the panel carries no close control of its own.
     await tester.tap(find.byTooltip('Close panel'));
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsNothing);
@@ -619,6 +633,91 @@ void main() {
     expect(find.text('Favourites'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the right panel belongs to a tab: each tab carries its own', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await _searchAndOpen(tester, 'john 1');
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'psalm 23');
+
+    // The toggle opens the active tab's panel; with nothing more specific
+    // asked of it, it shows the default favourites listing.
+    await tester.tap(find.byTooltip('Open panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsOneWidget);
+    expect(find.textContaining('No favourites yet'), findsOneWidget);
+
+    // Switching tabs swaps panel states: John 1 carries none, so its
+    // panel is closed there...
+    await tester.tap(find.text('John 1').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsNothing);
+
+    // ...and Psalms 23 still carries the panel it opened.
+    await tester.tap(find.text('Psalms 23').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsOneWidget);
+
+    // Closing is the toolbar toggle's job, and the closed state travels
+    // with the tab too: Psalms 23 stays closed when we return to it.
+    await tester.tap(find.byTooltip('Close panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsNothing);
+    await tester.tap(find.text('John 1').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsOneWidget);
+    await tester.tap(find.text('Psalms 23').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("the new-tab page's panel shows the favourites listing", (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    // The fresh workspace opens on the new-tab page. The toolbar toggle
+    // opens its panel — the favourites listing, the page's own default.
+    await tester.tap(find.byTooltip('Open panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsOneWidget);
+    expect(find.textContaining('No favourites yet'), findsOneWidget);
+
+    // A passage opened from here carries its own panel state: closed.
+    await _searchAndOpen(tester, 'genesis 1');
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the panel toggle works on mobile, where the panel is full screen',
+    (tester) async {
+      _desktop(tester, width: 390, height: 844);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      // The toolbar stays above the panel surface, so the toggle remains
+      // reachable while the panel covers the content.
+      await tester.tap(find.byTooltip('Open panel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RightPanel), findsOneWidget);
+      await tester.tap(find.byTooltip('Close panel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RightPanel), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('short prefixes show every matching book with a chapter', (
     tester,

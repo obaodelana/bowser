@@ -70,6 +70,13 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact = constraints.maxWidth <= 700;
+      // The panel belongs to a tab: the active tab's own request (or the
+      // new-tab view's) decides both whether the panel is up and what it
+      // shows, so switching tabs swaps panel states.
+      final panelRequest = ref.watch(activePanelProvider);
+      final panelKey = ref.watch(
+        activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+      );
       if (!compact && _panelOpen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _closePanel();
@@ -120,17 +127,14 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                     compact: compact,
                                   ),
                                 ),
-                                if (ref.watch(
-                                  rightPanelProvider.select(
-                                    (request) => request != null,
-                                  ),
-                                ))
+                                if (panelRequest != null)
                                   Positioned.fill(
                                     child: RightPanel(
+                                      request: panelRequest,
                                       compact: true,
                                       onAfterNavigate: () => ref
-                                          .read(rightPanelProvider.notifier)
-                                          .close(),
+                                          .read(tabPanelProvider.notifier)
+                                          .close(panelKey),
                                     ),
                                   ),
                               ],
@@ -143,14 +147,13 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                     compact: compact,
                                   ),
                                 ),
-                                if (ref.watch(
-                                  rightPanelProvider.select(
-                                    (request) => request != null,
-                                  ),
-                                ))
+                                if (panelRequest != null)
                                   SizedBox(
                                     width: ReadingLayout.rightPanelWidth,
-                                    child: RightPanel(compact: false),
+                                    child: RightPanel(
+                                      request: panelRequest,
+                                      compact: false,
+                                    ),
                                   ),
                               ],
                             ),
@@ -254,7 +257,14 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
       unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
       final verse = anchor.location?.verse;
       if (verse != null && verse > 1) {
-        ref.read(rightPanelProvider.notifier).open(VersePanel(anchor));
+        // The panel belongs to a tab: the choice's own tab — the active
+        // one after the override — carries the verse panel.
+        final tab = ref.read(activeTabProvider);
+        if (tab != null) {
+          ref
+              .read(tabPanelProvider.notifier)
+              .open(tab.uuid, VersePanel(anchor));
+        }
       }
     }
     setState(() => _searchOpen = false);
