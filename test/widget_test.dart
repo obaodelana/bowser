@@ -350,7 +350,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Genesis 2 KJV:3'),
+        matching: find.text('Genesis 2:3'),
       ),
       findsOneWidget,
     );
@@ -398,7 +398,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('John 1 KJV:3'),
+        matching: find.text('John 1:3'),
       ),
       findsOneWidget,
     );
@@ -653,7 +653,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Psalms 23 KJV:1'),
+        matching: find.text('Psalms 23:1'),
       ),
       findsOneWidget,
     );
@@ -691,7 +691,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('John 1 KJV:1'),
+        matching: find.text('John 1:1'),
       ),
       findsOneWidget,
     );
@@ -705,7 +705,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Psalms 23 KJV:1'),
+        matching: find.text('Psalms 23:1'),
       ),
       findsOneWidget,
     );
@@ -767,7 +767,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Genesis 50 KJV:14'),
+        matching: find.text('Genesis 50:14'),
       ),
       findsOneWidget,
     );
@@ -786,7 +786,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Genesis 50 KJV:13'),
+        matching: find.text('Genesis 50:13'),
       ),
       findsOneWidget,
     );
@@ -797,7 +797,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Genesis 50 KJV:14'),
+        matching: find.text('Genesis 50:14'),
       ),
       findsOneWidget,
     );
@@ -806,7 +806,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Genesis 50 KJV:13'),
+        matching: find.text('Genesis 50:13'),
       ),
       findsOneWidget,
     );

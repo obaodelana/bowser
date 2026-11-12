@@ -5,6 +5,18 @@ import '../../models/tab.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
 
+/// The chapter part of a tab title, without its trailing translation id —
+/// 'Proverbs 2 KJV' reads 'Proverbs 2'. Titles our anchors built always
+/// carry the id; anything else (hand-written fixture anchors) passes
+/// through untouched.
+String _chapterLabel(StudyTab anchor) {
+  final id = anchor.resourceId.toUpperCase();
+  final title = anchor.title;
+  return title.endsWith(' $id')
+      ? title.substring(0, title.length - id.length - 1)
+      : title;
+}
+
 /// The right panel bar: special cases beside the reading surface — never
 /// ordinary navigation. It belongs to a tab: the host resolves the owning
 /// tab's request and hands it in, so each tab carries its own panel. Today
@@ -44,7 +56,9 @@ class RightPanel extends ConsumerWidget {
     final (title, subtitle) = switch (request) {
       FavouritesPanel() => ('Favourites', 'Chapters you saved'),
       VersePanel() when verseAnchor != null => (
-        '${verseAnchor!.title}:${verseAnchor!.location?.verse}',
+        // The chapter name without the tab title's translation id — each
+        // verse row below already attributes its own translation.
+        '${_chapterLabel(verseAnchor!)}:${verseAnchor!.location?.verse}',
         'In your installed translations',
       ),
       VersePanel() => ('Verses', 'Open a Bible chapter to read its verses'),
