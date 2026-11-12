@@ -36,6 +36,39 @@ void main() {
     expect(rows.single.anchor!.location!.chapter, 2);
   });
 
+  test('history rows re-target the chosen translation', () async {
+    // The suggester always serves the user's chosen translation; the
+    // recorded one is provenance, not the one to open next.
+    final asvDb = const FakeBibleDB(resourceId: 'asv');
+    final retargeted = PassageSuggester(
+      db: asvDb,
+      index: BookIndex(await asvDb.books()),
+      resourceId: 'asv',
+    );
+    final history = SearchHistory().record(
+      const StudyTab(
+        title: 'Genesis 2',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'gen', chapter: 2),
+      ),
+      DateTime(2026),
+    );
+
+    // Recents: the row keeps its hit count but opens in the chosen
+    // translation.
+    final recents = await retargeted.suggest('', history: history);
+    expect(recents.single.label, 'Genesis 2');
+    expect(recents.single.detail, '1 search');
+    expect(recents.single.anchor!.resourceId, 'asv');
+
+    // Book-stage history rows: same re-target.
+    final staged = await retargeted.suggest('gen', history: history);
+    expect(staged.first.label, 'Genesis 2');
+    expect(staged.first.detail, '1 search');
+    expect(staged.first.anchor!.resourceId, 'asv');
+  });
+
   test('book queries open the first chapters, no bare book row', () async {
     final rows = await suggester.suggest('gen');
     expect(rows.map((row) => row.label), [

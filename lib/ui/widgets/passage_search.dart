@@ -160,6 +160,10 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
     unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
+    // A reference clears the stored new-tab query once it has opened —
+    // the page returns fresh. Keyword searches keep theirs: their results
+    // are the page the user left.
+    if (!suggestion.fromKeywordSearch) widget.onQueryChanged?.call('');
     final verse = anchor.location?.verse;
     // A verse reference does double duty: the chapter opens seated at the
     // verse, and the opened tab's own panel lines the verse up across
@@ -168,7 +172,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     if (verse != null && verse > 1) {
       final tab = ref.read(activeTabProvider);
       if (tab != null) {
-        ref.read(tabPanelProvider.notifier).open(tab.uuid, VersePanel(anchor));
+        ref.read(tabPanelProvider.notifier).open(tab.uuid, const VersePanel());
       }
     }
   }
@@ -221,22 +225,36 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     return Focus(
       canRequestFocus: false,
       onKeyEvent: _handleKey,
+      // The field stays pinned while everything under it — results,
+      // recents, favourites — scrolls in the window's remaining height, so
+      // the search bar is always in view.
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildField(context, p, _focus.hasFocus),
           SizedBox(height: widget.compact ? 10 : 18),
-          ..._buildResults(
-            suggestions,
-            selectable,
-            emptyHint: (!_isDebouncing && rows.hasValue)
-                ? widget.emptyHint
-                : null,
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ..._buildResults(
+                    suggestions,
+                    selectable,
+                    emptyHint: (!_isDebouncing && rows.hasValue)
+                        ? widget.emptyHint
+                        : null,
+                  ),
+                  // At rest (empty query) the page surfaces the user's
+                  // favourites below the recents; typing makes the search
+                  // results the page.
+                  if (_controller.text.isEmpty)
+                    FavouritesSection(compact: widget.compact),
+                  SizedBox(height: widget.compact ? 32 : 48),
+                ],
+              ),
+            ),
           ),
-          // At rest (empty query) the page surfaces the user's favourites
-          // below the recents; typing makes the search results the page.
-          if (_controller.text.isEmpty)
-            FavouritesSection(compact: widget.compact),
         ],
       ),
     );

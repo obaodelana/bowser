@@ -8,9 +8,13 @@ import 'widgets/passage_search.dart';
 
 /// The empty-tab page: the passage search with its results inline, where
 /// the recent-searches list used to be — an empty query shows the recents.
-/// The query is stored in [newTabQueryProvider], so returning to the page
-/// restores what was on screen, results included, until the field is
-/// cleared.
+/// With [storeQuery] (the page itself), the query is stored in
+/// [newTabQueryProvider], so returning restores what was on screen until
+/// the field is cleared or a reference opens; the search overlay passes
+/// false — it starts empty every time and writes nothing.
+///
+/// The search field is pinned and the content beneath it scrolls within
+/// the window's remaining height, so the search bar is always in view.
 ///
 /// When [onSelect] is set (the search-overlay path), a chosen row is handed
 /// to the host instead of opening a study tab.
@@ -21,6 +25,7 @@ class NewTabView extends ConsumerWidget {
     this.autofocus,
     this.onSelect,
     this.onEscape,
+    this.storeQuery = true,
   });
   final bool compact;
 
@@ -34,43 +39,36 @@ class NewTabView extends ConsumerWidget {
   /// Handed to the search field's Escape key; null unfocuses the field.
   final VoidCallback? onEscape;
 
+  /// Whether typing is stored in [newTabQueryProvider]; the overlay's
+  /// in-tab search passes false — its queries are its own, session to
+  /// session.
+  final bool storeQuery;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        ReadingLayout.pageGutter(compact),
+        compact ? 40 : 88,
+        ReadingLayout.pageGutter(compact),
+        0,
+      ),
+      // Top-anchored: the field holds its place at the top of the window
+      // while the content under it scrolls.
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              ReadingLayout.pageGutter(compact),
-              compact ? 40 : 88,
-              ReadingLayout.pageGutter(compact),
-              48,
-            ),
-            // Top-anchored, not centered: the field holds its place while
-            // results appear, and the page overflows into a scroll.
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PassageSearch(
-                      compact: compact,
-                      autofocus: autofocus ?? !compact,
-                      emptyHint: 'Try John 1:1   or   “in the beginning”',
-                      initialQuery: ref.read(newTabQueryProvider),
-                      onQueryChanged: (query) =>
-                          ref.read(newTabQueryProvider.notifier).set(query),
-                      onSelect: onSelect,
-                      onEscape: onEscape,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: PassageSearch(
+            compact: compact,
+            autofocus: autofocus ?? !compact,
+            emptyHint: 'Try John 1:1   or   “in the beginning”',
+            initialQuery: storeQuery ? ref.read(newTabQueryProvider) : null,
+            onQueryChanged: storeQuery
+                ? (query) => ref.read(newTabQueryProvider.notifier).set(query)
+                : null,
+            onSelect: onSelect,
+            onEscape: onEscape,
           ),
         ),
       ),

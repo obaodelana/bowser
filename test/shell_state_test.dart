@@ -478,34 +478,26 @@ void main() {
     },
   );
 
-  test('keyword verse hits search across the installed translations', () async {
-    final container = ProviderContainer.test(overrides: _fakeDbOverride);
-    addTearDown(container.dispose);
+  test(
+    'keyword verse hits dedupe by reference, preferring the chosen translation',
+    () async {
+      final container = ProviderContainer.test(overrides: _fakeDbOverride);
+      addTearDown(container.dispose);
 
-    // Every installed translation contributes its own hits — searching is
-    // not limited to the active one.
-    final rows = await container.read(verseHitsProvider('shepherd').future);
-    expect(rows, isNotEmpty);
-    expect(rows.map((row) => row.anchor!.resourceId), [
-      'kjv',
-      'asv',
-      'bsb',
-    ], reason: 'the merge round-robins the registry order');
+      // The same verse hit in every install surfaces once — the user's
+      // current translation's row — not once per translation.
+      final rows = await container.read(verseHitsProvider('shepherd').future);
+      expect(rows, hasLength(1));
+      expect(rows.single.anchor!.resourceId, 'kjv');
+      expect(rows.single.detail, startsWith('KJV ·'));
 
-    // Each row attributes its translation in the detail line.
-    expect(rows.first.detail, startsWith('KJV ·'));
-    expect(rows[1].detail, startsWith('ASV ·'));
-
-    // Switching the active translation does not change the scope: the
-    // search already covers every install.
-    container.read(activeTranslationIdProvider.notifier).select('asv');
-    final again = await container.read(verseHitsProvider('shepherd').future);
-    expect(again.map((row) => row.anchor!.resourceId).toSet(), {
-      'kjv',
-      'asv',
-      'bsb',
-    });
-  });
+      // Choosing another translation re-aims the deduped row at it.
+      container.read(activeTranslationIdProvider.notifier).select('asv');
+      final again = await container.read(verseHitsProvider('shepherd').future);
+      expect(again.single.anchor!.resourceId, 'asv');
+      expect(again.single.detail, startsWith('ASV ·'));
+    },
+  );
 
   test('keyword verse hits are capped at the top 20', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
@@ -516,8 +508,19 @@ void main() {
     expect(rows.length, lessThanOrEqualTo(20));
     expect(
       rows.length,
-      20,
-      reason: 'the corpus answers more than 20 hits for this token',
+      7,
+      reason:
+          'the corpus answers more than 20 raw hits for this token, '
+          'deduplicated to 7 distinct references',
     );
+    // One row per reference: no verse surfaces twice.
+    final refs = rows
+        .map(
+          (row) =>
+              '${row.anchor!.resourceId}:${row.anchor!.location!.bookId}:'
+              '${row.anchor!.location!.chapter}:${row.anchor!.location!.verse}',
+        )
+        .toSet();
+    expect(refs.length, rows.length);
   });
 }

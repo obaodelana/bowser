@@ -37,16 +37,14 @@ final class PassageSuggester {
     final seen = history ?? SearchHistory();
     final query = PassageQuery.parse(raw);
 
-    // An empty query shows the most recently searched chapters.
+    // An empty query shows the most recently searched chapters — re-target
+    // to the chosen translation when it carries the chapter, so a search
+    // always opens in what the user reads now, not the translation of the
+    // session that recorded it.
     if (query.isEmpty) {
       return [
         for (final entry in seen.entries.take(5))
-          SearchSuggestion(
-            label: entry.studyTab.title,
-            detail: _hits(entry.hits),
-            anchor: entry.studyTab,
-            hits: entry.hits,
-          ),
+          await _historyRow(entry, seen),
       ];
     }
 
@@ -132,12 +130,7 @@ final class PassageSuggester {
       if (!matchedIds.contains(location.bookId)) continue;
       (knownChapters[location.bookId] ??= {}).add(location.chapter);
       rows.add(
-        SearchSuggestion(
-          label: entry.studyTab.title,
-          detail: _hits(entry.hits),
-          anchor: entry.studyTab,
-          hits: entry.hits,
-        ),
+        await _historyRow(entry, seen, book: matchedById(matched, location)),
       );
     }
     for (var level = 1; level <= _bookStageLevels; level++) {
@@ -149,22 +142,70 @@ final class PassageSuggester {
     }
   }
 
+  Book? matchedById(List<Book> matched, Location location) {
+    for (final book in matched) {
+      if (book.id == location.bookId) return book;
+    }
+    return null;
+  }
+
+  /// One history-derived row. The anchor re-targets the chosen translation
+  /// ([resourceId]) when it carries the chapter — the recorded
+  /// translation is provenance, not the one to open next — and falls back
+  /// to the recorded anchor when the chosen translation does not carry
+  /// the book (an unsearchable twin still opens somewhere).
+  Future<SearchSuggestion> _historyRow(
+    SearchEntry entry,
+    SearchHistory seen, {
+    Book? book,
+  }) async {
+    final anchor = entry.studyTab;
+    final location = anchor.location;
+    if (anchor.kind != StudyTabKind.bible || location == null) {
+      return _entryRow(entry);
+    }
+    book ??= index.byId(location.bookId);
+    if (book == null) return _entryRow(entry);
+    return _chapterRow(book, location.chapter, seen);
+  }
+
+  SearchSuggestion _entryRow(SearchEntry entry) => SearchSuggestion(
+    label: entry.studyTab.title,
+    detail: _hits(entry.hits),
+    anchor: entry.studyTab,
+    hits: entry.hits,
+  );
+
+  /// One chapter row for [book]. When the history has recorded this
+  /// chapter — under any translation — its hit count is the detail line
+  /// and rides the row. The anchor is always generated for the chosen
+  /// translation, so every reference open lands in what the user reads
+  /// now (see [_historyRow]).
   Future<SearchSuggestion> _chapterRow(
     Book book,
     int chapter,
     SearchHistory history,
   ) async {
-    final anchor = _anchor(book, chapter, 1);
-    final index = history.indexWhere(anchor);
-    final hits = index == -1 ? null : history.entries[index].hits;
-    final verseCount = hits != null
-        ? null
-        : (await db.verses(book.id, chapter)).length;
+    final entry = history.entries.where((entry) {
+      final location = entry.studyTab.location;
+      return entry.studyTab.kind == StudyTabKind.bible &&
+          location != null &&
+          location.bookId == book.id &&
+          location.chapter == chapter;
+    }).firstOrNull;
+    if (entry != null) {
+      return SearchSuggestion(
+        label: '${book.name} $chapter',
+        detail: _hits(entry.hits),
+        anchor: _anchor(book, chapter, 1),
+        hits: entry.hits,
+      );
+    }
+    final verseCount = (await db.verses(book.id, chapter)).length;
     return SearchSuggestion(
       label: '${book.name} $chapter',
-      detail: hits != null ? _hits(hits) : '$verseCount verses',
-      anchor: anchor,
-      hits: hits,
+      detail: '$verseCount verses',
+      anchor: _anchor(book, chapter, 1),
     );
   }
 

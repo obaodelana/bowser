@@ -8,9 +8,10 @@ import '../config/theme.dart';
 /// The right panel bar: special cases beside the reading surface — never
 /// ordinary navigation. It belongs to a tab: the host resolves the owning
 /// tab's request and hands it in, so each tab carries its own panel. Today
-/// it shows the favourites listing (the new-tab page's default, opened by
-/// its 'View all') and a verse read across every installed translation;
-/// the closing is the toolbar's panel toggle, not a control in here.
+/// it shows the favourites listing (the new-tab view's panel) and the
+/// active tab's verse read across every installed translation, walked by
+/// the chevron arrows at the panel's bottom; the closing is the toolbar's
+/// panel toggle, not a control in here.
 ///
 /// Dumb about layout: the host decides whether it is a desktop column or a
 /// compact full-screen surface; the panel just fills the space it is given.
@@ -18,12 +19,18 @@ class RightPanel extends ConsumerWidget {
   const RightPanel({
     super.key,
     required this.request,
+    required this.verseAnchor,
     required this.compact,
     this.onAfterNavigate,
   });
 
   /// What the owning tab asked the panel to show.
   final RightPanelRequest request;
+
+  /// The verse the panel reads: the owning tab's current anchor, resolved
+  /// by the host. Null under [VersePanel] means the tab has no chapter to
+  /// read verses from — the panel says so honestly.
+  final StudyTab? verseAnchor;
 
   final bool compact;
 
@@ -36,10 +43,11 @@ class RightPanel extends ConsumerWidget {
     final p = ReadingPalette.of(context);
     final (title, subtitle) = switch (request) {
       FavouritesPanel() => ('Favourites', 'Chapters you saved'),
-      VersePanel(:final anchor) => (
-        '${anchor.title}:${anchor.location?.verse}',
+      VersePanel() when verseAnchor != null => (
+        '${verseAnchor!.title}:${verseAnchor!.location?.verse}',
         'In your installed translations',
       ),
+      VersePanel() => ('Verses', 'Open a Bible chapter to read its verses'),
     };
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -89,14 +97,101 @@ class RightPanel extends ConsumerWidget {
                 compact: compact,
                 onAfterNavigate: onAfterNavigate,
               ),
-              VersePanel(:final anchor) => _VerseList(
-                anchor: anchor,
+              VersePanel() when verseAnchor != null => _VerseList(
+                anchor: verseAnchor!,
                 compact: compact,
                 onAfterNavigate: onAfterNavigate,
               ),
+              VersePanel() => _PanelNote(
+                compact: compact,
+                text:
+                    'Open a Bible chapter and its verses line up here '
+                    'across your installed translations.',
+              ),
             },
           ),
+          if (request case VersePanel() when verseAnchor != null)
+            _VerseNav(anchor: verseAnchor!, compact: compact),
         ],
+      ),
+    );
+  }
+}
+
+/// A quiet panel line for a request the current tab cannot fill.
+class _PanelNote extends StatelessWidget {
+  const _PanelNote({required this.compact, required this.text});
+
+  final bool compact;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return Padding(
+      padding: EdgeInsets.all(compact ? 20 : 24),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, height: 1.8, color: p.muted),
+      ),
+    );
+  }
+}
+
+/// The verse panel's stepping row, pinned to the panel's very bottom: '<'
+/// and '>' walk the owning tab's verse — through its own history — within
+/// the chapter, greying at the bounds.
+class _VerseNav extends ConsumerWidget {
+  const _VerseNav({required this.anchor, required this.compact});
+
+  final StudyTab anchor;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ReadingPalette.of(context);
+    final location = anchor.location!;
+    final count = ref
+        .watch(
+          verseCountProvider((
+            anchor.resourceId,
+            location.bookId,
+            location.chapter,
+          )),
+        )
+        .value;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.line)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 16,
+          vertical: compact ? 8 : 10,
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Previous verse',
+              onPressed: location.verse > 1
+                  ? () => ref.read(studySessionProvider.notifier).stepVerse(-1)
+                  : null,
+              icon: Icon(Icons.chevron_left, size: 18, color: p.muted),
+            ),
+            IconButton(
+              tooltip: 'Next verse',
+              onPressed: count != null && count > 0 && location.verse < count
+                  ? () => ref.read(studySessionProvider.notifier).stepVerse(1)
+                  : null,
+              icon: Icon(Icons.chevron_right, size: 18, color: p.muted),
+            ),
+            const Spacer(),
+            Text(
+              '${location.verse} of ${count ?? '…'}',
+              style: TextStyle(fontSize: 9, color: p.muted),
+            ),
+          ],
+        ),
       ),
     );
   }

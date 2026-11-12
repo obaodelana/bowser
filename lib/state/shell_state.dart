@@ -121,7 +121,7 @@ class StudySession extends Notifier<StudyLibrary> {
     state.space.removeTab(tabId);
     ref.read(readingPositionsProvider).forget(tabId);
     // The panel belonged to the tab; it goes with it.
-    ref.read(tabPanelProvider.notifier).close(tabId);
+    ref.read(tabPanelProvider.notifier).forget(tabId);
     _notify();
   }
 
@@ -233,7 +233,7 @@ class StudySession extends Notifier<StudyLibrary> {
   /// translation. A book's first chapter steps into the previous book's
   /// last; a book's last chapter steps into the next book's first. The
   /// walk lands on the tab's own back/forward history, so the toolbar's
-  /// (still placeholder) Back/Forward will retrace it.
+  /// Back/Forward retrace it.
   Future<void> stepChapter(int delta) async {
     if (delta != -1 && delta != 1) {
       throw ArgumentError.value(delta, 'delta', 'a chapter step is ±1');
@@ -265,6 +265,71 @@ class StudySession extends Notifier<StudyLibrary> {
         location: Location(bookId: target.$1, chapter: target.$2),
       ),
     );
+    _notify();
+  }
+
+  /// Steps the active tab's verse along [delta] — minus one for the panel's
+  /// '<' arrow, plus one for '>' — within the anchor's own chapter: the
+  /// extremes grey the arrows instead of crossing into another chapter
+  /// (chapter moves stay with the reading view's chapter ring). The step
+  /// pushes onto the tab's own history, so Back/Forward retrace it.
+  Future<void> stepVerse(int delta) async {
+    if (delta != -1 && delta != 1) {
+      throw ArgumentError.value(delta, 'delta', 'a verse step is ±1');
+    }
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    final location = anchor?.location;
+    if (tab == null ||
+        anchor == null ||
+        location == null ||
+        anchor.kind != StudyTabKind.bible) {
+      return;
+    }
+    final int verseCount;
+    try {
+      verseCount = await ref.read(
+        verseCountProvider((
+          anchor.resourceId,
+          location.bookId,
+          location.chapter,
+        )).future,
+      );
+    } catch (_) {
+      return; // the chapter's bounds are unknown: no step
+    }
+    final target = location.verse + delta;
+    if (target < 1 || target > verseCount) return; // the greyed extreme
+    tab.push(
+      StudyTab(
+        title: anchor.title,
+        kind: StudyTabKind.bible,
+        resourceId: anchor.resourceId,
+        location: Location(
+          bookId: location.bookId,
+          chapter: location.chapter,
+          verse: target,
+        ),
+      ),
+    );
+    _notify();
+  }
+
+  /// Steps the active tab one anchor back through its own history. No-op
+  /// at the history's bottom — the toolbar arrow greys there anyway.
+  void back() => _stepHistory(state.space.activeTab);
+
+  /// Steps the active tab one anchor forward through its own history.
+  void forward() => _stepHistory(state.space.activeTab, back: false);
+
+  void _stepHistory(Tab? tab, {bool back = true}) {
+    if (tab == null) return;
+    if (back ? !tab.canBack : !tab.canForward) return;
+    if (back) {
+      tab.back();
+    } else {
+      tab.forward();
+    }
     _notify();
   }
 
@@ -565,51 +630,82 @@ sealed class RightPanelRequest {
   const RightPanelRequest();
 }
 
-/// The 'View all' favourites listing — also the panel's default content
-/// wherever nothing more specific has been requested.
+/// The 'View all' favourites listing — the new-tab view's panel content.
 final class FavouritesPanel extends RightPanelRequest {
   const FavouritesPanel();
 }
 
-/// One verse read across every installed translation. [anchor] carries its
-/// verse — the reading view scrolls to it while the panel lines the
-/// translations up beside it.
+/// The active tab's verse read across every installed translation. The
+/// request carries no anchor of its own: the panel always mirrors the
+/// owning tab's current anchor, so a chapter step re-seats it at that
+/// chapter's first verse and a verse search shows the searched verse.
 final class VersePanel extends RightPanelRequest {
-  const VersePanel(this.anchor);
+  const VersePanel();
+}
 
-  final StudyTab anchor;
+/// One panel entry: the request it last showed and whether it is open.
+/// Closing keeps the request — reopening restores what the panel showed
+/// — so only [forget] (a closed tab) truly drops one.
+final class TabPanelEntry {
+  const TabPanelEntry({required this.request, required this.open});
+
+  final RightPanelRequest request;
+  final bool open;
 }
 
 /// The panel map's key for the new-tab view, which is no tab of its own.
 const newTabPanelKey = 'new-tab';
 
-/// The right panel, per tab: each tab carries its own request — switching
+/// The right panel, per tab: each tab carries its own entry — switching
 /// tabs swaps panels — and the new-tab view carries one under the reserved
-/// [newTabPanelKey]. A present entry means the panel is open there; absent
-/// means closed. Session-transient, like the reading positions: nothing
-/// here reaches the persisted stores.
-class TabPanelState extends Notifier<Map<String, RightPanelRequest>> {
+/// [newTabPanelKey]. Closing a panel keeps its request; opening restores
+/// it, falling back to the default content (the verse parallels on a
+/// bible tab, the favourites elsewhere). Session-transient, like the
+/// reading positions: nothing here reaches the persisted stores.
+class TabPanelState extends Notifier<Map<String, TabPanelEntry>> {
   @override
-  Map<String, RightPanelRequest> build() => const {};
+  Map<String, TabPanelEntry> build() => const {};
 
   /// Opens [key]'s panel on [request], replacing whatever it showed.
   void open(String key, RightPanelRequest request) =>
-      state = {...state, key: request};
+      state = {...state, key: TabPanelEntry(request: request, open: true)};
 
-  /// Closes [key]'s panel; the request is forgotten, so reopening answers
-  /// the default listing.
-  void close(String key) => state = {
+  /// Hides [key]'s panel; its request is kept for the next open.
+  void close(String key) {
+    final entry = state[key];
+    if (entry == null || !entry.open) return;
+    state = {...state, key: TabPanelEntry(request: entry.request, open: false)};
+  }
+
+  /// Drops [key]'s entry entirely — a closed tab's panel goes with it.
+  void forget(String key) => state = {
     for (final entry in state.entries)
       if (entry.key != key) entry.key: entry.value,
   };
 
-  /// Opens [key]'s panel on the default listing, or closes it.
-  void toggle(String key) =>
-      state.containsKey(key) ? close(key) : open(key, const FavouritesPanel());
+  /// Hides [key]'s open panel, or opens it on its last request — or the
+  /// default content when it has none: the verse parallels on a bible
+  /// tab, the favourites elsewhere.
+  void toggle(String key) {
+    final entry = state[key];
+    if (entry != null && entry.open) {
+      close(key);
+      return;
+    }
+    open(key, entry?.request ?? _defaultRequest(key));
+  }
+
+  RightPanelRequest _defaultRequest(String key) {
+    if (key == newTabPanelKey) return const FavouritesPanel();
+    final anchor = ref.read(activeTabProvider)?.currentStudyTab;
+    return anchor != null && anchor.kind == StudyTabKind.bible
+        ? const VersePanel()
+        : const FavouritesPanel();
+  }
 }
 
 final tabPanelProvider =
-    NotifierProvider<TabPanelState, Map<String, RightPanelRequest>>(
+    NotifierProvider<TabPanelState, Map<String, TabPanelEntry>>(
       TabPanelState.new,
     );
 
@@ -779,9 +875,10 @@ const verseHitLimit = 20;
 /// Each translation's hits arrive already ranked (bm25, then canonically)
 /// from its own scoped index query; the merge round-robins the sources in
 /// registry order — every installed translation contributes its next-best
-/// hit before any repeats — capped at [verseHitLimit] overall. Keyed by the
-/// raw query and autoDispose — the same stale-keystroke-drop contract as
-/// the reference rows.
+/// hit before any repeats — capped at [verseHitLimit] overall, then
+/// deduplicates by reference so one verse surfaces once, preferring the
+/// user's current translation. Keyed by the raw query and autoDispose —
+/// the same stale-keystroke-drop contract as the reference rows.
 final verseHitsProvider = FutureProvider.autoDispose
     .family<List<SearchSuggestion>, String>((ref, query) async {
       final tokens = tokensOf(query);
@@ -809,40 +906,61 @@ final verseHitsProvider = FutureProvider.autoDispose
         }
         if (!progressed) break;
       }
-      final rows = <SearchSuggestion>[];
+      // Deduplicate by reference: the same verse surfaces once, in the
+      // user's current translation when it has a hit there, otherwise in
+      // the translation whose hit came first. Merged order is kept — the
+      // preferred reading only replaces the row that represents it.
+      final preferred = ref.watch(activeTranslationIdProvider);
+      final chosen = <(String, int, int), VerseHit>{};
+      final order = <(String, int, int)>[];
       for (final hit in merged) {
+        final key = (hit.bookId, hit.chapter, hit.verseStart);
+        final existing = chosen[key];
+        if (existing == null) {
+          chosen[key] = hit;
+          order.add(key);
+        } else if (hit.sourceId == preferred &&
+            existing.sourceId != preferred) {
+          chosen[key] = hit;
+        }
+      }
+      final rows = <SearchSuggestion>[];
+      for (final key in order) {
+        final hit = chosen[key]!;
+        final (bookId, chapter, verseStart) = key;
         try {
           final resourceId = hit.sourceId;
           final book = (await ref.watch(
             bookIndexForProvider(resourceId).future,
-          )).byId(hit.bookId);
+          )).byId(bookId);
           if (book == null) continue;
           final passage =
               (await ref
                       .watch(bibleDbForProvider(resourceId).future)
-                      .then((db) => db.verseRows(hit.bookId, hit.chapter)))
-                  .where((passage) => passage.start == hit.verseStart)
+                      .then((db) => db.verseRows(bookId, chapter)))
+                  .where((passage) => passage.start == verseStart)
                   .firstOrNull;
-          final span = hit.verseStart == hit.verseEnd
-              ? '${hit.verseStart}'
-              : '${hit.verseStart}–${hit.verseEnd}';
+          final span = verseStart == hit.verseEnd
+              ? '$verseStart'
+              : '$verseStart–${hit.verseEnd}';
           rows.add(
             SearchSuggestion(
-              label: '${book.name} ${hit.chapter}:$span',
+              label: '${book.name} $chapter:$span',
               detail: passage == null
                   ? resourceId.toUpperCase()
                   : '${resourceId.toUpperCase()} · '
                         '${verseSnippet(passage.text, tokens)}',
               anchor: StudyTab(
-                title: '${book.name} ${hit.chapter}',
+                title: '${book.name} $chapter',
                 kind: StudyTabKind.bible,
                 resourceId: resourceId,
                 location: Location(
-                  bookId: hit.bookId,
-                  chapter: hit.chapter,
-                  verse: hit.verseStart,
+                  bookId: bookId,
+                  chapter: chapter,
+                  verse: verseStart,
                 ),
               ),
+              fromKeywordSearch: true,
             ),
           );
         } catch (_) {
@@ -882,16 +1000,31 @@ final activeTabProvider = Provider<Tab?>(
   (ref) => ref.watch(studySessionProvider).space.activeTab,
 );
 
-/// The request of the panel belonging to what is on screen — the active
-/// tab's own entry, or the new-tab view's under [newTabPanelKey]. Null
-/// means the panel is closed there. Watches the session directly (see the
-/// note on [activeTabProvider]): the key must follow the live session, or
-/// a tab switch would keep showing the previous tab's panel.
+/// The request of the panel belonging to what is on screen, when it is
+/// open — the active tab's own entry, or the new-tab view's under
+/// [newTabPanelKey]. Null means the panel is closed there (its last
+/// request stays stored). Watches the session directly (see the note on
+/// [activeTabProvider]): the key must follow the live session, or a tab
+/// switch would keep showing the previous tab's panel.
 final activePanelProvider = Provider<RightPanelRequest?>((ref) {
   final key = ref.watch(
     activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
   );
-  return ref.watch(tabPanelProvider.select((panels) => panels[key]));
+  final entry = ref.watch(tabPanelProvider.select((panels) => panels[key]));
+  return entry != null && entry.open ? entry.request : null;
+});
+
+/// How many verses the chapter of [key] — a (translation, book, chapter)
+/// triple — carries, in that translation. Zero when the translation
+/// answers nothing; the panel's verse arrows grey past the real bounds.
+final verseCountProvider = FutureProvider.family<int, (String, String, int)>((
+  ref,
+  key,
+) async {
+  final (resourceId, bookId, chapter) = key;
+  final db = await ref.watch(bibleDbForProvider(resourceId).future);
+  final verses = await db.verses(bookId, chapter);
+  return verses.fold<int>(0, (max, verse) => verse > max ? verse : max);
 });
 
 /// The chapter destinations around the active tab's anchor: where the

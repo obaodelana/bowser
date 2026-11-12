@@ -49,9 +49,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
     final isModifier =
         HardwareKeyboard.instance.isMetaPressed ||
         HardwareKeyboard.instance.isControlPressed;
-    if (isModifier &&
-        (event.logicalKey == LogicalKeyboardKey.keyT ||
-            event.logicalKey == LogicalKeyboardKey.keyK)) {
+    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyT) {
       _openNewTab();
       return true;
     }
@@ -72,11 +70,24 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       final compact = constraints.maxWidth <= 700;
       // The panel belongs to a tab: the active tab's own request (or the
       // new-tab view's) decides both whether the panel is up and what it
-      // shows, so switching tabs swaps panel states.
+      // shows, so switching tabs swaps panel states. The verse panel
+      // mirrors the active tab's current anchor — the request carries no
+      // anchor of its own.
       final panelRequest = ref.watch(activePanelProvider);
       final panelKey = ref.watch(
         activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
       );
+      final verseAnchor = ref.watch(
+        studySessionProvider.select(
+          (library) => library.space.activeTab?.currentStudyTab,
+        ),
+      );
+      final panelVerseAnchor =
+          panelRequest is VersePanel &&
+              verseAnchor?.kind == StudyTabKind.bible &&
+              verseAnchor?.location != null
+          ? verseAnchor
+          : null;
       if (!compact && _panelOpen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _closePanel();
@@ -131,6 +142,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                   Positioned.fill(
                                     child: RightPanel(
                                       request: panelRequest,
+                                      verseAnchor: panelVerseAnchor,
                                       compact: true,
                                       onAfterNavigate: () => ref
                                           .read(tabPanelProvider.notifier)
@@ -152,6 +164,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                     width: ReadingLayout.rightPanelWidth,
                                     child: RightPanel(
                                       request: panelRequest,
+                                      verseAnchor: panelVerseAnchor,
                                       compact: false,
                                     ),
                                   ),
@@ -192,6 +205,35 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   /// for the same tab never blanks the screen.
   String? _loadedTabUuid;
   TabPage? _loadedPage;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    super.dispose();
+  }
+
+  /// Cmd/Ctrl+K opens this tab's search overlay — the hint under the
+  /// reading page's search field. On the new-tab state there is no tab to
+  /// search within and the field is already on screen, so the key falls
+  /// through.
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final isModifier =
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isControlPressed;
+    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyK) {
+      if (ref.read(activeTabProvider) == null) return false;
+      if (!_searchOpen) setState(() => _searchOpen = true);
+      return true;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,8 +290,9 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
 
   /// The overlay's choice: the anchor takes over the active tab (pushed
   /// onto its history), the search is recorded, and a verse choice also
-  /// lines itself up in the right panel — the same double duty the
-  /// new-tab page's choice performs.
+  /// opens the tab's verse panel — the same double duty the new-tab
+  /// page's choice performs. The panel request carries no anchor: it
+  /// mirrors the tab's current anchor, which is this choice.
   void _overrideWithSuggestion(SearchSuggestion suggestion) {
     final anchor = suggestion.anchor;
     if (anchor != null) {
@@ -257,13 +300,11 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
       unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
       final verse = anchor.location?.verse;
       if (verse != null && verse > 1) {
-        // The panel belongs to a tab: the choice's own tab — the active
-        // one after the override — carries the verse panel.
         final tab = ref.read(activeTabProvider);
         if (tab != null) {
           ref
               .read(tabPanelProvider.notifier)
-              .open(tab.uuid, VersePanel(anchor));
+              .open(tab.uuid, const VersePanel());
         }
       }
     }
@@ -406,6 +447,7 @@ class _SearchOverlay extends StatelessWidget {
                     child: NewTabView(
                       compact: true,
                       autofocus: true,
+                      storeQuery: false,
                       onSelect: onSelect,
                       onEscape: onClose,
                     ),

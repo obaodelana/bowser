@@ -8,6 +8,7 @@ final class SearchSuggestion {
     required this.detail,
     this.anchor,
     this.hits,
+    this.fromKeywordSearch = false,
   });
 
   /// The row's title, e.g. 'Genesis 2' — empty for hint lines.
@@ -22,6 +23,11 @@ final class SearchSuggestion {
 
   /// How often the search history has recorded this anchor, when it has.
   final int? hits;
+
+  /// Whether the row came from the full-text keyword search rather than a
+  /// scripture reference: keyword rows carry their own translation (the
+  /// snippet's), so hosts can treat the two open paths differently.
+  final bool fromKeywordSearch;
 
   bool get isHint => anchor == null;
 }

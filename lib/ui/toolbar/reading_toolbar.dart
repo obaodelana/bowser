@@ -33,6 +33,18 @@ class ReadingToolbar extends ConsumerWidget {
     final panelKey = ref.watch(
       activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
     );
+    // The history arrows retrace the active tab's own anchors; the tab
+    // mutates in place, so the flags read from the live session.
+    final canBack = ref.watch(
+      studySessionProvider.select(
+        (library) => library.space.activeTab?.canBack ?? false,
+      ),
+    );
+    final canForward = ref.watch(
+      studySessionProvider.select(
+        (library) => library.space.activeTab?.canForward ?? false,
+      ),
+    );
     return SizedBox(
       height: ReadingLayout.toolbarHeight(compact),
       child: Padding(
@@ -53,12 +65,21 @@ class ReadingToolbar extends ConsumerWidget {
               ),
             ),
             if (!compact) ...[
-              // Reserved for per-tab location history. The tab model already
-              // has immutable locations; stacks of them power these later.
-              const QuietIconButton(label: 'Back', icon: Icons.arrow_back),
-              const QuietIconButton(
+              // Per-tab history: each button retraces the active tab's own
+              // anchors, greying at the ends of its history stack.
+              QuietIconButton(
+                label: 'Back',
+                icon: Icons.arrow_back,
+                onPressed: canBack
+                    ? () => ref.read(studySessionProvider.notifier).back()
+                    : null,
+              ),
+              QuietIconButton(
                 label: 'Forward',
                 icon: Icons.arrow_forward,
+                onPressed: canForward
+                    ? () => ref.read(studySessionProvider.notifier).forward()
+                    : null,
               ),
             ],
             Expanded(

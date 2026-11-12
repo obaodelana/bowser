@@ -320,17 +320,12 @@ void main() {
       reason: 'placeholder subtitle renders as an uppercase eyebrow',
     );
 
-    // The search landed in history at chapter granularity. Returning to
-    // the new-tab page restores the stored query with its results; the
-    // recents show once the field is cleared.
+    // The search landed in history at chapter granularity — and a
+    // successful reference clears the stored query, so returning to the
+    // new-tab page shows a fresh field with the recents ('Genesis 2',
+    // once in the sidebar row and once in the recents).
     await _tapNewTab(tester);
-    // Twice: the sidebar tab row and the restored result row — the same
-    // pair the recents state shows after the field is cleared below.
     expect(find.text('Genesis 2'), findsNWidgets(2));
-    await tester.enterText(find.byType(TextField), '');
-    await tester.pumpAndSettle();
-    expect(find.text('Genesis 2'), findsNWidgets(2));
-    expect(find.text('1 search'), findsOneWidget);
 
     // A verse-level repeat folds into the same chapter entry.
     await tester.enterText(find.byType(TextField), 'genesis 2:3');
@@ -340,11 +335,11 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await _tapNewTab(tester);
-    // The restored query shows its result row. The verse panel the search
-    // opened belongs to the Genesis 2 tab — the verse stays out of the tab
-    // chrome, not out of that tab's panel — so it does not follow us here;
-    // the new-tab page's panel is its own, and closed.
-    expect(find.text('Genesis 2:3'), findsOneWidget);
+    // The verse panel the search opened belongs to the Genesis 2 tab —
+    // the verse stays out of the tab chrome, not out of that tab's panel
+    // — so it does not follow us here; the new-tab page's panel is its
+    // own, and closed.
+    expect(find.text('Genesis 2:3'), findsNothing);
     expect(find.byType(RightPanel), findsNothing);
     // Returning to the tab brings its verse panel back.
     await tester.tap(find.text('Genesis 2').first);
@@ -357,8 +352,7 @@ void main() {
       findsOneWidget,
     );
     await _tapNewTab(tester);
-    await tester.enterText(find.byType(TextField), '');
-    await tester.pumpAndSettle();
+    // The recents show once the (cleared) field is empty.
     expect(find.text('Genesis 2'), findsNWidgets(2));
     expect(find.text('2 searches'), findsOneWidget);
   });
@@ -645,12 +639,27 @@ void main() {
     await _tapNewTab(tester);
     await _searchAndOpen(tester, 'psalm 23');
 
-    // The toggle opens the active tab's panel; with nothing more specific
-    // asked of it, it shows the default favourites listing.
+    // The toggle opens the active tab's panel; on a bible tab the default
+    // is the tab's verse — chapter and verse 1 — across the installs.
     await tester.tap(find.byTooltip('Open panel'));
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsOneWidget);
-    expect(find.textContaining('No favourites yet'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Psalms 23:1'),
+      ),
+      findsOneWidget,
+    );
+    // The verse arrows sit at the panel's bottom, greyed at the bounds.
+    expect(find.byTooltip('Previous verse'), findsOneWidget);
+    final previous = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Previous verse'),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(previous.onPressed, isNull);
 
     // Switching tabs swaps panel states: John 1 carries none, so its
     // panel is closed there...
@@ -673,9 +682,27 @@ void main() {
     await tester.tap(find.byTooltip('Open panel'));
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('John 1:1'),
+      ),
+      findsOneWidget,
+    );
+    // Closing retains the last request: reopening Psalms 23's panel
+    // restores the verse parallels rather than starting over.
     await tester.tap(find.text('Psalms 23').first);
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsNothing);
+    await tester.tap(find.byTooltip('Open panel'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Psalms 23:1'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -718,6 +745,176 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the panel steps verses and the toolbar retraces them', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    // The chapter's last verse: the next arrow greys at the bound, the
+    // previous one is live.
+    await _searchAndOpen(tester, 'genesis 50:14');
+    await tester.pumpAndSettle();
+    expect(find.byType(RightPanel), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Genesis 50:14'),
+      ),
+      findsOneWidget,
+    );
+    IconButton arrow(String tooltip) => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(arrow('Next verse').onPressed, isNull);
+    expect(arrow('Previous verse').onPressed, isNotNull);
+
+    // Stepping moves the panel — onto the tab's own history.
+    await tester.tap(find.byTooltip('Previous verse'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Genesis 50:13'),
+      ),
+      findsOneWidget,
+    );
+
+    // The toolbar Back retraces the verse step, Forward re-applies it.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Genesis 50:14'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Forward'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(RightPanel),
+        matching: find.text('Genesis 50:13'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the toolbar arrows retrace the tab’s own history', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await _searchAndOpen(tester, 'psalm 23');
+    // A fresh tab: no history either way.
+    IconButton arrow(String tooltip) => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(arrow('Back').onPressed, isNull);
+    expect(arrow('Forward').onPressed, isNull);
+
+    // A chapter step pushes onto the tab's history; back is live, forward
+    // is not.
+    await tester.tap(find.byTooltip('Previous chapter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 22'), findsNWidgets(3));
+    expect(arrow('Back').onPressed, isNotNull);
+    expect(arrow('Forward').onPressed, isNull);
+
+    // Back returns to the chapter the tab opened with; Forward re-applies
+    // the step.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(arrow('Forward').onPressed, isNotNull);
+    await tester.tap(find.byTooltip('Forward'));
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 22'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the in-tab search overlay starts empty and stores nothing', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    // A keyword search from the page is stored with its results — regular
+    // searches are remembered on the new-tab page.
+    await _searchAndOpen(tester, 'shepherd');
+    await _tapNewTab(tester);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'shepherd',
+    );
+
+    // The overlay never inherits it: a tab's search starts empty.
+    await tester.tap(find.text('Psalms 23').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Go to a passage or search your books'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+
+    // Choosing a reference there overrides the tab and is not remembered:
+    // reopening the overlay is empty again.
+    await _searchAndOpen(tester, 'genesis 1');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Let there be light'), findsOneWidget);
+    await tester.tap(find.text('Go to a passage or search your books'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    // And the overlay never wrote the page's stored query either.
+    await _tapNewTab(tester);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'shepherd',
+    );
+    expect(find.text('Psalms 23:1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the search field stays pinned while results scroll', (
+    tester,
+  ) async {
+    _desktop(tester, height: 500);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    // Enough rows to overflow the window; scrolling the results must not
+    // carry the field away.
+    await tester.enterText(find.byType(TextField), 'the');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    final fieldTop = tester.getTopLeft(find.byType(TextField)).dy;
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(TextField)).dy, fieldTop);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('short prefixes show every matching book with a chapter', (
     tester,
@@ -792,10 +989,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // The keyword group leads when no reference matched, with a 'Verses'
-    // category heading and naive snippet. Each installed translation
-    // answers with its own row.
+    // category heading and naive snippet. One row per reference — the
+    // same verse in several translations is deduplicated.
     expect(find.text('Verses'), findsOneWidget);
-    expect(find.text('Psalms 23:1'), findsNWidgets(3));
+    expect(find.text('Psalms 23:1'), findsOneWidget);
     expect(find.textContaining('shepherd'), findsWidgets);
 
     // Submitting opens the verse's chapter seated at the verse.
@@ -842,7 +1039,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     expect(find.text('Verses'), findsOneWidget);
-    expect(find.text('Psalms 23:1'), findsNWidgets(3));
+    expect(find.text('Psalms 23:1'), findsOneWidget);
   });
 
   testWidgets(
@@ -860,51 +1057,72 @@ void main() {
     },
   );
 
-  testWidgets('keyboard shortcuts Cmd+T, Ctrl+T and Cmd+K open new tab', (
-    tester,
-  ) async {
-    _desktop(tester);
-    await tester.pumpWidget(_scope());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Cmd+T and Ctrl+T open a new tab; Cmd+K opens the in-tab search',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
 
-    // Open John 1 tab.
-    await _searchAndOpen(tester, 'john 1');
-    expect(find.text('John 1'), findsNWidgets(3));
+      // Open John 1 tab.
+      await _searchAndOpen(tester, 'john 1');
+      expect(find.text('John 1'), findsNWidgets(3));
 
-    // Press Cmd+T to open a new tab.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await tester.pumpAndSettle();
+      // Press Cmd+T to open a new tab.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
 
-    // New-tab view is mounted and reference address shows 'New tab'.
-    expect(find.text('New tab'), findsWidgets);
-    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+      // New-tab view is mounted and reference address shows 'New tab'.
+      expect(find.text('New tab'), findsWidgets);
+      expect(find.text('Go to a passage or search your books'), findsOneWidget);
 
-    // Open John 1 again.
-    await _searchAndOpen(tester, 'john 1');
-    expect(find.text('John 1'), findsNWidgets(3));
+      // Open John 1 again.
+      await _searchAndOpen(tester, 'john 1');
+      expect(find.text('John 1'), findsNWidgets(3));
 
-    // Press Ctrl+T to open a new tab.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('New tab'), findsWidgets);
-    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+      // Press Ctrl+T to open a new tab.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('New tab'), findsWidgets);
+      expect(find.text('Go to a passage or search your books'), findsOneWidget);
 
-    // Open John 1 again.
-    await _searchAndOpen(tester, 'john 1');
-    expect(find.text('John 1'), findsNWidgets(3));
+      // Open John 1 again.
+      await _searchAndOpen(tester, 'john 1');
+      expect(find.text('John 1'), findsNWidgets(3));
 
-    // Press Cmd+K to open search / new tab.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('New tab'), findsWidgets);
-    expect(find.text('Go to a passage or search your books'), findsOneWidget);
-  });
+      // Press Cmd+K to open the in-tab search overlay: the field pops over
+      // the reading page — the tab keeps its place, no redirect.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        find.textContaining('my shepherd'),
+        findsNothing,
+        reason: 'psalm 23 is a different tab; john 1 stays mounted',
+      );
+      expect(find.textContaining('was with God'), findsOneWidget);
+      // Escape closes the overlay without leaving the tab.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.textContaining('was with God'), findsOneWidget);
+
+      // On the new-tab state there is no tab to search within — Cmd+K is
+      // a no-op: the page's own field already serves, no overlay on top.
+      await _tapNewTab(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+    },
+  );
 
   testWidgets('settings theme and study-space previews work', (tester) async {
     await tester.pumpWidget(_scope());

@@ -17,10 +17,15 @@ flutter run -d chrome
   out at the Bible's first and last chapters.
 - Favourited chapters: the heart under a chapter saves it at chapter
   granularity, the new-tab page stages favourites in their own section
-  below the recent searches, and 'View all' opens the right panel bar.
-  The right panel also reads one verse across every installed
-  translation when a verse reference is searched. Double-tap verse tools
-  are still deferred.
+  below the recent searches, and 'View all' opens the right panel bar
+  (the new-tab view's own panel). The right panel belongs to a tab —
+  each tab carries its own, toggled with the toolbar's panel button;
+  closing keeps what it showed, reopening restores it. On a Bible tab
+  the panel reads the tab's current verse across every installed
+  translation (verse 1 when nothing is selected), with '<'/'>' arrows at
+  the panel's bottom stepping through the chapter — each step lands on
+  the tab's own back/forward history. Double-tap verse tools are still
+  deferred.
 - Real KJV, ASV and BSB text from published canonical sqlite files, and
   explicitly illustrative commentary from the HTML mockups.
 - Full-text verse search: queries that do not match a reference complete against
@@ -29,9 +34,10 @@ flutter run -d chrome
   `believe`, naive snippets), grouped under a 'Verses' heading; opening a hit
   navigates to the chapter seated at the verse. The reading view remembers each
   tab's scroll position, so switching tabs away and back keeps your place.
-- Fixture tab navigation, in-app back/forward, study-space switching,
-  translation switching (KJV/ASV/BSB from the reference-address selector), and
-  a settings theme toggle.
+- Fixture tab navigation, per-tab back/forward history in the toolbar
+  (retracing searches, chapter steps and verse steps, greyed at the ends),
+  study-space switching, translation switching (KJV/ASV/BSB from the
+  reference-address selector), and a settings theme toggle.
 - Persistence: tabs, study spaces, search history, favourites and user prefs
   (last chosen translation, theme) are persisted
   via Hive with tailored compaction strategies; reload restores your workspace.
@@ -47,21 +53,23 @@ name or abbreviation (with optional chapter and verse) in the new-tab search
 field completes through a local prefix trie and opens the passage as a study
 tab; chapters a translation does not carry open as an honest placeholder page.
 A verse reference opens chapter-titled chrome with the view seated at the
-verse. The
+verse, and every reference open — fresh rows, recents and history rows alike —
+lands in your chosen translation, never the one that first recorded it. The
 results render inline in the page — an empty query shows the recent searches
-there, and the query itself is stored: returning to the new-tab page restores
-the query and its results until the field is cleared. The reading view's
-bottom search field opens a popup overlay that mirrors the new-tab page; a
+there — and the search field stays pinned while the results scroll. Keyword
+(non-reference) searches are the only ones the new-tab page remembers:
+returning restores the query and its results until the field is cleared; a
+successful reference query clears it instead. The reading view's bottom search
+field opens a popup overlay that mirrors the new-tab page (Cmd/Ctrl+K opens it
+directly on a tab); the overlay starts empty each time, stores nothing, and a
 choice made there overrides the active tab (pushed onto its history) instead
-of opening a second one. Keyword (non-reference) search offers the top 20
-verse hits merged across every installed translation — each source's own
-ranked hits round-robined in registry order, every row attributing its
-translation. Searches are
-recorded in an in-memory chapter-level history
-that feeds the completion list. Split
-view, reading preferences, tab editing, and study-space creation are not
-implemented. Unavailable actions are disabled or explicitly identified as
-previews. No backend or account is required.
+of opening a second one. Keyword search offers the top 20 verse hits merged
+across every installed translation and deduplicated by reference, so one verse
+surfaces once — in your chosen translation when it has a hit there, every row
+attributing its translation. Searches are recorded in a chapter-level history
+that feeds the completion list. Reading preferences, tab editing, and
+study-space creation are not implemented. Unavailable actions are disabled or
+explicitly identified as previews. No backend or account is required.
 
 ## Structure
 
