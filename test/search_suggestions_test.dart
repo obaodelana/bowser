@@ -82,7 +82,7 @@ void main() {
     expect(anchor.location!.bookId, 'gen');
     expect(anchor.location!.chapter, 1);
     expect(anchor.location!.verse, 1);
-    expect(anchor.title, 'Genesis 1');
+    expect(anchor.title, 'Genesis 1 KJV');
   });
 
   test(
@@ -161,7 +161,7 @@ void main() {
     expect(rows.first.label, 'Genesis 2:1');
     expect(rows.first.detail, 'KJV');
     // Verse-1 anchors are chapter tops, so the anchor itself is chapter-level.
-    expect(rows.first.anchor!.title, 'Genesis 2');
+    expect(rows.first.anchor!.title, 'Genesis 2 KJV');
     // Prefix completion reaches multi-digit verses too.
     final verses = await suggester.db.verses('gen', 2);
     if (verses.last >= 10) {
@@ -175,10 +175,10 @@ void main() {
   test('verse rows anchor their tab at chapter-granular titles', () async {
     final rows = await suggester.suggest('genesis 2:3');
     final anchor = rows.firstWhere((row) => row.label == 'Genesis 2:3').anchor!;
-    // The menu row names the verse, but the anchor names the chapter: the
-    // tab menu and page header drop the verse, the location keeps it so the
-    // reading view scrolls to it.
-    expect(anchor.title, 'Genesis 2');
+    // The menu row names the verse, but the anchor names the chapter (and
+    // its translation): the tab menu and page header drop the verse, the
+    // location keeps it so the reading view scrolls to it.
+    expect(anchor.title, 'Genesis 2 KJV');
     expect(anchor.location!.verse, 3);
   });
 

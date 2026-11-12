@@ -122,7 +122,7 @@ void main() {
       final tab = container.read(activeTabProvider)!;
       expect(tab.currentStudyTab.location, _johnAnchor.location);
       expect(tab.currentStudyTab.resourceId, 'asv');
-      expect(tab.currentStudyTab.title, 'John 1');
+      expect(tab.currentStudyTab.title, 'John 1 ASV');
       expect(tab.canBack, isTrue, reason: 'the switch is navigable back');
       expect(
         (await container.read(pageProvider.future))?.sourceTitle,
@@ -170,7 +170,7 @@ void main() {
       ),
     );
     await session.stepChapter(-1);
-    expect(current().title, 'Psalms 22');
+    expect(current().title, 'Psalms 22 KJV');
     expect(current().resourceId, 'kjv', reason: 'walks the tab translation');
     expect(container.read(activeTabProvider)!.canBack, isTrue);
 
@@ -178,14 +178,15 @@ void main() {
     // chapter — and a step forward returns to John 1.
     session.openTab(_johnAnchor);
     await session.stepChapter(-1);
-    expect(current().title, 'Luke 24');
+    expect(current().title, 'Luke 24 KJV');
     await session.stepChapter(1);
-    expect(current().title, 'John 1', reason: 'Luke 24 steps forward once');
+    expect(current().title, 'John 1 KJV', reason: 'Luke 24 steps forward once');
 
     // Greyed extremes are no-ops: Genesis 1 has no previous chapter, and
     // Revelation 22 has no next.
     session.openTab(_genesisAnchor);
     await session.stepChapter(-1);
+    // The extreme is a no-op: the tab keeps the opened anchor's title.
     expect(current().title, 'Genesis 1');
     session.openTab(
       const StudyTab(
@@ -410,7 +411,7 @@ void main() {
       ),
     );
     final entries = container.read(searchHistoryProvider).entries;
-    expect(entries.single.studyTab.title, 'Genesis 2');
+    expect(entries.single.studyTab.title, 'Genesis 2 KJV');
     expect(entries.single.studyTab.location!.verse, 1);
     expect(entries.single.hits, 1);
 

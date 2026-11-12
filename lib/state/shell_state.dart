@@ -190,9 +190,10 @@ class StudySession extends Notifier<StudyLibrary> {
   }
 
   /// Switches the translation of the active tab to [resourceId], pushing a
-  /// re-anchored study tab (same title and location, new resource) so the
-  /// tab's per-chapter back/forward history can walk the switch back. Also
-  /// makes [resourceId] the target for new searches.
+  /// re-anchored study tab (same location, retitled for the new resource,
+  /// e.g. 'John 1 KJV' becomes 'John 1 ASV') so the tab's per-chapter
+  /// back/forward history can walk the switch back. Also makes
+  /// [resourceId] the target for new searches.
   ///
   /// The tab keeps its translation when the target does not carry its book
   /// or the translation is not installed — the switch then only changes the
@@ -209,22 +210,27 @@ class StudySession extends Notifier<StudyLibrary> {
         anchor.resourceId == resourceId) {
       return;
     }
+    StudyTab? reanchored;
     try {
       final db = await ref.read(bibleDbForProvider(resourceId).future);
-      if (!(await db.books()).any((book) => book.id == location.bookId)) {
+      final book = (await db.books())
+          .where((book) => book.id == location.bookId)
+          .firstOrNull;
+      if (book == null) {
         return; // the target translation does not carry this book
       }
-    } catch (_) {
-      return; // unknown translation: nothing to re-anchor into
-    }
-    tab.push(
-      StudyTab(
-        title: anchor.title,
+      reanchored = StudyTab(
+        title:
+            '${book.name} ${location.chapter} '
+            '${resourceId.toUpperCase()}',
         kind: StudyTabKind.bible,
         resourceId: resourceId,
         location: location,
-      ),
-    );
+      );
+    } catch (_) {
+      return; // unknown translation: nothing to re-anchor into
+    }
+    tab.push(reanchored);
     _notify();
   }
 
@@ -259,7 +265,9 @@ class StudySession extends Notifier<StudyLibrary> {
     if (book == null) return; // unknown book id: nothing to title it with
     tab.push(
       StudyTab(
-        title: '${book.name} ${target.$2}',
+        title:
+            '${book.name} ${target.$2} '
+            '${anchor.resourceId.toUpperCase()}',
         kind: StudyTabKind.bible,
         resourceId: anchor.resourceId,
         location: Location(bookId: target.$1, chapter: target.$2),
@@ -553,7 +561,9 @@ class SearchHistoryState extends Notifier<SearchHistory> {
     if (book == null) return;
     state = state.record(
       StudyTab(
-        title: '${book.name} ${location.chapter}',
+        title:
+            '${book.name} ${location.chapter} '
+            '${anchor.resourceId.toUpperCase()}',
         kind: anchor.kind,
         resourceId: anchor.resourceId,
         location: Location(bookId: location.bookId, chapter: location.chapter),
@@ -951,7 +961,9 @@ final verseHitsProvider = FutureProvider.autoDispose
                   : '${resourceId.toUpperCase()} · '
                         '${verseSnippet(passage.text, tokens)}',
               anchor: StudyTab(
-                title: '${book.name} $chapter',
+                title:
+                    '${book.name} $chapter '
+                    '${resourceId.toUpperCase()}',
                 kind: StudyTabKind.bible,
                 resourceId: resourceId,
                 location: Location(
