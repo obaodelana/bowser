@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../models/search_index.dart';
 import '../../models/verse_hit.dart';
 import 'fts_query.dart';
+import 'verse_normalizer.dart';
 
 /// The native arm of the verse search index: one app-owned writable
 /// `search.sqlite` in the app support directory, fed from the installed
@@ -70,9 +71,9 @@ final class SearchIndexImpl implements SearchIndex {
     required String sourceId,
     int limit = 8,
   }) async {
-    final match = matchString(tokensOf(raw));
-    if (match == null) return const [];
-    final reply = await _ask(['search', match, sourceId, limit]);
+    final tokens = tokensOf(raw);
+    if (tokens.isEmpty) return const [];
+    final reply = await _ask(['search', tokens, sourceId, limit]);
     return reply is List && reply.first == 'ok' && reply[1] is List
         ? List<VerseHit>.from(reply[1])
         : const [];
@@ -83,7 +84,8 @@ final class SearchIndexImpl implements SearchIndex {
     required String id,
     required String path,
     required String contentSha256,
-  }) => _expectOk(_ask(['install', id, path, contentSha256]));
+    required String language,
+  }) => _expectOk(_ask(['install', id, path, contentSha256, language]));
 
   @override
   Future<void> remove(String id) => _expectOk(_ask(['remove', id]));
@@ -126,8 +128,8 @@ final class SearchIndexImpl implements SearchIndex {
   /// The single write trigger (the maintenance guide's §5): every install
   /// is one immediate transaction over a read-only attached published
   /// file; removals drop a source's documents (the delete trigger clears
-  /// the contentless FTS rows); a tokenizer identity change wipes and
-  /// rebuilds first, which re-installs everything.
+  /// the contentless FTS rows); a tokenizer or normalizer identity change
+  /// wipes and rebuilds first, which re-installs everything.
   Future<void> _reconcile(List<SourceTranslation> sources) async {
     var known = await indexedShas();
     final installed = sources.map((source) => source.id).toSet();
@@ -137,11 +139,10 @@ final class SearchIndexImpl implements SearchIndex {
     final tokenizer = sources.every((source) => source.language == 'eng')
         ? _porterTokenizer
         : _plainTokenizer;
-    final reply = await _ask(['config', 'tokenizer']);
-    final current = reply is List && reply.first == 'ok' && reply[1] != null
-        ? '${reply[1]}'
-        : null;
-    if (current != tokenizer) {
+    if (!await _configMatches([
+      ('tokenizer', tokenizer),
+      ('normalizer', archaicEngNormalizerVersion),
+    ])) {
       await _expectOk(_ask(['rebuild', tokenizer]));
       known = {}; // the rebuild wiped the sources table
     }
@@ -151,15 +152,28 @@ final class SearchIndexImpl implements SearchIndex {
           id: source.id,
           path: source.path,
           contentSha256: source.contentSha256,
+          language: source.language,
         );
       }
     }
+  }
+
+  /// Whether every recorded config value already equals its expected one.
+  Future<bool> _configMatches(List<(String, String)> expected) async {
+    for (final (key, value) in expected) {
+      final reply = await _ask(['config', key]);
+      final current = reply is List && reply.first == 'ok' && reply[1] != null
+          ? '${reply[1]}'
+          : null;
+      if (current != value) return false;
+    }
+    return true;
   }
 }
 
 const _porterTokenizer = 'porter unicode61';
 const _plainTokenizer = 'unicode61';
-const _schemaVersion = '2';
+const _schemaVersion = '3';
 
 void _entry(List<Object?> init) async {
   final ready = init[0] as SendPort;
@@ -171,6 +185,16 @@ void _entry(List<Object?> init) async {
     ready.send('unavailable');
     Isolate.exit();
   }
+  // The feed's normalizer as a scalar SQL function, so the install stays
+  // INSERT ... SELECT and the feed side normalizes exactly what the query
+  // side will (dispatch on the bound language argument).
+  db.createFunction(
+    functionName: 'normalize_verse',
+    argumentCount: const AllowedArgumentCount(2),
+    deterministic: true,
+    function: (args) =>
+        verseNormalizerFor('${args[1]}').normalizeText('${args[0]}'),
+  );
   final commands = ReceivePort();
   ready.send(commands.sendPort);
   await for (final message in commands) {
@@ -246,7 +270,8 @@ void _ensureSchema(Database db) {
       ..execute(
         "INSERT INTO search_config (key, value) VALUES "
         "('schema_version', '$_schemaVersion'), "
-        "('tokenizer', '$_porterTokenizer')",
+        "('tokenizer', '$_porterTokenizer'), "
+        "('normalizer', '$archaicEngNormalizerVersion')",
       );
   }
   db
@@ -265,6 +290,7 @@ const _createSources = '''
   CREATE TABLE sources (
     id TEXT PRIMARY KEY,
     content_sha256 TEXT NOT NULL,
+    language TEXT NOT NULL,
     verse_count INTEGER NOT NULL,
     indexed_at TEXT NOT NULL
   )
@@ -298,10 +324,21 @@ bool _hasTable(Database db, String name) => db.select(
 Future<List<Object?>> _run(Database db, List<Object?> command) async {
   try {
     return switch (command) {
-      ['search', final String match, final String sourceId, final int limit] =>
-        _search(db, match, sourceId, limit),
-      ['install', final String id, final String path, final String sha] =>
-        await _install(db, id, path, sha),
+      [
+        'search',
+        final List<Object?> tokens,
+        final String sourceId,
+        final int limit,
+      ] =>
+        _search(db, List<String>.from(tokens), sourceId, limit),
+      [
+        'install',
+        final String id,
+        final String path,
+        final String sha,
+        final String language,
+      ] =>
+        await _install(db, id, path, sha, language),
       ['remove', final String id] => _remove(db, id),
       ['indexed'] => [
         'ok',
@@ -332,9 +369,24 @@ Future<List<Object?>> _run(Database db, List<Object?> command) async {
   }
 }
 
-/// One search: bm25 confidence first, then the canonical tiebreak — the
-/// file's own book order, chapter, verse — for equal scores.
-List<Object?> _search(Database db, String match, String sourceId, int limit) {
+/// One search: the tokens normalize with the source's own normalizer
+/// (English earns the archaic rule set, everything else stays identity),
+/// then compile to the plain-mode MATCH string and rank by bm25 score
+/// first, canonically (book order, chapter, verse) for ties.
+List<Object?> _search(
+  Database db,
+  List<String> tokens,
+  String sourceId,
+  int limit,
+) {
+  final language = db.select('SELECT language FROM sources WHERE id = ?', [
+    sourceId,
+  ]).firstOrNull?['language'];
+  final normalizer = verseNormalizerFor(language ?? '');
+  final match = matchString([
+    for (final token in tokens) normalizer.normalize(token),
+  ]);
+  if (match == null) return const ['ok', <VerseHit>[]];
   final rows = db.select(
     '''
     SELECT d.book_id, d.chapter, d.verse_start, d.verse_end,
@@ -368,6 +420,7 @@ Future<List<Object?>> _install(
   String id,
   String path,
   String sha,
+  String language,
 ) async {
   // The published file ATTACHes read-only; the URI filename form needs
   // the connection's open-time URI flag, which the isolate sets.
@@ -385,9 +438,10 @@ Future<List<Object?>> _install(
         ..execute('DELETE FROM documents WHERE source_id = ?', [id])
         ..execute('DELETE FROM sources WHERE id = ?', [id])
         ..execute(
-          'INSERT INTO sources (id, content_sha256, verse_count, indexed_at) '
-          "VALUES (?, ?, (SELECT COUNT(*) FROM src.verses), datetime('now'))",
-          [id, sha],
+          'INSERT INTO sources (id, content_sha256, language, verse_count, '
+          "indexed_at) VALUES (?, ?, ?, (SELECT COUNT(*) FROM src.verses), "
+          "datetime('now'))",
+          [id, sha, language],
         )
         ..execute(
           '''
@@ -405,14 +459,14 @@ Future<List<Object?>> _install(
         ..execute(
           '''
           INSERT INTO verse_search (rowid, text)
-          SELECT d.id, v.body
+          SELECT d.id, normalize_verse(v.body, ?)
           FROM documents d
           JOIN src.verses v
             ON v.book_id = d.book_id AND v.chapter = d.chapter
            AND v.verse_start = d.verse_start
           WHERE d.source_id = ?
           ''',
-          [id],
+          [language, id],
         );
       // Guide §5: the transaction verifies its own count before commit.
       final verses =
@@ -468,9 +522,10 @@ List<Object?> _rebuild(Database db, String tokenizer) {
         )
         ''')
       ..execute(
-        "INSERT INTO search_config (key, value) VALUES ('tokenizer', ?) "
+        "INSERT INTO search_config (key, value) VALUES ('tokenizer', ?), "
+        "('normalizer', ?) "
         'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-        [tokenizer],
+        [tokenizer, archaicEngNormalizerVersion],
       )
       ..execute('''
         CREATE TRIGGER documents_ad AFTER DELETE ON documents

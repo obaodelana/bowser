@@ -240,6 +240,57 @@ void main() {
     expect(await back.search('creating', sourceId: 'kjv'), hasLength(1));
   });
 
+  test(
+    'the archaic normalizer unifies KJV forms with modern queries',
+    () async {
+      final kjv = publishBooks(
+        'kjv',
+        verses: [
+          ('gen', 1, 1, 1, 'Whosoever believeth in him should not perish.'),
+          ('gen', 1, 2, 2, 'For thou art my lamp, O LORD.'),
+          (
+            'gen',
+            1,
+            3,
+            3,
+            'He that hath the key of David. He that runneth to it.',
+          ),
+          (
+            'gen',
+            1,
+            4,
+            4,
+            'And the men said unto me, we spake of the children.',
+          ),
+        ],
+      );
+      final index = await open([
+        (id: 'kjv', path: kjv, sha: 'sha-1', language: 'eng'),
+      ]);
+      addTearDown(index!.close);
+
+      // -eth verbs Porter never touches: the strip's pseudo-stem reaches
+      // the same stem the modern query reaches.
+      expect(await index.search('believe', sourceId: 'kjv'), hasLength(1));
+      expect(await index.search('run', sourceId: 'kjv'), hasLength(1));
+      // The irregular dictionary: thou/thee → you, hath → have.
+      expect(
+        await index.search('you are my lamp', sourceId: 'kjv'),
+        hasLength(1),
+      );
+      expect(await index.search('have the key', sourceId: 'kjv'), hasLength(1));
+      expect(await index.search('has', sourceId: 'kjv'), hasLength(1));
+      // Modern irregulars Porter misses.
+      expect(await index.search('say', sourceId: 'kjv'), hasLength(1));
+      expect(await index.search('man', sourceId: 'kjv'), hasLength(1));
+      // The strip guards keep the false positives out: no verse here
+      // contains 'dig' or 'pri', and the guards keep it that way even for
+      // an '-est'-shaped query.
+      expect(await index.search('digest', sourceId: 'kjv'), isEmpty);
+      expect(await index.search('priest', sourceId: 'kjv'), isEmpty);
+    },
+  );
+
   test('ties rank canonically: book order, then chapter, then verse', () async {
     // Book ids sort alphabetically 'gen' < 'zzz', but canonically 'zzz'
     // is the first book — the ranking must follow the file's orders.
@@ -269,7 +320,7 @@ void main() {
   });
 
   test('a legacy schema file is dropped and rebuilt', () async {
-    // A v1-shaped file (no book_order): the shape test
+    // A v1-shaped file (no language, no book_order): the shape test
     // rejects it, the open recreates the schema and reconciliation
     // reinstalls from the published files — derived state, self-healing.
     final db = sqlite3.open(indexPath);

@@ -8,7 +8,9 @@ abstract interface class SearchIndex {
   /// The verse rows matching [raw] (plain-mode AND query, final token
   /// completed by prefix — see `data/search/fts_query.dart`), scoped to
   /// the one [sourceId] translation, ranked by bm25 score then canonically
-  /// (book order, chapter, verse), capped at [limit].
+  /// (book order, chapter, verse), capped at [limit]. Query tokens pass
+  /// through the source's own normalizer, so KJV queries reach the archaic
+  /// forms the feed normalized.
   Future<List<VerseHit>> search(
     String raw, {
     required String sourceId,
@@ -17,12 +19,15 @@ abstract interface class SearchIndex {
 
   /// Replaces [id]'s documents with the verse rows of the canonical
   /// published file at [path], stamped with [contentSha256] — the
-  /// staleness marker later reconciliations compare against. One
-  /// transaction, verified before commit.
+  /// staleness marker later reconciliations compare against. [language]
+  /// keys both the feed's text normalization and the query-side dispatch,
+  /// so English earns the archaic normalizer and everything else stays
+  /// identity. One transaction, verified before commit.
   Future<void> install({
     required String id,
     required String path,
     required String contentSha256,
+    required String language,
   });
 
   /// Drops [id]'s documents — a translation removed from the index.

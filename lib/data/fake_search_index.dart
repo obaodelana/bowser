@@ -2,14 +2,17 @@ import '../models/search_index.dart';
 import '../models/verse_hit.dart';
 import 'fixtures.dart';
 import 'search/fts_query.dart';
+import 'search/verse_normalizer.dart';
 
 /// The in-memory [SearchIndex] for the web preview and widget tests: the
 /// shipped fixture chapters are the corpus, matched token-by-token in
-/// Dart (every token must occur, the same plain-mode AND the real index
-/// applies). Hits answer in canonical reading order; there is no bm25
-/// here, so every hit reports a neutral score. Every translation id
-/// answers — the fake databases serve the same fixture text for any
-/// resource, so scoping by translation is a no-op here, honestly.
+/// Dart (every normalized token must occur, the same plain-mode AND the
+/// real index applies, and both sides pass through the archaic English
+/// normalizer — the fixtures are English). Hits answer in canonical
+/// reading order; there is no bm25 here, so every hit reports a neutral
+/// score. Every translation id answers — the fake databases serve the
+/// same fixture text for any resource, so scoping by translation is a
+/// no-op here, honestly.
 final class FakeSearchIndex implements SearchIndex {
   FakeSearchIndex();
 
@@ -24,11 +27,18 @@ final class FakeSearchIndex implements SearchIndex {
 
   static List<(String, int, int, int, String)> _corpus() {
     final rows = <(String, int, int, int, String)>[];
+    final normalizer = const ArchaicEnglishNormalizer();
     for (final (bookId, chapter, key) in _shippedChapters) {
       final page = pages[key];
       if (page != null) {
         for (final passage in page.passages) {
-          rows.add((bookId, chapter, passage.start, passage.end, passage.text));
+          rows.add((
+            bookId,
+            chapter,
+            passage.start,
+            passage.end,
+            normalizer.normalizeText(passage.text),
+          ));
         }
       }
     }
@@ -41,12 +51,14 @@ final class FakeSearchIndex implements SearchIndex {
     required String sourceId,
     int limit = 8,
   }) async {
-    final tokens = tokensOf(raw);
+    final normalizer = const ArchaicEnglishNormalizer();
+    final tokens = [
+      for (final token in tokensOf(raw)) normalizer.normalize(token),
+    ];
     if (tokens.isEmpty) return const [];
     final hits = <VerseHit>[];
     for (final (bookId, chapter, start, end, text) in _corpus()) {
-      final lower = text.toLowerCase();
-      if (tokens.every(lower.contains)) {
+      if (tokens.every(text.contains)) {
         hits.add(
           VerseHit(
             sourceId: sourceId,
@@ -70,6 +82,7 @@ final class FakeSearchIndex implements SearchIndex {
     required String id,
     required String path,
     required String contentSha256,
+    required String language,
   }) async {
     _shas[id] = contentSha256;
   }

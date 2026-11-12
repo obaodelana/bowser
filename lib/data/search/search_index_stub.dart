@@ -29,6 +29,7 @@ final class SearchIndexImpl implements SearchIndex {
     required String id,
     required String path,
     required String contentSha256,
+    required String language,
   }) async => throw UnsupportedError('web stub');
 
   @override
