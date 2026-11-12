@@ -1,6 +1,8 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/data/memory_user_prefs_store.dart';
 import 'package:bowser/models/tab.dart';
+import 'package:bowser/models/user_prefs.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -272,6 +274,83 @@ void main() {
     expect(container.read(darkModeProvider), isTrue);
   });
 
+  test(
+    'theme and translation choices persist through the prefs store',
+    () async {
+      final prefsStore = MemoryUserPrefsStore();
+      final overrides = [
+        ..._fakeDbOverride,
+        userPrefsStoreProvider.overrideWithValue(prefsStore),
+      ];
+
+      // Choices are written to the store as they are made.
+      final container = ProviderContainer.test(overrides: overrides);
+      addTearDown(container.dispose);
+      container.read(darkModeProvider.notifier).toggle();
+      container.read(activeTranslationIdProvider.notifier).select('asv');
+      expect(
+        await prefsStore.load(),
+        const UserPrefs(darkMode: true, translationId: 'asv'),
+      );
+
+      // A fresh session restores both choices — an unknown stored
+      // translation falls back to the bundled default instead.
+      await prefsStore.save(
+        const UserPrefs(darkMode: true, translationId: 'kjv'),
+      );
+      final restored = ProviderContainer.test(overrides: overrides);
+      addTearDown(restored.dispose);
+      // Reading first triggers the lazy build; the store load lands on a
+      // later microtask.
+      expect(restored.read(darkModeProvider), isFalse);
+      expect(restored.read(activeTranslationIdProvider), 'kjv');
+      await Future<void>.delayed(Duration.zero);
+      expect(restored.read(darkModeProvider), isTrue);
+      expect(restored.read(activeTranslationIdProvider), 'kjv');
+
+      await prefsStore.save(const UserPrefs(translationId: 'nope'));
+      final fallback = ProviderContainer.test(overrides: overrides);
+      addTearDown(fallback.dispose);
+      expect(fallback.read(activeTranslationIdProvider), 'kjv');
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        fallback.read(activeTranslationIdProvider),
+        'kjv',
+        reason: 'an uninstalled stored id does not become the target',
+      );
+    },
+  );
+
+  test('the search overlay choice overrides the active tab', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    session.openTab(_genesisAnchor);
+
+    // The chosen anchor takes over the tab: pushed onto its history, no
+    // second tab appears.
+    session.overrideActiveTab(_johnAnchor);
+    final space = container.read(activeSpaceProvider);
+    expect(space.tabs, hasLength(1));
+    expect(space.activeTab!.currentStudyTab, _johnAnchor);
+    expect(
+      space.activeTab!.canBack,
+      isTrue,
+      reason: 'the overridden view stays navigable',
+    );
+    expect(space.activeTab!.history.first, _genesisAnchor);
+
+    // Re-choosing the current view is a no-op, not a duplicate push.
+    session.overrideActiveTab(_johnAnchor);
+    expect(container.read(activeSpaceProvider).activeTab!.canBack, isTrue);
+
+    // Without an active tab it behaves like openTab.
+    container.read(studySessionProvider.notifier).selectTab(null);
+    session.overrideActiveTab(_johnAnchor);
+    expect(container.read(activeSpaceProvider).tabs, hasLength(1));
+    expect(container.read(activeTabProvider), isNotNull);
+  });
+
   test('a verse search navigates the tab already on its chapter', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
@@ -398,4 +477,47 @@ void main() {
       expect(rows.any((r) => r.label.contains('Psalms 23:1')), isTrue);
     },
   );
+
+  test('keyword verse hits search across the installed translations', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+
+    // Every installed translation contributes its own hits — searching is
+    // not limited to the active one.
+    final rows = await container.read(verseHitsProvider('shepherd').future);
+    expect(rows, isNotEmpty);
+    expect(rows.map((row) => row.anchor!.resourceId), [
+      'kjv',
+      'asv',
+      'bsb',
+    ], reason: 'the merge round-robins the registry order');
+
+    // Each row attributes its translation in the detail line.
+    expect(rows.first.detail, startsWith('KJV ·'));
+    expect(rows[1].detail, startsWith('ASV ·'));
+
+    // Switching the active translation does not change the scope: the
+    // search already covers every install.
+    container.read(activeTranslationIdProvider.notifier).select('asv');
+    final again = await container.read(verseHitsProvider('shepherd').future);
+    expect(again.map((row) => row.anchor!.resourceId).toSet(), {
+      'kjv',
+      'asv',
+      'bsb',
+    });
+  });
+
+  test('keyword verse hits are capped at the top 20', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    // A token that matches across the whole fixture corpus.
+    final rows = await container.read(verseHitsProvider('the').future);
+    expect(rows, isNotEmpty);
+    expect(rows.length, lessThanOrEqualTo(20));
+    expect(
+      rows.length,
+      20,
+      reason: 'the corpus answers more than 20 hits for this token',
+    );
+  });
 }

@@ -69,7 +69,7 @@ final class SearchIndexImpl implements SearchIndex {
   Future<List<VerseHit>> search(
     String raw, {
     required String sourceId,
-    int limit = 8,
+    int limit = 20,
   }) async {
     final tokens = tokensOf(raw);
     if (tokens.isEmpty) return const [];

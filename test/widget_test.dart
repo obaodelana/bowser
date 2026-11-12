@@ -202,7 +202,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the reading search field opens the new-tab page', (
+  testWidgets('the reading search field opens the search overlay', (
     tester,
   ) async {
     _desktop(tester);
@@ -213,14 +213,41 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Go to a passage or search your books'));
     await tester.pumpAndSettle();
+    // The trigger opens the popup overlay: a search field over the page.
     expect(find.byType(TextField), findsOneWidget);
     // History is non-empty now, so the empty query shows the recents row
     // rather than the fresh-state hint.
     expect(find.text('1 search'), findsOneWidget);
+    expect(
+      find.textContaining('my shepherd'),
+      findsOneWidget,
+      reason: 'the reading page stays mounted under the overlay',
+    );
 
-    // Opening a passage from there returns to reading.
+    // Escape closes the overlay without leaving the reading page.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
+
+    // Reopen the overlay before choosing.
+    await tester.tap(find.text('Go to a passage or search your books'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+
+    // Opening a passage from the overlay overrides the current tab —
+    // Genesis replaces Psalms in the same tab, no second tab appears.
     await _searchAndOpen(tester, 'genesis 1');
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(TextField),
+      findsNothing,
+      reason: 'the overlay closed on the choice',
+    );
     expect(find.textContaining('Let there be light'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsNothing);
+    expect(find.byType(PassageTab), findsOneWidget);
+    expect(find.byTooltip('Close tab'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -254,7 +281,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
-    // Both searches landed in history, surfaced as recents on the page.
+    // The stored new-tab query ('genesis 1') comes back with the page;
+    // clearing the field reveals the recents. Both searches landed in
+    // history, surfaced as recents on the page.
+    expect(
+      find.text('Genesis 1'),
+      findsOneWidget,
+      reason: 'the stored query restores its results',
+    );
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
     expect(find.text('1 search'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
@@ -284,10 +320,15 @@ void main() {
       reason: 'placeholder subtitle renders as an uppercase eyebrow',
     );
 
-    // The search landed in history at chapter granularity, surfacing as an
-    // inline recents row on the new-tab page.
+    // The search landed in history at chapter granularity. Returning to
+    // the new-tab page restores the stored query with its results; the
+    // recents show once the field is cleared.
     await _tapNewTab(tester);
-    // Twice: the sidebar tab the search opened, and the recents row.
+    // Twice: the sidebar tab row and the restored result row — the same
+    // pair the recents state shows after the field is cleared below.
+    expect(find.text('Genesis 2'), findsNWidgets(2));
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsNWidgets(2));
     expect(find.text('1 search'), findsOneWidget);
 
@@ -299,6 +340,12 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await _tapNewTab(tester);
+    // Twice: the restored result row and the verse panel the search
+    // opened (the verse stays out of the tab chrome, not out of the
+    // panel).
+    expect(find.text('Genesis 2:3'), findsNWidgets(2));
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsNWidgets(2));
     expect(find.text('2 searches'), findsOneWidget);
   });
@@ -534,7 +581,11 @@ void main() {
     expect(heartOf('Remove this chapter from favourites').icon, Icons.favorite);
 
     // The new-tab page at rest stages the favourites under the recents.
+    // The stored query ('psalm 23') returns with its results first; the
+    // rest state shows once the field is cleared.
     await _tapNewTab(tester);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
     expect(find.text('Favourites'), findsOneWidget);
     // One row each in the sidebar, the recents, and the favourites section.
     expect(find.text('Psalms 23'), findsNWidgets(3));
@@ -642,9 +693,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // The keyword group leads when no reference matched, with a 'Verses'
-    // category heading and naive snippet.
+    // category heading and naive snippet. Each installed translation
+    // answers with its own row.
     expect(find.text('Verses'), findsOneWidget);
-    expect(find.text('Psalms 23:1'), findsOneWidget);
+    expect(find.text('Psalms 23:1'), findsNWidgets(3));
     expect(find.textContaining('shepherd'), findsWidgets);
 
     // Submitting opens the verse's chapter seated at the verse.
@@ -691,7 +743,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     expect(find.text('Verses'), findsOneWidget);
-    expect(find.text('Psalms 23:1'), findsOneWidget);
+    expect(find.text('Psalms 23:1'), findsNWidgets(3));
   });
 
   testWidgets(

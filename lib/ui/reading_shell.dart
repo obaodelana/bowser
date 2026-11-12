@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/search_suggestion.dart';
 import 'new_tab_view.dart';
 import 'config/layout.dart';
 import 'config/theme.dart';
@@ -164,11 +167,12 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
 }
 
 /// Watches the active tab and swaps the reading and new-tab views. The
-/// reading page's search field asks for the new-tab view; opening any page
-/// returns to reading. Pages resolve asynchronously: a tab switch shows a
-/// quiet loading state, an error shows a quiet failure line, and a
-/// recomputed page for the same tab keeps the old content on screen rather
-/// than flashing blank.
+/// reading page's search field opens the search overlay — a popup that
+/// mirrors the new-tab page, where a chosen anchor takes over the tab
+/// instead of opening a second one. Pages resolve asynchronously: a tab
+/// switch shows a quiet loading state, an error shows a quiet failure
+/// line, and a recomputed page for the same tab keeps the old content on
+/// screen rather than flashing blank.
 class _ReadingArea extends ConsumerStatefulWidget {
   const _ReadingArea({super.key, required this.compact});
   final bool compact;
@@ -178,7 +182,8 @@ class _ReadingArea extends ConsumerStatefulWidget {
 }
 
 class _ReadingAreaState extends ConsumerState<_ReadingArea> {
-  bool _newTabRequested = false;
+  /// Whether the search overlay is up over the reading page.
+  bool _searchOpen = false;
 
   /// The last resolved page and the tab it belongs to, so a recomputation
   /// for the same tab never blanks the screen.
@@ -192,41 +197,67 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
     // only fresh data may claim the screen for its tab.
     final page = ref.watch(pageProvider).unwrapPrevious();
 
-    ref.listen(pageProvider, (_, next) {
-      if (next.value != null && _newTabRequested) {
-        setState(() => _newTabRequested = false);
-      }
-    });
     ref.listen(activeTabProvider, (previous, next) {
-      if (_newTabRequested && next?.uuid != previous?.uuid) {
-        setState(() => _newTabRequested = false);
+      if (_searchOpen && next?.uuid != previous?.uuid) {
+        setState(() => _searchOpen = false);
       }
     });
 
-    if (_newTabRequested) {
-      return NewTabView(compact: widget.compact);
-    }
+    Widget content;
     if (page case AsyncData(:final value) when tab != null) {
       // A tab that resolves to nothing references no page — the new-tab
       // state, not a load in progress.
-      if (value == null) return NewTabView(compact: widget.compact);
-      _loadedTabUuid = tab.uuid;
-      _loadedPage = value;
-    }
-    // Content already on screen for this tab stays across a recompute; a
-    // tab switch shows a quiet loading state until the new page lands.
-    if (tab != null && _loadedTabUuid == tab.uuid && _loadedPage != null) {
-      return _pageView(_loadedPage!, tab);
-    }
-    if (page.hasError && tab != null) {
-      return _PageStatus(
+      if (value == null) {
+        content = NewTabView(compact: widget.compact);
+      } else {
+        _loadedTabUuid = tab.uuid;
+        _loadedPage = value;
+        content = _pageView(value, tab);
+      }
+    } else if (tab != null &&
+        _loadedTabUuid == tab.uuid &&
+        _loadedPage != null) {
+      // Content already on screen for this tab stays across a recompute; a
+      // tab switch shows a quiet loading state until the new page lands.
+      content = _pageView(_loadedPage!, tab);
+    } else if (page.hasError && tab != null) {
+      content = _PageStatus(
         compact: widget.compact,
         message: 'This page could not be loaded.',
       );
+    } else {
+      content = tab == null
+          ? NewTabView(compact: widget.compact)
+          : _PageStatus(compact: widget.compact, message: 'Loading…');
     }
-    return tab == null
-        ? NewTabView(compact: widget.compact)
-        : _PageStatus(compact: widget.compact, message: 'Loading…');
+    if (!_searchOpen) return content;
+    return Stack(
+      children: [
+        Positioned.fill(child: content),
+        _SearchOverlay(
+          compact: widget.compact,
+          onSelect: _overrideWithSuggestion,
+          onClose: () => setState(() => _searchOpen = false),
+        ),
+      ],
+    );
+  }
+
+  /// The overlay's choice: the anchor takes over the active tab (pushed
+  /// onto its history), the search is recorded, and a verse choice also
+  /// lines itself up in the right panel — the same double duty the
+  /// new-tab page's choice performs.
+  void _overrideWithSuggestion(SearchSuggestion suggestion) {
+    final anchor = suggestion.anchor;
+    if (anchor != null) {
+      ref.read(studySessionProvider.notifier).overrideActiveTab(anchor);
+      unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
+      final verse = anchor.location?.verse;
+      if (verse != null && verse > 1) {
+        ref.read(rightPanelProvider.notifier).open(VersePanel(anchor));
+      }
+    }
+    setState(() => _searchOpen = false);
   }
 
   Widget _pageView(TabPage page, Tab tab) {
@@ -274,7 +305,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
         onToggleFavourite: isBibleChapter
             ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
             : null,
-        onSearchTap: () => setState(() => _newTabRequested = true),
+        onSearchTap: () => setState(() => _searchOpen = true),
       ),
     );
   }
@@ -299,6 +330,82 @@ class _PageStatus extends StatelessWidget {
           color: p.muted,
         ),
       ),
+    );
+  }
+}
+
+/// The popup the reading page's search field opens: a scrim over the
+/// reading page with a panel that mirrors the new-tab page — same search
+/// field, same stored query and results — sized to keep the page it
+/// covers visible around it. Choosing a row hands it to the host (the
+/// anchor overrides the tab); the scrim, Escape and a resolved page all
+/// close it.
+class _SearchOverlay extends StatelessWidget {
+  const _SearchOverlay({
+    required this.compact,
+    required this.onSelect,
+    required this.onClose,
+  });
+
+  final bool compact;
+  final void Function(SearchSuggestion suggestion) onSelect;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ReadingPalette.of(context);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onClose,
+            child: ColoredBox(
+              color: p.dark
+                  ? Colors.black.withValues(alpha: .45)
+                  : Colors.black.withValues(alpha: .25),
+            ),
+          ),
+        ),
+        Align(
+          alignment: compact ? Alignment.bottomCenter : Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              compact ? 16 : 48,
+              compact ? 16 : 56,
+              compact ? 16 : 48,
+              compact ? 16 : 56,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Material(
+                color: p.canvas,
+                borderRadius: BorderRadius.circular(10),
+                clipBehavior: Clip.antiAlias,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight:
+                          MediaQuery.sizeOf(context).height *
+                          (compact ? 0.8 : 0.7),
+                    ),
+                    child: NewTabView(
+                      compact: true,
+                      autofocus: true,
+                      onSelect: onSelect,
+                      onEscape: onClose,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

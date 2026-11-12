@@ -23,6 +23,10 @@ class PassageSearch extends ConsumerStatefulWidget {
     required this.compact,
     this.autofocus = false,
     this.emptyHint,
+    this.initialQuery,
+    this.onQueryChanged,
+    this.onSelect,
+    this.onEscape,
   });
 
   final bool compact;
@@ -31,6 +35,23 @@ class PassageSearch extends ConsumerStatefulWidget {
   /// Shown when no selectable row is on offer — an empty query with no
   /// history, or a query that matches nothing.
   final String? emptyHint;
+
+  /// The query the field starts with — the stored new-tab query, so a
+  /// returning page shows the results that were on screen before.
+  final String? initialQuery;
+
+  /// Reports the query as the user types it (and on submit), so the host
+  /// can store it and restore the results later. Never called for
+  /// programmatic seeding.
+  final ValueChanged<String>? onQueryChanged;
+
+  /// Called instead of opening a study tab when a row is chosen — the
+  /// search-overlay path, where the host decides what the choice does.
+  /// Null means the default: open the anchor as a study tab.
+  final void Function(SearchSuggestion suggestion)? onSelect;
+
+  /// Called when the field sees Escape. Null means the default: unfocus.
+  final VoidCallback? onEscape;
 
   @override
   ConsumerState<PassageSearch> createState() => _PassageSearchState();
@@ -51,6 +72,9 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   @override
   void initState() {
     super.initState();
+    final seeded = widget.initialQuery ?? '';
+    _debouncedQuery = seeded;
+    if (seeded.isNotEmpty) _controller.text = seeded;
     _controller.addListener(_onText);
     _focus.addListener(_onFocus);
   }
@@ -83,6 +107,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   void _onText() {
     _highlight = 0;
     final text = _controller.text;
+    widget.onQueryChanged?.call(text);
     if (text.isEmpty) {
       _debounceTimer?.cancel();
       _debouncedQuery = '';
@@ -107,6 +132,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
       _debouncedQuery = value;
       setState(() {});
     }
+    widget.onQueryChanged?.call(value);
 
     final sub = ref.listenManual<AsyncValue<List<SearchSuggestion>>>(
       searchSuggestionsProvider(value),
@@ -126,6 +152,10 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   }
 
   void _submit(SearchSuggestion suggestion) {
+    if (widget.onSelect != null) {
+      widget.onSelect!(suggestion);
+      return;
+    }
     final anchor = suggestion.anchor;
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
@@ -144,7 +174,11 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      _focus.unfocus();
+      if (widget.onEscape != null) {
+        widget.onEscape!();
+      } else {
+        _focus.unfocus();
+      }
       return KeyEventResult.handled;
     }
     final count = _selectable.length;

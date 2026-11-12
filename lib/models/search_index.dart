@@ -14,7 +14,7 @@ abstract interface class SearchIndex {
   Future<List<VerseHit>> search(
     String raw, {
     required String sourceId,
-    int limit = 8,
+    int limit = 20,
   });
 
   /// Replaces [id]'s documents with the verse rows of the canonical

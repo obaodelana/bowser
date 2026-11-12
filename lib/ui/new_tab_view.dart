@@ -1,16 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/search_suggestion.dart';
+import '../state/shell_state.dart';
 import 'config/layout.dart';
 import 'widgets/passage_search.dart';
 
 /// The empty-tab page: the passage search with its results inline, where
 /// the recent-searches list used to be — an empty query shows the recents.
-class NewTabView extends StatelessWidget {
-  const NewTabView({super.key, required this.compact});
+/// The query is stored in [newTabQueryProvider], so returning to the page
+/// restores what was on screen, results included, until the field is
+/// cleared.
+///
+/// When [onSelect] is set (the search-overlay path), a chosen row is handed
+/// to the host instead of opening a study tab.
+class NewTabView extends ConsumerWidget {
+  const NewTabView({
+    super.key,
+    required this.compact,
+    this.autofocus,
+    this.onSelect,
+    this.onEscape,
+  });
   final bool compact;
 
+  /// Whether the search field takes focus on mount; defaults to desktop
+  /// pages only (the overlay passes true explicitly).
+  final bool? autofocus;
+
+  /// Receives a chosen row instead of the default open-a-tab behavior.
+  final void Function(SearchSuggestion suggestion)? onSelect;
+
+  /// Handed to the search field's Escape key; null unfocuses the field.
+  final VoidCallback? onEscape;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -34,8 +59,13 @@ class NewTabView extends StatelessWidget {
                   children: [
                     PassageSearch(
                       compact: compact,
-                      autofocus: !compact,
+                      autofocus: autofocus ?? !compact,
                       emptyHint: 'Try John 1:1   or   “in the beginning”',
+                      initialQuery: ref.read(newTabQueryProvider),
+                      onQueryChanged: (query) =>
+                          ref.read(newTabQueryProvider.notifier).set(query),
+                      onSelect: onSelect,
+                      onEscape: onEscape,
                     ),
                   ],
                 ),

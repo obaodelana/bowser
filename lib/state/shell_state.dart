@@ -13,6 +13,7 @@ import '../data/fixtures.dart';
 import '../data/memory_favourites_store.dart';
 import '../data/memory_search_history_store.dart';
 import '../data/memory_study_library_store.dart';
+import '../data/memory_user_prefs_store.dart';
 import '../data/passage_suggester.dart';
 import '../data/search/fts_query.dart';
 import '../data/search/search_index.dart';
@@ -27,13 +28,49 @@ import '../models/study_library.dart';
 import '../models/study_space.dart';
 import '../models/tab.dart';
 import '../models/tab_page.dart';
+import '../models/user_prefs.dart';
+import '../models/verse_hit.dart';
 
-/// Whether the reading shell uses the dark theme.
+/// The persistence seam for user prefs (theme, last chosen translation).
+/// Plugs in here; state only speaks the interface. Override in tests to
+/// isolate.
+final userPrefsStoreProvider = Provider<UserPrefsStore>(
+  (ref) => MemoryUserPrefsStore(),
+);
+
+/// Whether the reading shell uses the dark theme. The choice persists
+/// through [userPrefsStoreProvider]: it is read once on startup and
+/// written on every toggle (each write carries the other field — the two
+/// notifiers share one prefs record).
 class DarkMode extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    _load();
+    return false;
+  }
 
-  void toggle() => state = !state;
+  Future<void> _load() async {
+    try {
+      final prefs = await ref.read(userPrefsStoreProvider).load();
+      if (prefs != null) state = prefs.darkMode;
+    } catch (_) {
+      // A store that cannot load answers the light theme; never a crash.
+    }
+  }
+
+  void toggle() {
+    state = !state;
+    unawaited(
+      ref
+          .read(userPrefsStoreProvider)
+          .save(
+            UserPrefs(
+              darkMode: state,
+              translationId: ref.read(activeTranslationIdProvider),
+            ),
+          ),
+    );
+  }
 }
 
 final darkModeProvider = NotifierProvider<DarkMode, bool>(DarkMode.new);
@@ -124,6 +161,22 @@ class StudySession extends Notifier<StudyLibrary> {
         ..addTab(tab)
         ..selectTab(tab.uuid);
     }
+    _notify();
+  }
+
+  /// The search-overlay path: the chosen anchor takes over the active tab
+  /// — pushed onto the tab's own history, so the view it replaced stays
+  /// navigable — instead of opening a second tab. Without an active tab
+  /// it behaves like [openTab]. A choice identical to the current view is
+  /// a no-op: pushing it would duplicate the history's top.
+  void overrideActiveTab(StudyTab anchor) {
+    final tab = state.space.activeTab;
+    if (tab == null) {
+      openTab(anchor);
+      return;
+    }
+    if (tab.currentStudyTab == anchor) return;
+    tab.push(anchor);
     _notify();
   }
 
@@ -241,9 +294,26 @@ final studyLibraryProvider = Provider<StudyLibrary>(
 /// The translation the search index and suggestion anchors target, and the
 /// default new tabs open in. The reference-address selector writes here (and
 /// re-anchors the active tab through [StudySession.switchTranslation]).
+/// The choice persists through [userPrefsStoreProvider] — the last chosen
+/// translation is restored on startup, falling back to the bundled default
+/// when nothing was stored or the stored id is not a known translation.
 class ActiveTranslationState extends Notifier<String> {
   @override
-  String build() => TranslationStore.bundled.keys.first;
+  String build() {
+    _load();
+    return TranslationStore.bundled.keys.first;
+  }
+
+  Future<void> _load() async {
+    try {
+      final id = (await ref.read(userPrefsStoreProvider).load())?.translationId;
+      if (id != null && TranslationStore.bundled.containsKey(id)) {
+        state = id;
+      }
+    } catch (_) {
+      // A store that cannot load answers the bundled default; never a crash.
+    }
+  }
 
   /// Makes [id] the target translation. The selector only offers installed
   /// ids; nothing here throws on strangers — an uninstalled id simply reads
@@ -251,6 +321,13 @@ class ActiveTranslationState extends Notifier<String> {
   void select(String id) {
     if (id == state) return;
     state = id;
+    unawaited(
+      ref
+          .read(userPrefsStoreProvider)
+          .save(
+            UserPrefs(darkMode: ref.read(darkModeProvider), translationId: id),
+          ),
+    );
   }
 }
 
@@ -345,11 +422,23 @@ final pageStoreProvider = Provider<PageStore>(
   ),
 );
 
-/// The searchable book catalog: names and abbreviations indexed by prefix,
-/// restricted to the books the active translation actually carries.
-final bookIndexProvider = FutureProvider<BookIndex>((ref) async {
-  final db = await ref.watch(activeBibleDbProvider.future);
+/// The searchable book catalog for one translation: names and abbreviations
+/// indexed by prefix, restricted to the books that translation carries.
+final bookIndexForProvider = FutureProvider.family<BookIndex, String>((
+  ref,
+  resourceId,
+) async {
+  final db = await ref.watch(bibleDbForProvider(resourceId).future);
   return BookIndex(await db.books());
+});
+
+/// The active translation's catalog — the suggester and history complete
+/// through it. Keyword search does not go through here; it indexes each
+/// hit's own translation via [bookIndexForProvider].
+final bookIndexProvider = FutureProvider<BookIndex>((ref) async {
+  return ref.watch(
+    bookIndexForProvider(ref.watch(activeTranslationIdProvider)).future,
+  );
 });
 
 /// The passage search engine over the active translation.
@@ -650,54 +739,111 @@ final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
   }
 });
 
-/// Keyword (full-text) hits for a query, hydrated into selectable rows:
-/// one row per verse hit, opened at its chapter with the verse kept in
-/// the location (the reading view seats there), the detail line a naive
-/// snippet of the spanning row's text. Scoped to the active translation
-/// in v1. Keyed by the raw query and autoDispose — the same
-/// stale-keystroke-drop contract as the reference rows.
+/// How many keyword hits the merged cross-translation list keeps — the
+/// top-20 cap the search offers, shared across the translations.
+const verseHitLimit = 20;
+
+/// Keyword (full-text) hits for a query, hydrated into selectable rows —
+/// searched across **every installed translation**, one row per verse hit,
+/// opened at its chapter with the verse kept in the location (the reading
+/// view seats there). The detail line leads with the translation's short
+/// code before the naive snippet of the spanning row's text, so a
+/// cross-translation list reads honestly.
+///
+/// Each translation's hits arrive already ranked (bm25, then canonically)
+/// from its own scoped index query; the merge round-robins the sources in
+/// registry order — every installed translation contributes its next-best
+/// hit before any repeats — capped at [verseHitLimit] overall. Keyed by the
+/// raw query and autoDispose — the same stale-keystroke-drop contract as
+/// the reference rows.
 final verseHitsProvider = FutureProvider.autoDispose
     .family<List<SearchSuggestion>, String>((ref, query) async {
       final tokens = tokensOf(query);
       final index = await ref.watch(searchIndexProvider.future);
       if (index == null || tokens.isEmpty) return const [];
-      final resourceId = ref.watch(activeTranslationIdProvider);
-      final hits = await index.search(query, sourceId: resourceId);
-      if (hits.isEmpty) return const [];
-      final db = await ref.watch(activeBibleDbProvider.future);
-      final books = await ref.watch(bookIndexProvider.future);
+      final installed = ref.watch(installedTranslationsProvider);
+      final perSource = <List<VerseHit>>[];
+      for (final resourceId in installed) {
+        try {
+          final hits = await index.search(query, sourceId: resourceId);
+          if (hits.isNotEmpty) perSource.add(hits);
+        } catch (_) {
+          // An unsearchable translation contributes nothing — never a crash.
+        }
+      }
+      final merged = <VerseHit>[];
+      for (var cursor = 0; merged.length < verseHitLimit; cursor++) {
+        var progressed = false;
+        for (final hits in perSource) {
+          if (cursor < hits.length) {
+            merged.add(hits[cursor]);
+            progressed = true;
+            if (merged.length >= verseHitLimit) break;
+          }
+        }
+        if (!progressed) break;
+      }
       final rows = <SearchSuggestion>[];
-      for (final hit in hits) {
-        final book = books.byId(hit.bookId);
-        if (book == null) continue;
-        final passage = (await db.verseRows(
-          hit.bookId,
-          hit.chapter,
-        )).where((passage) => passage.start == hit.verseStart).firstOrNull;
-        final span = hit.verseStart == hit.verseEnd
-            ? '${hit.verseStart}'
-            : '${hit.verseStart}–${hit.verseEnd}';
-        rows.add(
-          SearchSuggestion(
-            label: '${book.name} ${hit.chapter}:$span',
-            detail: passage == null
-                ? resourceId
-                : verseSnippet(passage.text, tokens),
-            anchor: StudyTab(
-              title: '${book.name} ${hit.chapter}',
-              kind: StudyTabKind.bible,
-              resourceId: resourceId,
-              location: Location(
-                bookId: hit.bookId,
-                chapter: hit.chapter,
-                verse: hit.verseStart,
+      for (final hit in merged) {
+        try {
+          final resourceId = hit.sourceId;
+          final book = (await ref.watch(
+            bookIndexForProvider(resourceId).future,
+          )).byId(hit.bookId);
+          if (book == null) continue;
+          final passage =
+              (await ref
+                      .watch(bibleDbForProvider(resourceId).future)
+                      .then((db) => db.verseRows(hit.bookId, hit.chapter)))
+                  .where((passage) => passage.start == hit.verseStart)
+                  .firstOrNull;
+          final span = hit.verseStart == hit.verseEnd
+              ? '${hit.verseStart}'
+              : '${hit.verseStart}–${hit.verseEnd}';
+          rows.add(
+            SearchSuggestion(
+              label: '${book.name} ${hit.chapter}:$span',
+              detail: passage == null
+                  ? resourceId.toUpperCase()
+                  : '${resourceId.toUpperCase()} · '
+                        '${verseSnippet(passage.text, tokens)}',
+              anchor: StudyTab(
+                title: '${book.name} ${hit.chapter}',
+                kind: StudyTabKind.bible,
+                resourceId: resourceId,
+                location: Location(
+                  bookId: hit.bookId,
+                  chapter: hit.chapter,
+                  verse: hit.verseStart,
+                ),
               ),
             ),
-          ),
-        );
+          );
+        } catch (_) {
+          // A hit whose translation cannot answer drops out quietly.
+        }
       }
       return rows;
     });
+
+/// The new-tab page's stored query: what the search field held when the
+/// user last left the page. Returning to the new-tab page restores the
+/// query and its results instead of a fresh empty field — recents and
+/// favourites only show once the field is cleared. Session-scoped
+/// in-memory state, written by the search field as the user types.
+class NewTabQueryState extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String query) {
+    if (query == state) return;
+    state = query;
+  }
+}
+
+final newTabQueryProvider = NotifierProvider<NewTabQueryState, String>(
+  NewTabQueryState.new,
+);
 
 final activeSpaceProvider = Provider<StudySpace>(
   (ref) => ref.watch(studySessionProvider).space,

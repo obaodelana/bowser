@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:bowser/data/hive/hive_favourites_store.dart';
 import 'package:bowser/data/hive/hive_search_history_store.dart';
 import 'package:bowser/data/hive/hive_study_library_store.dart';
+import 'package:bowser/data/hive/hive_storage.dart';
+import 'package:bowser/data/hive/hive_user_prefs_store.dart';
 import 'package:bowser/data/memory_search_history_store.dart';
 import 'package:bowser/data/memory_study_library_store.dart';
+import 'package:bowser/data/memory_user_prefs_store.dart';
 import 'package:bowser/models/search_history.dart';
 import 'package:bowser/models/study_library.dart';
 import 'package:bowser/models/study_space.dart';
 import 'package:bowser/models/tab.dart';
+import 'package:bowser/models/user_prefs.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +181,47 @@ void main() {
     );
   });
 
+  group('HiveUserPrefsStore', () {
+    test('saves, loads, and survives store instance restart', () async {
+      var store = HiveUserPrefsStore();
+      expect(await store.load(), isNull);
+
+      await store.save(const UserPrefs(darkMode: true, translationId: 'asv'));
+
+      var loaded = await store.load();
+      expect(loaded, const UserPrefs(darkMode: true, translationId: 'asv'));
+
+      await store.close();
+
+      // Reopen a fresh store instance over the same Hive files.
+      store = HiveUserPrefsStore();
+      loaded = await store.load();
+      expect(loaded, const UserPrefs(darkMode: true, translationId: 'asv'));
+      await store.close();
+    });
+
+    test(
+      'repeated rewrites trigger compaction cleanly without data loss',
+      () async {
+        final store = HiveUserPrefsStore();
+        for (var i = 0; i < 40; i++) {
+          await store.save(UserPrefs(darkMode: i.isOdd, translationId: 'kjv'));
+        }
+        final loaded = await store.load();
+        expect(loaded, const UserPrefs(darkMode: true, translationId: 'kjv'));
+        await store.close();
+      },
+    );
+
+    test('tolerates a corrupt record', () async {
+      final store = HiveUserPrefsStore();
+      final box = await Hive.openBox<dynamic>(BowserHiveBoxes.userPrefs);
+      await box.put('prefs', 'not a map');
+      expect(await store.load(), isNull);
+      await store.close();
+    });
+  });
+
   group('Memory stores', () {
     test('MemorySearchHistoryStore implements contract', () async {
       final store = MemorySearchHistoryStore();
@@ -204,6 +249,18 @@ void main() {
       final library = StudyLibrary(spaces: [space], activeSpaceId: 's1');
       await store.save(library);
       expect((await store.load())?.activeSpaceId, 's1');
+      await store.close();
+    });
+
+    test('MemoryUserPrefsStore implements contract', () async {
+      final store = MemoryUserPrefsStore();
+      expect(await store.load(), isNull);
+
+      await store.save(const UserPrefs(darkMode: true, translationId: 'bsb'));
+      expect(
+        await store.load(),
+        const UserPrefs(darkMode: true, translationId: 'bsb'),
+      );
       await store.close();
     });
   });
@@ -236,5 +293,43 @@ void main() {
 
       await libraryStore.close();
     });
+
+    test(
+      'theme and translation choices persist to Hive userPrefsStore',
+      () async {
+        final prefsStore = HiveUserPrefsStore();
+        final container = ProviderContainer(
+          overrides: [userPrefsStoreProvider.overrideWithValue(prefsStore)],
+        );
+        addTearDown(container.dispose);
+
+        container.read(darkModeProvider.notifier).toggle();
+        container.read(activeTranslationIdProvider.notifier).select('asv');
+
+        // Wait a microtask tick for async saves to land.
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        final persisted = await prefsStore.load();
+        expect(
+          persisted,
+          const UserPrefs(darkMode: true, translationId: 'asv'),
+        );
+
+        // A fresh container over the same store restores both choices.
+        final restored = ProviderContainer(
+          overrides: [userPrefsStoreProvider.overrideWithValue(prefsStore)],
+        );
+        addTearDown(restored.dispose);
+        // Reading first triggers the lazy build; the Hive load lands on a
+        // later turn of the event loop.
+        expect(restored.read(darkModeProvider), isFalse);
+        expect(restored.read(activeTranslationIdProvider), 'kjv');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(restored.read(darkModeProvider), isTrue);
+        expect(restored.read(activeTranslationIdProvider), 'asv');
+
+        await prefsStore.close();
+      },
+    );
   });
 }

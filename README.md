@@ -32,7 +32,8 @@ flutter run -d chrome
 - Fixture tab navigation, in-app back/forward, study-space switching,
   translation switching (KJV/ASV/BSB from the reference-address selector), and
   a settings theme toggle.
-- Persistence: tabs, study spaces, search history and favourites are persisted
+- Persistence: tabs, study spaces, search history, favourites and user prefs
+  (last chosen translation, theme) are persisted
   via Hive with tailored compaction strategies; reload restores your workspace.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
 - At 700px and below, the sidebar is hidden. A toolbar panel button opens it
@@ -48,8 +49,15 @@ tab; chapters a translation does not carry open as an honest placeholder page.
 A verse reference opens chapter-titled chrome with the view seated at the
 verse. The
 results render inline in the page — an empty query shows the recent searches
-there. The reading view's bottom search field is an inert trigger that opens
-the new-tab page. Searches are recorded in an in-memory chapter-level history
+there, and the query itself is stored: returning to the new-tab page restores
+the query and its results until the field is cleared. The reading view's
+bottom search field opens a popup overlay that mirrors the new-tab page; a
+choice made there overrides the active tab (pushed onto its history) instead
+of opening a second one. Keyword (non-reference) search offers the top 20
+verse hits merged across every installed translation — each source's own
+ranked hits round-robined in registry order, every row attributing its
+translation. Searches are
+recorded in an in-memory chapter-level history
 that feeds the completion list. Split
 view, reading preferences, tab editing, and study-space creation are not
 implemented. Unavailable actions are disabled or explicitly identified as

@@ -5,6 +5,7 @@ abstract final class BowserHiveBoxes {
   static const favourites = 'bowser_favourites_v1';
   static const searchHistory = 'bowser_search_history_v1';
   static const studyLibrary = 'bowser_study_library_v1';
+  static const userPrefs = 'bowser_user_prefs_v1';
 }
 
 /// Opens the favourites box with its compaction strategy.
@@ -30,4 +31,13 @@ Future<Box<dynamic>> openStudyLibraryBox() => Hive.openBox<dynamic>(
   BowserHiveBoxes.studyLibrary,
   compactionStrategy: (total, deleted) =>
       deleted >= 10 && (total > 0 && deleted / total > 0.3),
+);
+
+/// Opens the user prefs box with its compaction strategy. Prefs hold a
+/// single key that is overwritten, never deleted, so compaction stays
+/// passive and reclaims space only after many rewrites.
+Future<Box<dynamic>> openUserPrefsBox() => Hive.openBox<dynamic>(
+  BowserHiveBoxes.userPrefs,
+  compactionStrategy: (total, deleted) =>
+      deleted >= 30 && (total > 0 && deleted / total > 0.5),
 );
