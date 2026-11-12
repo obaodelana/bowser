@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Tab;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'new_tab_view.dart';
@@ -26,8 +27,41 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _panelOpen = false;
   bool _desktopSidebarVisible = true;
+  int _newTabCounter = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    super.dispose();
+  }
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final isModifier =
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isControlPressed;
+    if (isModifier &&
+        (event.logicalKey == LogicalKeyboardKey.keyT ||
+            event.logicalKey == LogicalKeyboardKey.keyK)) {
+      _openNewTab();
+      return true;
+    }
+    return false;
+  }
 
   void _closePanel() => _scaffoldKey.currentState?.closeDrawer();
+
+  void _openNewTab() {
+    ref.read(studySessionProvider.notifier).selectTab(null);
+    _closePanel();
+    setState(() => _newTabCounter++);
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -78,7 +112,10 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                           ? Stack(
                               children: [
                                 Positioned.fill(
-                                  child: _ReadingArea(compact: compact),
+                                  child: _ReadingArea(
+                                    key: ValueKey(_newTabCounter),
+                                    compact: compact,
+                                  ),
                                 ),
                                 if (ref.watch(
                                   rightPanelProvider.select(
@@ -97,7 +134,12 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                             )
                           : Row(
                               children: [
-                                Expanded(child: _ReadingArea(compact: compact)),
+                                Expanded(
+                                  child: _ReadingArea(
+                                    key: ValueKey(_newTabCounter),
+                                    compact: compact,
+                                  ),
+                                ),
                                 if (ref.watch(
                                   rightPanelProvider.select(
                                     (request) => request != null,
@@ -128,7 +170,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
 /// recomputed page for the same tab keeps the old content on screen rather
 /// than flashing blank.
 class _ReadingArea extends ConsumerStatefulWidget {
-  const _ReadingArea({required this.compact});
+  const _ReadingArea({super.key, required this.compact});
   final bool compact;
 
   @override

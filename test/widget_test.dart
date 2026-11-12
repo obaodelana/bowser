@@ -655,6 +655,52 @@ void main() {
     },
   );
 
+  testWidgets('keyboard shortcuts Cmd+T, Ctrl+T and Cmd+K open new tab', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    // Open John 1 tab.
+    await _searchAndOpen(tester, 'john 1');
+    expect(find.text('John 1'), findsNWidgets(3));
+
+    // Press Cmd+T to open a new tab.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    // New-tab view is mounted and reference address shows 'New tab'.
+    expect(find.text('New tab'), findsWidgets);
+    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+
+    // Open John 1 again.
+    await _searchAndOpen(tester, 'john 1');
+    expect(find.text('John 1'), findsNWidgets(3));
+
+    // Press Ctrl+T to open a new tab.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('New tab'), findsWidgets);
+    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+
+    // Open John 1 again.
+    await _searchAndOpen(tester, 'john 1');
+    expect(find.text('John 1'), findsNWidgets(3));
+
+    // Press Cmd+K to open search / new tab.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('New tab'), findsWidgets);
+    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+  });
+
   testWidgets('settings theme and study-space previews work', (tester) async {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
