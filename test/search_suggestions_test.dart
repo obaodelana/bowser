@@ -114,7 +114,8 @@ void main() {
     // 'jo' is one of John's abbreviations, so John ranks first; the rest
     // follow by name length. The shared 'john' alias drags 1–3 John in
     // as well. Every matched book shows chapter 1 before chapter 2 of
-    // any book; the global cap trims the second level.
+    // any book; one-chapter books (2–3 John) end with their first, and
+    // the global cap trims the third level partway.
     expect(rows.map((row) => row.label), [
       'John 1',
       'Job 1',
@@ -128,6 +129,14 @@ void main() {
       'Job 2',
       'Joel 2',
       'Jonah 2',
+      '1 John 2',
+      'Joshua 2',
+      'John 3',
+      'Job 3',
+      'Joel 3',
+      'Jonah 3',
+      '1 John 3',
+      'Joshua 3',
     ]);
   });
 

@@ -22,7 +22,7 @@ final class PassageSuggester {
   /// The translation id the suggestion anchors carry.
   final String resourceId;
 
-  static const _maxRows = 12;
+  static const _maxRows = 20;
   static const _maxBooks = 8;
   static const _maxPrefix = 10;
 
