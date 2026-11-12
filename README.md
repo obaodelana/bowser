@@ -24,9 +24,11 @@ flutter run -d chrome
 - Real KJV, ASV and BSB text from published canonical sqlite files, and
   explicitly illustrative commentary from the HTML mockups.
 - Full-text verse search: queries that do not match a reference complete against
-  an on-device FTS5 index (prefix matching, bm25 ranking, naive snippets),
-  grouped under a 'Verses' heading; opening a hit navigates to the chapter seated
-  at the verse.
+  an on-device FTS5 index (prefix matching, bm25 ranking with a canonical
+  book/chapter/verse tiebreak, archaic-KJV normalization so `believeth` answers
+  `believe`, naive snippets), grouped under a 'Verses' heading; opening a hit
+  navigates to the chapter seated at the verse. The reading view remembers each
+  tab's scroll position, so switching tabs away and back keeps your place.
 - Fixture tab navigation, in-app back/forward, study-space switching,
   translation switching (KJV/ASV/BSB from the reference-address selector), and
   a settings theme toggle.

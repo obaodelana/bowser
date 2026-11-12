@@ -119,7 +119,8 @@ The real layer is drift (`lib/data/drift/`): published canonical sqlite files, o
 
 - `test/passage_query_test.dart`: the parsing rules above.
 - `test/fts_query_test.dart`: token extraction, plain-mode prefix query compilation, and naive snippet formatting.
-- `test/search_index_test.dart`: on-device SQLite FTS5 index lifecycle (reconciliation, stamp deltas, contentless deletes, tokenizer switching).
+- `test/verse_normalizer_test.dart`: the archaic-English normalizer's golden behavior (the irregular dictionary, the `-eth`/`-est` strip guards, the documented residue); the cross-form unification itself runs end-to-end against real Porter in `search_index_test.dart`.
+- `test/search_index_test.dart`: on-device SQLite FTS5 index lifecycle (reconciliation, stamp deltas, contentless deletes, tokenizer and normalizer identity switching, legacy-schema recreation), archaic unification (`'believe'` finds `believeth`), and the canonical ranking (`bm25`, then book order, chapter, verse).
 - `test/hive_persistence_test.dart`: Hive-backed storage for tabs, study spaces, search history, and favourites with custom compaction.
 - `test/search_suggestions_test.dart`: every stage, meaning recents, level-based book rows (`'gen'`, `'jo'` with the John-epistles reality), prefix caps (`hasLength(10)` on `'genesis 2'`, `'psalms 2'`, `'psalms 119:1'`), bound hints, misspellings, and history ranking with dedupe.
 - `test/widget_test.dart`: the UI contract, meaning Enter and click both open, short prefixes render every book, bad spellings open nothing, recents show with counts, live translation switching, and keyword verse searches.
