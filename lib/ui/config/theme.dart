@@ -94,34 +94,5 @@ ThemeData readingTheme(bool dark) {
     tooltipTheme: const TooltipThemeData(
       waitDuration: Duration(milliseconds: 500),
     ),
-    popupMenuTheme: PopupMenuThemeData(
-      color: s.popover,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: s.border),
-      ),
-      textStyle: TextStyle(
-        fontFamily: 'Chrome',
-        fontSize: 12,
-        color: s.foreground,
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(
-        foregroundColor: WidgetStatePropertyAll(s.foreground),
-        overlayColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.focused)
-              ? s.ring.withValues(alpha: .18)
-              : s.foreground.withValues(alpha: .04),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-        ),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontFamily: 'Chrome', fontSize: 12),
-        ),
-      ),
-    ),
   );
 }
