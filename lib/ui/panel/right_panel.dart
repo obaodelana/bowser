@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
+import '../widgets/quiet_icon_button.dart';
 
 /// The chapter part of a tab title, without its trailing translation id —
 /// 'Proverbs 2 KJV' reads 'Proverbs 2'. Titles our anchors built always
@@ -105,7 +106,11 @@ class RightPanel extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: p.border),
+          ShadSeparator.horizontal(
+            margin: EdgeInsets.zero,
+            thickness: 1,
+            color: p.border,
+          ),
           Expanded(
             child: switch (request) {
               FavouritesPanel() => _FavouritesList(
@@ -186,27 +191,19 @@ class _VerseNav extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            IconButton(
-              tooltip: 'Previous verse',
+            QuietIconButton(
+              label: 'Previous verse',
               onPressed: location.verse > 1
                   ? () => ref.read(studySessionProvider.notifier).stepVerse(-1)
                   : null,
-              icon: Icon(
-                Icons.chevron_left,
-                size: 18,
-                color: p.mutedForeground,
-              ),
+              icon: const Icon(Icons.chevron_left, size: 18),
             ),
-            IconButton(
-              tooltip: 'Next verse',
+            QuietIconButton(
+              label: 'Next verse',
               onPressed: count != null && count > 0 && location.verse < count
                   ? () => ref.read(studySessionProvider.notifier).stepVerse(1)
                   : null,
-              icon: Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: p.mutedForeground,
-              ),
+              icon: const Icon(Icons.chevron_right, size: 18),
             ),
             const Spacer(),
             Text(
@@ -386,14 +383,13 @@ class _PanelRow extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: TextButton(
+            child: ShadButton.ghost(
               onPressed: onOpen,
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : 10,
-                  vertical: compact ? 10 : 12,
-                ),
+              expands: true,
+              height: 0,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 10,
+                vertical: compact ? 10 : 12,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,15 +410,12 @@ class _PanelRow extends ConsumerWidget {
             ),
           ),
           if (favoured)
-            IconButton(
-              tooltip: 'Remove from favourites',
+            QuietIconButton(
+              label: 'Remove from favourites',
               onPressed: onRemove,
               icon: const Icon(Icons.favorite, size: 14),
-              color: p.mutedForeground,
-              style: IconButton.styleFrom(
-                minimumSize: const Size(32, 32),
-                visualDensity: VisualDensity.compact,
-              ),
+              size: 32,
+              padding: const EdgeInsets.all(9),
             ),
         ],
       ),

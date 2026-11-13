@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../config/theme.dart';
+import '../widgets/quiet_icon_button.dart';
 
 /// A sidebar tab row. The trailing × closes the tab ([onClose]) — it is
 /// hidden until hover on desktop (touch has no hover, so compact keeps it
@@ -78,14 +79,12 @@ class _PassageTabState extends State<PassageTab> {
                   padding: const EdgeInsets.only(right: 8),
                   child: Opacity(
                     opacity: widget.compact || _hovered ? 1 : 0,
-                    child: IconButton(
-                      tooltip: 'Close tab',
+                    child: QuietIconButton(
+                      label: 'Close tab',
                       onPressed: widget.onClose,
                       icon: const Icon(Icons.close, size: 14),
-                      color: p.mutedForeground,
-                      constraints: const BoxConstraints(minWidth: 28),
+                      size: 28,
                       padding: const EdgeInsets.all(6),
-                      visualDensity: VisualDensity.compact,
                     ),
                   ),
                 ),

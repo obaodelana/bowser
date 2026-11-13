@@ -47,6 +47,7 @@ class _SettingsMenuState extends State<SettingsMenu> {
               _popover.hide();
             },
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
