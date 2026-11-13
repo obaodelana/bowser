@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
@@ -34,46 +35,39 @@ class TranslationSelector extends ConsumerWidget {
     );
     final String current =
         activeTabResource ?? ref.watch(activeTranslationIdProvider);
-    return PopupMenuButton<String>(
-      tooltip: 'Bible translation',
-      position: PopupMenuPosition.under,
-      offset: const Offset(0, 8),
+    final transparent = const ShadDecoration(
+      border: ShadBorder.none,
+      focusedBorder: ShadBorder.none,
+      secondaryBorder: ShadBorder.none,
+      secondaryFocusedBorder: ShadBorder.none,
+    );
+    return ShadSelect<String>(
+      initialValue: current,
       enabled: installed.length > 1,
-      onSelected: (id) =>
-          ref.read(studySessionProvider.notifier).switchTranslation(id),
-      itemBuilder: (_) => [
+      onChanged: (id) {
+        if (id != null) {
+          ref.read(studySessionProvider.notifier).switchTranslation(id);
+        }
+      },
+      // The trigger is bare text in the address bar — no input box.
+      decoration: transparent,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      selectedOptionBuilder: (context, value) => Text(
+        value.toUpperCase(),
+        style: TextStyle(fontSize: compact ? 9 : 11, color: p.muted),
+      ),
+      trailing: Icon(Icons.keyboard_arrow_down, size: 13, color: p.muted),
+      options: [
         for (final (index, id) in installed.indexed)
-          PopupMenuItem(
+          ShadOption(
             value: id,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    titles.isEmpty ? id.toUpperCase() : titles[index],
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-                if (id == current) ...[
-                  const SizedBox(width: 12),
-                  Icon(Icons.check, size: 14, color: p.muted),
-                ],
-              ],
+            selectedIcon: Icon(Icons.check, size: 14, color: p.muted),
+            child: Text(
+              titles.isEmpty ? id.toUpperCase() : titles[index],
+              style: const TextStyle(fontSize: 12),
             ),
           ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              current.toUpperCase(),
-              style: TextStyle(fontSize: compact ? 9 : 11, color: p.muted),
-            ),
-            Icon(Icons.keyboard_arrow_down, size: 13, color: p.muted),
-          ],
-        ),
-      ),
     );
   }
 }

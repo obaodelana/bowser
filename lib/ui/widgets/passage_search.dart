@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
@@ -262,53 +263,42 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
 
   Widget _buildField(BuildContext context, ReadingPalette p, bool focused) {
     final compact = widget.compact;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: focused ? ReadingPalette.focus : p.line),
-        borderRadius: BorderRadius.circular(5),
+    final border = ShadBorder.fromBorderSide(
+      ShadBorderSide(color: focused ? ReadingPalette.focus : p.line, width: 1),
+      radius: BorderRadius.circular(5),
+    );
+    return ShadInput(
+      controller: _controller,
+      focusNode: _focus,
+      autofocus: widget.autofocus,
+      onSubmitted: _onSubmitted,
+      onPressedOutside: (_) => _focus.unfocus(),
+      style: TextStyle(fontSize: compact ? 10 : 12, height: 1.5, color: p.ink),
+      cursorColor: p.muted,
+      placeholder: Text(
+        'Go to a passage or search your books',
+        style: TextStyle(
+          fontSize: compact ? 10 : 12,
+          height: 1.5,
+          color: p.muted,
+        ),
       ),
+      leading: Icon(
+        Icons.search,
+        size: compact ? 15 : 18,
+        color: focused ? p.ink : p.muted,
+      ),
+      trailing: compact ? null : const ShortcutHint('↵', bordered: true),
+      gap: compact ? 10 : 14,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 12 : 16,
         vertical: compact ? 10 : 13,
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.search,
-            size: compact ? 15 : 18,
-            color: focused ? p.ink : p.muted,
-          ),
-          SizedBox(width: compact ? 10 : 14),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              autofocus: widget.autofocus,
-              style: TextStyle(
-                fontSize: compact ? 10 : 12,
-                height: 1.5,
-                color: p.ink,
-              ),
-              cursorColor: p.muted,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: 'Go to a passage or search your books',
-                hintStyle: TextStyle(
-                  fontSize: compact ? 10 : 12,
-                  height: 1.5,
-                  color: p.muted,
-                ),
-              ),
-              onSubmitted: _onSubmitted,
-              onTapOutside: (_) => _focus.unfocus(),
-            ),
-          ),
-          if (!compact) ...[
-            const SizedBox(width: 12),
-            const ShortcutHint('↵', bordered: true),
-          ],
-        ],
+      decoration: ShadDecoration(
+        color: Colors.transparent,
+        border: border,
+        focusedBorder: border,
+        disableSecondaryBorder: true,
       ),
     );
   }
