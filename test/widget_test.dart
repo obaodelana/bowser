@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(Drawer)).width, 390);
+    expect(tester.getSize(find.byType(ShadSheet)).width, 390);
     await tester.tap(find.byTooltip('Close study panel'));
     await tester.pumpAndSettle();
 
@@ -1162,7 +1162,7 @@ void main() {
         expect(find.byType(ShortcutHint), findsNothing);
         await tester.tap(find.byTooltip('Open study panel'));
         await tester.pumpAndSettle();
-        expect(tester.getSize(find.byType(Drawer)).width, size.width);
+        expect(tester.getSize(find.byType(ShadSheet)).width, size.width);
       } else {
         expect(find.byType(StudySidebar), findsOneWidget);
       }
@@ -1193,7 +1193,7 @@ void main() {
       expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
       await tester.tap(find.text('Psalms 23 KJV').last);
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
       // Only Default exists to switch to; selecting it changes nothing.
@@ -1203,26 +1203,26 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ShadButton, 'Default'));
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close study panel'));
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

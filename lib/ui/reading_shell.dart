@@ -19,7 +19,8 @@ import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
 import 'toolbar/reading_toolbar.dart';
 
-/// Owns responsive layout and the transient drawer, not workspace data.
+/// Owns responsive layout and the transient study-panel sheet, not workspace
+/// data.
 class ReadingShell extends ConsumerStatefulWidget {
   const ReadingShell({super.key});
 
@@ -28,7 +29,6 @@ class ReadingShell extends ConsumerStatefulWidget {
 }
 
 class _ReadingShellState extends ConsumerState<ReadingShell> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _panelOpen = false;
   bool _desktopSidebarVisible = true;
   int _newTabCounter = 0;
@@ -57,7 +57,22 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
     return false;
   }
 
-  void _closePanel() => _scaffoldKey.currentState?.closeDrawer();
+  /// The panel is a sheet route over the shell's own navigator: closing it
+  /// is a plain pop, and the route's future keeps [_panelOpen] honest for
+  /// dismissals we did not ask for (barrier tap, back).
+  void _closePanel() {
+    if (!_panelOpen) return;
+    _panelOpen = false;
+    Navigator.of(context).pop();
+  }
+
+  void _openPanel(double width) {
+    if (_panelOpen) return;
+    _panelOpen = true;
+    showMobileStudyPanel(context, width: width).whenComplete(() {
+      if (mounted) setState(() => _panelOpen = false);
+    });
+  }
 
   void _openNewTab() {
     ref.read(studySessionProvider.notifier).selectTab(null);
@@ -94,17 +109,9 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
           if (mounted) _closePanel();
         });
       }
-      return Scaffold(
-        key: _scaffoldKey,
-        drawerEnableOpenDragGesture: false,
-        onDrawerChanged: (open) => _panelOpen = open,
-        // Retain the drawer controller across breakpoints so an open panel can
-        // finish closing when the window expands, rather than reopen on return.
-        drawer: MobileStudyPanel(
-          width: constraints.maxWidth,
-          onClose: _closePanel,
-        ),
-        body: SafeArea(
+      return ColoredBox(
+        color: ShadTheme.of(context).colorScheme.background,
+        child: SafeArea(
           child: Row(
             children: [
               if (!compact && _desktopSidebarVisible)
@@ -120,7 +127,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                       sidebarVisible: !compact && _desktopSidebarVisible,
                       onToggleSidebar: () {
                         if (compact) {
-                          _scaffoldKey.currentState?.openDrawer();
+                          _openPanel(constraints.maxWidth);
                         } else {
                           setState(
                             () => _desktopSidebarVisible =
