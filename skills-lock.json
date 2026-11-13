@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "skills": {
+    "shadcn-ui-flutter": {
+      "source": "nank1ro/flutter-shadcn-ui",
+      "sourceType": "github",
+      "skillPath": "skills/shadcn-ui-flutter/SKILL.md",
+      "computedHash": "923cc9c528538670c552989b6548a6834b00c3423a92900b4c518e61366ca6b2"
+    }
+  }
+}

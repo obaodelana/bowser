@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class ReadingPalette {
   const ReadingPalette(this.dark);
@@ -17,6 +18,49 @@ class ReadingPalette {
   static ReadingPalette of(BuildContext context) =>
       ReadingPalette(Theme.of(context).brightness == Brightness.dark);
 }
+
+/// The quiet palette expressed as a shadcn color scheme, so shadcn
+/// components (buttons, inputs, popovers, options) read from the same
+/// colors the hand-laid chrome uses.
+ShadColorScheme readingColorScheme(bool dark) {
+  final p = ReadingPalette(dark);
+  return ShadColorScheme(
+    background: p.paper,
+    foreground: p.ink,
+    card: p.paper,
+    cardForeground: p.ink,
+    popover: p.menu,
+    popoverForeground: p.ink,
+    primary: p.ink,
+    primaryForeground: p.paper,
+    secondary: p.active,
+    secondaryForeground: p.ink,
+    muted: p.active,
+    mutedForeground: p.muted,
+    accent: p.active,
+    accentForeground: p.ink,
+    destructive: const Color(0xffb3402a),
+    destructiveForeground: p.paper,
+    border: p.line,
+    input: p.line,
+    ring: ReadingPalette.focus,
+    selection: ReadingPalette.focus.withValues(alpha: .25),
+  );
+}
+
+/// The shadcn counterpart of [readingTheme]: same palette, sized for the
+/// shadcn components the shell now carries. Options and popovers inherit
+/// their colors from [readingColorScheme]; only the type sizes need pinning
+/// to the quiet chrome.
+ShadThemeData shadTheme(bool dark) => ShadThemeData(
+  colorScheme: readingColorScheme(dark),
+  radius: BorderRadius.circular(5),
+  textTheme: ShadTextTheme(family: 'Chrome'),
+  optionTheme: ShadOptionTheme(
+    textStyle: const TextStyle(fontFamily: 'Chrome', fontSize: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+  ),
+);
 
 ThemeData readingTheme(bool dark) {
   final p = ReadingPalette(dark);

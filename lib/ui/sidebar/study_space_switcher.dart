@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/study_space.dart';
 import '../widgets/icons/study_space_icon.dart';
 import '../config/theme.dart';
 
-class StudySpaceSwitcher extends StatelessWidget {
+class StudySpaceSwitcher extends StatefulWidget {
   const StudySpaceSwitcher({
     super.key,
     required this.compact,
@@ -18,87 +19,129 @@ class StudySpaceSwitcher extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
+  State<StudySpaceSwitcher> createState() => _StudySpaceSwitcherState();
+}
+
+class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
+  final _popover = ShadPopoverController();
+
+  @override
+  void dispose() {
+    _popover.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = ReadingPalette.of(context);
-    return PopupMenuButton<int>(
-      tooltip: 'Switch study space',
-      position: PopupMenuPosition.over,
-      constraints: const BoxConstraints(minWidth: 250, maxWidth: 286),
-      onSelected: onSelected,
-      itemBuilder: (context) => [
-        const PopupMenuItem<int>(
-          enabled: false,
-          height: 76,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Study spaces',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              SizedBox(height: 7),
-              Text(
-                'Separate places for your reading.\nPreview only · not saved on reload',
-                style: TextStyle(fontSize: 10, height: 1.6),
-              ),
-            ],
-          ),
+    final compact = widget.compact;
+    return ShadPopover(
+      controller: _popover,
+      padding: EdgeInsets.zero,
+      decoration: ShadDecoration(
+        color: p.menu,
+        border: ShadBorder.fromBorderSide(
+          ShadBorderSide(color: p.line, width: 1),
+          radius: BorderRadius.circular(12),
         ),
-        for (var i = 0; i < spaces.length; i++)
-          PopupMenuItem(
-            value: i,
-            height: 64,
+      ),
+      popover: (context) => SizedBox(
+        width: 250,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Study spaces',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    'Separate places for your reading.\nPreview only · not saved on reload',
+                    style: TextStyle(fontSize: 10, height: 1.6, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+            for (var i = 0; i < widget.spaces.length; i++)
+              ShadButton.ghost(
+                onPressed: () {
+                  widget.onSelected(i);
+                  _popover.hide();
+                },
+                height: 64,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SizedBox(
+                  width: 218,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              widget.spaces[i].name,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              widget.spaces[i].tabs.isEmpty
+                                  ? 'No tabs yet'
+                                  : '${widget.spaces[i].tabs.length} open',
+                              style: TextStyle(color: p.muted, fontSize: 9),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.selectedIndex == i)
+                        const Icon(Icons.check, size: 15),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      child: Tooltip(
+        message: 'Switch study space',
+        waitDuration: const Duration(milliseconds: 500),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _popover.toggle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
             child: Row(
               children: [
+                StudySpaceIcon(size: compact ? 16 : 18, color: p.muted),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        spaces[i].name,
-                        style: const TextStyle(fontSize: 11),
+                        'Study space',
+                        style: TextStyle(fontSize: 9, color: p.muted),
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        spaces[i].tabs.isEmpty
-                            ? 'No tabs yet'
-                            : '${spaces[i].tabs.length} open',
-                        style: TextStyle(color: p.muted, fontSize: 9),
+                        widget.spaces[widget.selectedIndex].name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: compact ? 10 : 11),
                       ),
                     ],
                   ),
                 ),
-                if (selectedIndex == i) const Icon(Icons.check, size: 15),
+                if (!compact) Icon(Icons.unfold_more, size: 13, color: p.muted),
               ],
             ),
           ),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-        child: Row(
-          children: [
-            StudySpaceIcon(size: compact ? 16 : 18, color: p.muted),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Study space',
-                    style: TextStyle(fontSize: 9, color: p.muted),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    spaces[selectedIndex].name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: compact ? 10 : 11),
-                  ),
-                ],
-              ),
-            ),
-            if (!compact) Icon(Icons.unfold_more, size: 13, color: p.muted),
-          ],
         ),
       ),
     );
