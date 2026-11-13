@@ -54,15 +54,16 @@ class _PassageTabState extends State<PassageTab> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextButton(
+                  child: ShadButton.ghost(
                     onPressed: widget.onPressed,
-                    style: TextButton.styleFrom(
-                      alignment: Alignment.centerLeft,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: widget.compact ? 14 : 16,
-                        vertical: widget.compact ? 16 : 18,
-                      ),
+                    expands: true,
+                    height: 0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: widget.compact ? 14 : 16,
+                      vertical: widget.compact ? 16 : 18,
                     ),
+                    foregroundColor: p.foreground,
+                    hoverBackgroundColor: p.accent,
                     child: Text(
                       widget.title,
                       maxLines: 1,
@@ -73,7 +74,7 @@ class _PassageTabState extends State<PassageTab> {
                 ),
                 // Opacity (not visibility) keeps the row layout stable
                 // while the × fades in on hover. Unlike the title, the ×
-                // must not sit inside the TextButton: it is its own tap
+                // must not sit inside the title button: it is its own tap
                 // target.
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
