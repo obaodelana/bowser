@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../config/theme.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 String shortcutModifier(BuildContext context) =>
     switch (Theme.of(context).platform) {
@@ -15,21 +14,25 @@ class ShortcutHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Container(
       padding: bordered
           ? const EdgeInsets.symmetric(horizontal: 5, vertical: 3)
           : EdgeInsets.zero,
       decoration: bordered
           ? BoxDecoration(
-              border: Border.all(color: p.line),
+              border: Border.all(color: p.border),
               borderRadius: BorderRadius.circular(3),
-              color: p.active.withValues(alpha: .4),
+              color: p.accent.withValues(alpha: .4),
             )
           : null,
       child: Text(
         label,
-        style: TextStyle(fontFamily: 'Chrome', fontSize: 10, color: p.muted),
+        style: TextStyle(
+          fontFamily: 'Chrome',
+          fontSize: 10,
+          color: p.mutedForeground,
+        ),
       ),
     );
   }

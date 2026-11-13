@@ -1,59 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-class ReadingPalette {
-  const ReadingPalette(this.dark);
-  final bool dark;
-  Color get canvas => Color(dark ? 0xff272925 : 0xffefefec);
-  Color get sidebar => Color(dark ? 0xff252723 : 0xffeaeae6);
-  Color get paper => Color(dark ? 0xff1e211e : 0xfffafaf7);
-  Color get active => Color(dark ? 0xff32362f : 0xfff8f8f4);
-  Color get menu => Color(dark ? 0xff282c26 : 0xfff6f6f2);
-  Color get ink => Color(dark ? 0xffe0e2e3 : 0xff292c2f);
-  Color get muted => Color(dark ? 0xff999fa4 : 0xff71767b);
-  Color get line => Color(dark ? 0x17e3ebf1 : 0x17222b32);
-  static const edge = Color(0xff8a9185);
-  static const focus = Color(0xff647f99);
+/// The quiet palette, defined once as a [ShadColorScheme]: the single source
+/// of truth every component — shadcn or hand-laid — reads its colors from.
+/// Tokens with no shadcn counterpart (the overlay canvas, the sidebar
+/// surface, the active-tab edge stripe) live in [ShadColorScheme.custom] and
+/// are reached through [QuietScheme].
+ShadColorScheme quietColorScheme(bool dark) {
+  Color pick(Color light, Color shade) => dark ? shade : light;
 
-  static ReadingPalette of(BuildContext context) =>
-      ReadingPalette(Theme.of(context).brightness == Brightness.dark);
-}
+  final paper = pick(const Color(0xfffafaf7), const Color(0xff1e211e));
+  final foreground = pick(const Color(0xff292c2f), const Color(0xffe0e2e3));
+  final muted = pick(const Color(0xff71767b), const Color(0xff999fa4));
+  final line = pick(const Color(0x17222b32), const Color(0x17e3ebf1));
+  final active = pick(const Color(0xfff8f8f4), const Color(0xff32362f));
+  final menu = pick(const Color(0xfff6f6f2), const Color(0xff282c26));
+  final canvas = pick(const Color(0xffefefec), const Color(0xff272925));
+  final sidebar = pick(const Color(0xffeaeae6), const Color(0xff252723));
+  const ring = Color(0xff647f99);
 
-/// The quiet palette expressed as a shadcn color scheme, so shadcn
-/// components (buttons, inputs, popovers, options) read from the same
-/// colors the hand-laid chrome uses.
-ShadColorScheme readingColorScheme(bool dark) {
-  final p = ReadingPalette(dark);
   return ShadColorScheme(
-    background: p.paper,
-    foreground: p.ink,
-    card: p.paper,
-    cardForeground: p.ink,
-    popover: p.menu,
-    popoverForeground: p.ink,
-    primary: p.ink,
-    primaryForeground: p.paper,
-    secondary: p.active,
-    secondaryForeground: p.ink,
-    muted: p.active,
-    mutedForeground: p.muted,
-    accent: p.active,
-    accentForeground: p.ink,
+    background: paper,
+    foreground: foreground,
+    card: paper,
+    cardForeground: foreground,
+    popover: menu,
+    popoverForeground: foreground,
+    primary: foreground,
+    primaryForeground: paper,
+    secondary: active,
+    secondaryForeground: foreground,
+    muted: active,
+    mutedForeground: muted,
+    accent: active,
+    accentForeground: foreground,
     destructive: const Color(0xffb3402a),
-    destructiveForeground: p.paper,
-    border: p.line,
-    input: p.line,
-    ring: ReadingPalette.focus,
-    selection: ReadingPalette.focus.withValues(alpha: .25),
+    destructiveForeground: paper,
+    border: line,
+    input: line,
+    ring: ring,
+    selection: ring.withValues(alpha: .25),
+    custom: {
+      'canvas': canvas,
+      'sidebar': sidebar,
+      'edge': const Color(0xff8a9185),
+    },
   );
 }
 
-/// The shadcn counterpart of [readingTheme]: same palette, sized for the
-/// shadcn components the shell now carries. Options and popovers inherit
-/// their colors from [readingColorScheme]; only the type sizes need pinning
-/// to the quiet chrome.
+/// The quiet palette's tokens beyond the shadcn vocabulary.
+extension QuietScheme on ShadColorScheme {
+  /// The overlay panel surface — lighter than the popover menus.
+  Color get canvas => custom['canvas']!;
+
+  /// The sidebar and panel surface, a step under the page paper.
+  Color get sidebar => custom['sidebar']!;
+
+  /// The stripe marking the active sidebar tab.
+  Color get edge => custom['edge']!;
+}
+
+/// The shadcn theme: the palette above, sized for the shell's chrome.
 ShadThemeData shadTheme(bool dark) => ShadThemeData(
-  colorScheme: readingColorScheme(dark),
+  brightness: dark ? Brightness.dark : Brightness.light,
+  colorScheme: quietColorScheme(dark),
   radius: BorderRadius.circular(5),
   textTheme: ShadTextTheme(family: 'Chrome'),
   optionTheme: ShadOptionTheme(
@@ -62,39 +72,48 @@ ShadThemeData shadTheme(bool dark) => ShadThemeData(
   ),
 );
 
+/// The Material side of the same palette. The shell still leans on Material
+/// scaffolding, so these pieces read from [quietColorScheme] rather than a
+/// palette of their own.
 ThemeData readingTheme(bool dark) {
-  final p = ReadingPalette(dark);
+  final s = quietColorScheme(dark);
   return ThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
-    scaffoldBackgroundColor: p.paper,
+    scaffoldBackgroundColor: s.background,
     fontFamily: 'Chrome',
     colorScheme: ColorScheme.fromSeed(
-      seedColor: ReadingPalette.focus,
+      seedColor: s.ring,
       brightness: dark ? Brightness.dark : Brightness.light,
-      surface: p.paper,
-      onSurface: p.ink,
+      surface: s.background,
+      onSurface: s.foreground,
     ),
-    textTheme: TextTheme(bodyMedium: TextStyle(fontSize: 13, color: p.ink)),
-    dividerColor: p.line,
+    textTheme: TextTheme(
+      bodyMedium: TextStyle(fontSize: 13, color: s.foreground),
+    ),
+    dividerColor: s.border,
     tooltipTheme: const TooltipThemeData(
       waitDuration: Duration(milliseconds: 500),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: p.menu,
+      color: s.popover,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: p.line),
+        side: BorderSide(color: s.border),
       ),
-      textStyle: TextStyle(fontFamily: 'Chrome', fontSize: 12, color: p.ink),
+      textStyle: TextStyle(
+        fontFamily: 'Chrome',
+        fontSize: 12,
+        color: s.foreground,
+      ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: WidgetStatePropertyAll(p.ink),
+        foregroundColor: WidgetStatePropertyAll(s.foreground),
         overlayColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.focused)
-              ? ReadingPalette.focus.withValues(alpha: .18)
-              : p.ink.withValues(alpha: .04),
+              ? s.ring.withValues(alpha: .18)
+              : s.foreground.withValues(alpha: .04),
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),

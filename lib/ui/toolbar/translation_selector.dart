@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../state/shell_state.dart';
-import '../config/theme.dart';
 
 /// The compact translation selector riding the reference address. Live: it
 /// lists the installed translations, shows the active tab's translation
@@ -21,7 +20,7 @@ class TranslationSelector extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final installed = ref.watch(installedTranslationsProvider);
     final titles = [for (final id in installed) id.toUpperCase()];
     // The address names the page's own translation: the active tab's
@@ -54,14 +53,18 @@ class TranslationSelector extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(vertical: 16),
       selectedOptionBuilder: (context, value) => Text(
         value.toUpperCase(),
-        style: TextStyle(fontSize: compact ? 9 : 11, color: p.muted),
+        style: TextStyle(fontSize: compact ? 9 : 11, color: p.mutedForeground),
       ),
-      trailing: Icon(Icons.keyboard_arrow_down, size: 13, color: p.muted),
+      trailing: Icon(
+        Icons.keyboard_arrow_down,
+        size: 13,
+        color: p.mutedForeground,
+      ),
       options: [
         for (final (index, id) in installed.indexed)
           ShadOption(
             value: id,
-            selectedIcon: Icon(Icons.check, size: 14, color: p.muted),
+            selectedIcon: Icon(Icons.check, size: 14, color: p.mutedForeground),
             child: Text(
               titles.isEmpty ? id.toUpperCase() : titles[index],
               style: const TextStyle(fontSize: 12),

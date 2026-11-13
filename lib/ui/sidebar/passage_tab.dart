@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../config/theme.dart';
 
@@ -29,7 +30,7 @@ class _PassageTabState extends State<PassageTab> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final widget = this.widget;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -40,13 +41,11 @@ class _PassageTabState extends State<PassageTab> {
           onExit: (_) => setState(() => _hovered = false),
           child: Container(
             decoration: BoxDecoration(
-              color: widget.selected ? p.active : Colors.transparent,
+              color: widget.selected ? p.accent : Colors.transparent,
               borderRadius: BorderRadius.circular(3),
               border: Border(
                 left: BorderSide(
-                  color: widget.selected
-                      ? ReadingPalette.edge
-                      : Colors.transparent,
+                  color: widget.selected ? p.edge : Colors.transparent,
                   width: 2,
                 ),
               ),
@@ -83,7 +82,7 @@ class _PassageTabState extends State<PassageTab> {
                       tooltip: 'Close tab',
                       onPressed: widget.onClose,
                       icon: const Icon(Icons.close, size: 14),
-                      color: p.muted,
+                      color: p.mutedForeground,
                       constraints: const BoxConstraints(minWidth: 28),
                       padding: const EdgeInsets.all(6),
                       visualDensity: VisualDensity.compact,

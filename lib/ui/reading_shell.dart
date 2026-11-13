@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../models/search_suggestion.dart';
 import 'new_tab_view.dart';
@@ -371,14 +372,14 @@ class _PageStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Center(
       child: Text(
         message,
         style: TextStyle(
           fontSize: compact ? 11 : 12,
           height: 1.6,
-          color: p.muted,
+          color: p.mutedForeground,
         ),
       ),
     );
@@ -404,7 +405,7 @@ class _SearchOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Stack(
       children: [
         Positioned.fill(
@@ -412,7 +413,7 @@ class _SearchOverlay extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: ColoredBox(
-              color: p.dark
+              color: ShadTheme.of(context).brightness == Brightness.dark
                   ? Colors.black.withValues(alpha: .45)
                   : Colors.black.withValues(alpha: .25),
             ),
@@ -436,7 +437,7 @@ class _SearchOverlay extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: p.line),
+                    border: Border.all(color: p.border),
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(

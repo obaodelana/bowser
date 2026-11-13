@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../config/theme.dart';
-
 class SettingsMenu extends StatefulWidget {
   const SettingsMenu({
     super.key,
@@ -27,15 +25,15 @@ class _SettingsMenuState extends State<SettingsMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final dark = widget.dark;
     return ShadPopover(
       controller: _popover,
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: ShadDecoration(
-        color: p.menu,
+        color: p.popover,
         border: ShadBorder.fromBorderSide(
-          ShadBorderSide(color: p.line, width: 1),
+          ShadBorderSide(color: p.border, width: 1),
           radius: BorderRadius.circular(12),
         ),
       ),
@@ -66,7 +64,7 @@ class _SettingsMenuState extends State<SettingsMenu> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               'Visual preview · KJV excerpts',
-              style: TextStyle(fontSize: 10, color: p.muted),
+              style: TextStyle(fontSize: 10, color: p.mutedForeground),
             ),
           ),
         ],
@@ -78,13 +76,13 @@ class _SettingsMenuState extends State<SettingsMenu> {
           icon: Icon(
             Icons.settings_outlined,
             size: 17,
-            color: ReadingPalette.of(context).muted,
+            color: ShadTheme.of(context).colorScheme.mutedForeground,
           ),
           onPressed: _popover.toggle,
           backgroundColor: Colors.transparent,
-          hoverBackgroundColor: p.active,
-          foregroundColor: p.muted,
-          hoverForegroundColor: p.muted,
+          hoverBackgroundColor: p.accent,
+          foregroundColor: p.mutedForeground,
+          hoverForegroundColor: p.mutedForeground,
         ),
       ),
     );

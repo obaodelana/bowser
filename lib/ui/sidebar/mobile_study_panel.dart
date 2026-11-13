@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../config/theme.dart';
 import 'study_sidebar.dart';
@@ -18,7 +19,7 @@ class MobileStudyPanel extends StatelessWidget {
     width: width,
     semanticLabel: 'Study panel',
     shape: const RoundedRectangleBorder(),
-    backgroundColor: ReadingPalette.of(context).sidebar,
+    backgroundColor: ShadTheme.of(context).colorScheme.sidebar,
     child: SafeArea(
       child: Column(
         children: [

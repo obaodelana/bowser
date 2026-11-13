@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
@@ -52,7 +53,7 @@ class RightPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final (title, subtitle) = switch (request) {
       FavouritesPanel() => ('Favourites', 'Chapters you saved'),
       VersePanel() when verseAnchor != null => (
@@ -66,7 +67,7 @@ class RightPanel extends ConsumerWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.sidebar,
-        border: Border(left: BorderSide(color: p.line)),
+        border: Border(left: BorderSide(color: p.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,7 +88,7 @@ class RightPanel extends ConsumerWidget {
                     fontSize: compact ? 8 : 9,
                     letterSpacing: 1.7,
                     height: 1.6,
-                    color: p.muted,
+                    color: p.mutedForeground,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -104,7 +105,7 @@ class RightPanel extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: p.line),
+          Divider(height: 1, color: p.border),
           Expanded(
             child: switch (request) {
               FavouritesPanel() => _FavouritesList(
@@ -141,12 +142,12 @@ class _PanelNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.all(compact ? 20 : 24),
       child: Text(
         text,
-        style: TextStyle(fontSize: 10, height: 1.8, color: p.muted),
+        style: TextStyle(fontSize: 10, height: 1.8, color: p.mutedForeground),
       ),
     );
   }
@@ -163,7 +164,7 @@ class _VerseNav extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final location = anchor.location!;
     final count = ref
         .watch(
@@ -176,7 +177,7 @@ class _VerseNav extends ConsumerWidget {
         .value;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: p.line)),
+        border: Border(top: BorderSide(color: p.border)),
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -190,19 +191,27 @@ class _VerseNav extends ConsumerWidget {
               onPressed: location.verse > 1
                   ? () => ref.read(studySessionProvider.notifier).stepVerse(-1)
                   : null,
-              icon: Icon(Icons.chevron_left, size: 18, color: p.muted),
+              icon: Icon(
+                Icons.chevron_left,
+                size: 18,
+                color: p.mutedForeground,
+              ),
             ),
             IconButton(
               tooltip: 'Next verse',
               onPressed: count != null && count > 0 && location.verse < count
                   ? () => ref.read(studySessionProvider.notifier).stepVerse(1)
                   : null,
-              icon: Icon(Icons.chevron_right, size: 18, color: p.muted),
+              icon: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: p.mutedForeground,
+              ),
             ),
             const Spacer(),
             Text(
               '${location.verse} of ${count ?? '…'}',
-              style: TextStyle(fontSize: 9, color: p.muted),
+              style: TextStyle(fontSize: 9, color: p.mutedForeground),
             ),
           ],
         ),
@@ -223,14 +232,14 @@ class _FavouritesList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final favourites = ref.watch(favouritesProvider);
     if (favourites.isEmpty) {
       return Padding(
         padding: EdgeInsets.all(compact ? 20 : 24),
         child: Text(
           'No favourites yet. The heart under a chapter saves it here.',
-          style: TextStyle(fontSize: 10, height: 1.8, color: p.muted),
+          style: TextStyle(fontSize: 10, height: 1.8, color: p.mutedForeground),
         ),
       );
     }
@@ -275,7 +284,7 @@ class _VerseList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final rows = ref.watch(versesAcrossTranslationsProvider(anchor));
     return rows.when(
       skipLoadingOnReload: true,
@@ -300,7 +309,7 @@ class _VerseList extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: compact ? 9 : 10,
                           letterSpacing: .8,
-                          color: p.muted,
+                          color: p.mutedForeground,
                         ),
                       ),
                     ),
@@ -309,7 +318,7 @@ class _VerseList extends ConsumerWidget {
                       style: TextStyle(
                         fontSize: compact ? 9 : 10,
                         fontFamily: 'Chrome',
-                        color: p.muted,
+                        color: p.mutedForeground,
                       ),
                     ),
                   ],
@@ -324,7 +333,7 @@ class _VerseList extends ConsumerWidget {
                     fontStyle: verse.carried
                         ? FontStyle.normal
                         : FontStyle.italic,
-                    color: verse.carried ? p.ink : p.muted,
+                    color: verse.carried ? p.foreground : p.mutedForeground,
                   ),
                 ),
               ],
@@ -334,13 +343,16 @@ class _VerseList extends ConsumerWidget {
       ),
       loading: () => Padding(
         padding: EdgeInsets.all(compact ? 20 : 24),
-        child: Text('Loading…', style: TextStyle(fontSize: 11, color: p.muted)),
+        child: Text(
+          'Loading…',
+          style: TextStyle(fontSize: 11, color: p.mutedForeground),
+        ),
       ),
       error: (_, _) => Padding(
         padding: EdgeInsets.all(compact ? 20 : 24),
         child: Text(
           'This verse could not be read.',
-          style: TextStyle(fontSize: 10, color: p.muted),
+          style: TextStyle(fontSize: 10, color: p.mutedForeground),
         ),
       ),
     );
@@ -368,7 +380,7 @@ class _PanelRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
@@ -393,7 +405,10 @@ class _PanelRow extends ConsumerWidget {
                     style: const TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 3),
-                  Text(detail, style: TextStyle(fontSize: 10, color: p.muted)),
+                  Text(
+                    detail,
+                    style: TextStyle(fontSize: 10, color: p.mutedForeground),
+                  ),
                 ],
               ),
             ),
@@ -403,7 +418,7 @@ class _PanelRow extends ConsumerWidget {
               tooltip: 'Remove from favourites',
               onPressed: onRemove,
               icon: const Icon(Icons.favorite, size: 14),
-              color: p.muted,
+              color: p.mutedForeground,
               style: IconButton.styleFrom(
                 minimumSize: const Size(32, 32),
                 visualDensity: VisualDensity.compact,

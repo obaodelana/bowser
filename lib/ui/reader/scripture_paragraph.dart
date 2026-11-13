@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../config/theme.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class ScriptureParagraph extends StatelessWidget {
   const ScriptureParagraph({
@@ -18,7 +17,7 @@ class ScriptureParagraph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Text.rich(
@@ -28,7 +27,7 @@ class ScriptureParagraph extends StatelessWidget {
             fontSize: compact ? 16 : 19,
             height: 2,
             letterSpacing: .02,
-            color: p.ink,
+            color: p.foreground,
           ),
           children: [
             if (verse != null)
@@ -42,7 +41,7 @@ class ScriptureParagraph extends StatelessWidget {
                       fontFamily: 'Chrome',
                       fontSize: 9,
                       height: 1,
-                      color: p.muted,
+                      color: p.mutedForeground,
                     ),
                   ),
                 ),
@@ -71,7 +70,7 @@ class ReadingSectionHeading extends StatelessWidget {
           fontSize: 20,
           fontStyle: FontStyle.italic,
           height: 1.4,
-          color: ReadingPalette.of(context).ink,
+          color: ShadTheme.of(context).colorScheme.foreground,
         ),
       ),
     ),
