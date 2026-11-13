@@ -46,15 +46,15 @@ class FavouritesSection extends ConsumerWidget {
                     ),
                   ),
                 ),
-                TextButton(
+                ShadButton.ghost(
                   onPressed: () => ref
                       .read(tabPanelProvider.notifier)
                       .open(newTabPanelKey, const FavouritesPanel()),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 26),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  height: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  foregroundColor: p.mutedForeground,
+                  hoverForegroundColor: p.mutedForeground,
+                  hoverBackgroundColor: p.accent,
                   child: Text(
                     'View all',
                     style: TextStyle(
@@ -86,19 +86,19 @@ class _FavouriteRow extends ConsumerWidget {
     final title = ref
         .watch(translationTitleForProvider(favourite.resourceId))
         .value;
-    return TextButton(
+    return ShadButton.ghost(
       onPressed: () {
         ref.read(studySessionProvider.notifier).openTab(favourite);
         unawaited(ref.read(searchHistoryProvider.notifier).record(favourite));
       },
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 24,
-          vertical: compact ? 8 : 12,
-        ),
-        alignment: Alignment.centerLeft,
-        shape: const RoundedRectangleBorder(),
+      expands: true,
+      height: 0,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 12 : 24,
+        vertical: compact ? 8 : 12,
       ),
+      foregroundColor: p.foreground,
+      hoverBackgroundColor: p.accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

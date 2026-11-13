@@ -51,8 +51,8 @@ class ReadingToolbar extends ConsumerWidget {
         padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 28),
         child: Row(
           children: [
-            IconButton(
-              tooltip: compact
+            QuietIconButton(
+              label: compact
                   ? 'Open study panel'
                   : sidebarVisible
                   ? 'Hide sidebar'
@@ -69,14 +69,14 @@ class ReadingToolbar extends ConsumerWidget {
               // anchors, greying at the ends of its history stack.
               QuietIconButton(
                 label: 'Back',
-                icon: Icons.arrow_back,
+                icon: const Icon(Icons.arrow_back, size: 16),
                 onPressed: canBack
                     ? () => ref.read(studySessionProvider.notifier).back()
                     : null,
               ),
               QuietIconButton(
                 label: 'Forward',
-                icon: Icons.arrow_forward,
+                icon: const Icon(Icons.arrow_forward, size: 16),
                 onPressed: canForward
                     ? () => ref.read(studySessionProvider.notifier).forward()
                     : null,
@@ -89,8 +89,8 @@ class ReadingToolbar extends ConsumerWidget {
             // default listing when nothing was asked of it) or closes it.
             // The icon is the sidebar frame mirrored — the panel on the
             // other side.
-            IconButton(
-              tooltip: panelOpen ? 'Close panel' : 'Open panel',
+            QuietIconButton(
+              label: panelOpen ? 'Close panel' : 'Open panel',
               onPressed: () =>
                   ref.read(tabPanelProvider.notifier).toggle(panelKey),
               icon: Transform(

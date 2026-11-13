@@ -52,7 +52,7 @@ Future<void> _searchAndOpen(WidgetTester tester, String query) async {
 /// reads 'New tab' when nothing is open, so anchor on the button itself.
 Future<void> _tapNewTab(WidgetTester tester) async {
   await tester.tap(
-    find.ancestor(of: find.text('New tab'), matching: find.byType(TextButton)),
+    find.ancestor(of: find.text('New tab'), matching: find.byType(ShadButton)),
   );
   await tester.pumpAndSettle();
 }
@@ -652,10 +652,10 @@ void main() {
     );
     // The verse arrows sit at the panel's bottom, greyed at the bounds.
     expect(find.byTooltip('Previous verse'), findsOneWidget);
-    final previous = tester.widget<IconButton>(
-      find.ancestor(
+    final previous = tester.widget<ShadIconButton>(
+      find.descendant(
         of: find.byTooltip('Previous verse'),
-        matching: find.byType(IconButton),
+        matching: find.byType(ShadIconButton),
       ),
     );
     expect(previous.onPressed, isNull);
@@ -764,10 +764,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    IconButton arrow(String tooltip) => tester.widget<IconButton>(
-      find.ancestor(
+    ShadIconButton arrow(String tooltip) => tester.widget<ShadIconButton>(
+      find.descendant(
         of: find.byTooltip(tooltip),
-        matching: find.byType(IconButton),
+        matching: find.byType(ShadIconButton),
       ),
     );
     expect(arrow('Next verse').onPressed, isNull);

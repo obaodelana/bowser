@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../config/theme.dart';
+import '../widgets/quiet_icon_button.dart';
 import 'study_sidebar.dart';
 
 /// A full-screen drawer retains Flutter's modal focus and back/Escape handling.
@@ -30,10 +31,11 @@ class MobileStudyPanel extends StatelessWidget {
                 const SizedBox(width: 24),
                 const Text('Study panel', style: TextStyle(fontSize: 13)),
                 const Spacer(),
-                IconButton(
-                  tooltip: 'Close study panel',
+                QuietIconButton(
+                  label: 'Close study panel',
                   onPressed: onClose,
                   icon: const Icon(Icons.close, size: 20),
+                  padding: const EdgeInsets.all(10),
                 ),
                 const SizedBox(width: 8),
               ],

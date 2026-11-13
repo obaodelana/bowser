@@ -38,7 +38,7 @@ class ChapterHeader extends StatelessWidget {
             if (!compact)
               const QuietIconButton(
                 label: 'Reading options — preview only',
-                icon: Icons.more_horiz,
+                icon: Icon(Icons.more_horiz, size: 16),
               ),
           ],
         ),

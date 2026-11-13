@@ -243,13 +243,13 @@ class _ReadingViewState extends State<ReadingView> {
                 children: [
                   QuietIconButton(
                     label: 'Previous chapter',
-                    icon: Icons.arrow_back,
+                    icon: const Icon(Icons.arrow_back, size: 16),
                     onPressed: widget.onPreviousChapter,
                   ),
                   const SizedBox(width: 4),
                   QuietIconButton(
                     label: 'Next chapter',
-                    icon: Icons.arrow_forward,
+                    icon: const Icon(Icons.arrow_forward, size: 16),
                     onPressed: widget.onNextChapter,
                   ),
                   const SizedBox(width: 4),
@@ -257,9 +257,12 @@ class _ReadingViewState extends State<ReadingView> {
                     label: widget.isFavourite
                         ? 'Remove this chapter from favourites'
                         : 'Favourite this chapter',
-                    icon: widget.isFavourite
-                        ? Icons.favorite
-                        : Icons.favorite_border,
+                    icon: Icon(
+                      widget.isFavourite
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      size: 16,
+                    ),
                     onPressed: widget.onToggleFavourite,
                   ),
                   // Generous air between the chapter controls and the
@@ -338,42 +341,45 @@ class _SearchTrigger extends StatelessWidget {
     final p = ShadTheme.of(context).colorScheme;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: p.border),
-            borderRadius: BorderRadius.circular(5),
+      child: ShadButton.ghost(
+        onPressed: onTap,
+        expands: true,
+        height: 0,
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 16,
+          vertical: compact ? 10 : 13,
+        ),
+        foregroundColor: p.mutedForeground,
+        hoverBackgroundColor: p.accent,
+        decoration: ShadDecoration(
+          border: ShadBorder.fromBorderSide(
+            ShadBorderSide(color: p.border),
+            radius: BorderRadius.circular(5),
           ),
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 12 : 16,
-            vertical: compact ? 10 : 13,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.search,
-                size: compact ? 15 : 18,
-                color: p.mutedForeground,
-              ),
-              SizedBox(width: compact ? 10 : 14),
-              Expanded(
-                child: Text(
-                  'Go to a passage or search your books',
-                  style: TextStyle(
-                    fontSize: compact ? 10 : 12,
-                    height: 1.5,
-                    color: p.mutedForeground,
-                  ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.search,
+              size: compact ? 15 : 18,
+              color: p.mutedForeground,
+            ),
+            SizedBox(width: compact ? 10 : 14),
+            Expanded(
+              child: Text(
+                'Go to a passage or search your books',
+                style: TextStyle(
+                  fontSize: compact ? 10 : 12,
+                  height: 1.5,
+                  color: p.mutedForeground,
                 ),
               ),
-              if (!compact) ...[
-                const SizedBox(width: 12),
-                ShortcutHint('${shortcutModifier(context)} K', bordered: true),
-              ],
+            ),
+            if (!compact) ...[
+              const SizedBox(width: 12),
+              ShortcutHint('${shortcutModifier(context)} K', bordered: true),
             ],
-          ),
+          ],
         ),
       ),
     );

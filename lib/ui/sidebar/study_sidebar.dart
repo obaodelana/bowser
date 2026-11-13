@@ -74,14 +74,13 @@ class StudySidebar extends ConsumerWidget {
                 ),
               ),
             ),
-            TextButton(
+            ShadButton.ghost(
               onPressed: () => _openTab(ref, null),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 18,
-                ),
-              ),
+              expands: true,
+              height: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+              foregroundColor: p.foreground,
+              hoverBackgroundColor: p.accent,
               child: Row(
                 children: [
                   Icon(Icons.add, size: 17, color: p.mutedForeground),

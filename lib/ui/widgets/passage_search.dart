@@ -382,22 +382,21 @@ class _SuggestionRowState extends State<_SuggestionRow> {
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
-    return TextButton(
+    final subtle = ShadTheme.of(context).brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: .07)
+        : Colors.black.withValues(alpha: .05);
+    return ShadButton.ghost(
       onPressed: widget.onSelect,
-      onHover: widget.onHover,
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.symmetric(
-          horizontal: widget.compact ? 12 : 24,
-          vertical: widget.compact ? 8 : 12,
-        ),
-        backgroundColor: widget.highlighted
-            ? (ShadTheme.of(context).brightness == Brightness.dark
-                  ? Colors.white.withValues(alpha: .07)
-                  : Colors.black.withValues(alpha: .05))
-            : null,
-        shape: const RoundedRectangleBorder(),
-        alignment: Alignment.centerLeft,
+      onHoverChange: widget.onHover,
+      expands: true,
+      height: 0,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.compact ? 12 : 24,
+        vertical: widget.compact ? 8 : 12,
       ),
+      backgroundColor: widget.highlighted ? subtle : Colors.transparent,
+      hoverBackgroundColor: subtle,
+      foregroundColor: p.foreground,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
