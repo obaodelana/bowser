@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
-import '../config/theme.dart';
 
 /// The new-tab page's favourites strip: the user's saved chapters below the
 /// recent searches, with 'View all' handing the full listing to the right
@@ -21,7 +21,7 @@ class FavouritesSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final favourites = ref.watch(favouritesProvider);
     if (favourites.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -42,7 +42,7 @@ class FavouritesSection extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: compact ? 9 : 10,
                       letterSpacing: 1.2,
-                      color: p.muted,
+                      color: p.mutedForeground,
                     ),
                   ),
                 ),
@@ -59,7 +59,7 @@ class FavouritesSection extends ConsumerWidget {
                     'View all',
                     style: TextStyle(
                       fontSize: compact ? 9 : 10,
-                      color: p.muted,
+                      color: p.mutedForeground,
                     ),
                   ),
                 ),
@@ -82,7 +82,7 @@ class _FavouriteRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final title = ref
         .watch(translationTitleForProvider(favourite.resourceId))
         .value;
@@ -114,7 +114,10 @@ class _FavouriteRow extends ConsumerWidget {
           const SizedBox(height: 3),
           Text(
             title ?? favourite.resourceId.toUpperCase(),
-            style: TextStyle(fontSize: compact ? 9 : 10, color: p.muted),
+            style: TextStyle(
+              fontSize: compact ? 9 : 10,
+              color: p.mutedForeground,
+            ),
           ),
         ],
       ),

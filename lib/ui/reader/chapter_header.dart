@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab_page.dart';
-import '../config/theme.dart';
 import '../widgets/quiet_icon_button.dart';
 
 class ChapterHeader extends StatelessWidget {
@@ -11,7 +11,7 @@ class ChapterHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -30,7 +30,7 @@ class ChapterHeader extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Reading',
                     fontSize: 15,
-                    color: p.muted,
+                    color: p.mutedForeground,
                   ),
                 ),
               ),
@@ -49,7 +49,7 @@ class ChapterHeader extends StatelessWidget {
             style: TextStyle(
               fontSize: compact ? 8 : 10,
               letterSpacing: 1.7,
-              color: p.muted,
+              color: p.mutedForeground,
               height: 1.6,
             ),
           ),

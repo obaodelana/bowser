@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../models/tab.dart';
 import '../models/tab_page.dart';
@@ -6,7 +7,6 @@ import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'widgets/quiet_icon_button.dart';
 import 'widgets/shortcut_hint.dart';
-import 'config/theme.dart';
 import 'config/layout.dart';
 
 /// The reading page. Dumb: it renders a [TabPage] plus the commands the
@@ -293,8 +293,12 @@ class _SourceNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
-    final style = TextStyle(color: p.muted, fontSize: 10, height: 1.8);
+    final p = ShadTheme.of(context).colorScheme;
+    final style = TextStyle(
+      color: p.mutedForeground,
+      fontSize: 10,
+      height: 1.8,
+    );
     if (isCommentary) {
       return Text(
         'Illustrative commentary for layout preview, not a quotation from '
@@ -331,7 +335,7 @@ class _SearchTrigger extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: InkWell(
@@ -339,7 +343,7 @@ class _SearchTrigger extends StatelessWidget {
         borderRadius: BorderRadius.circular(5),
         child: Container(
           decoration: BoxDecoration(
-            border: Border.all(color: p.line),
+            border: Border.all(color: p.border),
             borderRadius: BorderRadius.circular(5),
           ),
           padding: EdgeInsets.symmetric(
@@ -348,7 +352,11 @@ class _SearchTrigger extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.search, size: compact ? 15 : 18, color: p.muted),
+              Icon(
+                Icons.search,
+                size: compact ? 15 : 18,
+                color: p.mutedForeground,
+              ),
               SizedBox(width: compact ? 10 : 14),
               Expanded(
                 child: Text(
@@ -356,7 +364,7 @@ class _SearchTrigger extends StatelessWidget {
                   style: TextStyle(
                     fontSize: compact ? 10 : 12,
                     height: 1.5,
-                    color: p.muted,
+                    color: p.mutedForeground,
                   ),
                 ),
               ),

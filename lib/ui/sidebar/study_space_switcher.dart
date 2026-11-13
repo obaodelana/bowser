@@ -3,7 +3,6 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/study_space.dart';
 import '../widgets/icons/study_space_icon.dart';
-import '../config/theme.dart';
 
 class StudySpaceSwitcher extends StatefulWidget {
   const StudySpaceSwitcher({
@@ -33,15 +32,15 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final compact = widget.compact;
     return ShadPopover(
       controller: _popover,
       padding: EdgeInsets.zero,
       decoration: ShadDecoration(
-        color: p.menu,
+        color: p.popover,
         border: ShadBorder.fromBorderSide(
-          ShadBorderSide(color: p.line, width: 1),
+          ShadBorderSide(color: p.border, width: 1),
           radius: BorderRadius.circular(12),
         ),
       ),
@@ -63,7 +62,11 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
                   const SizedBox(height: 7),
                   Text(
                     'Separate places for your reading.\nPreview only · not saved on reload',
-                    style: TextStyle(fontSize: 10, height: 1.6, color: p.muted),
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.6,
+                      color: p.mutedForeground,
+                    ),
                   ),
                 ],
               ),
@@ -94,7 +97,10 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
                               widget.spaces[i].tabs.isEmpty
                                   ? 'No tabs yet'
                                   : '${widget.spaces[i].tabs.length} open',
-                              style: TextStyle(color: p.muted, fontSize: 9),
+                              style: TextStyle(
+                                color: p.mutedForeground,
+                                fontSize: 9,
+                              ),
                             ),
                           ],
                         ),
@@ -118,7 +124,10 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
             child: Row(
               children: [
-                StudySpaceIcon(size: compact ? 16 : 18, color: p.muted),
+                StudySpaceIcon(
+                  size: compact ? 16 : 18,
+                  color: p.mutedForeground,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -126,7 +135,7 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
                     children: [
                       Text(
                         'Study space',
-                        style: TextStyle(fontSize: 9, color: p.muted),
+                        style: TextStyle(fontSize: 9, color: p.mutedForeground),
                       ),
                       const SizedBox(height: 7),
                       Text(
@@ -138,7 +147,8 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
                     ],
                   ),
                 ),
-                if (!compact) Icon(Icons.unfold_more, size: 13, color: p.muted),
+                if (!compact)
+                  Icon(Icons.unfold_more, size: 13, color: p.mutedForeground),
               ],
             ),
           ),

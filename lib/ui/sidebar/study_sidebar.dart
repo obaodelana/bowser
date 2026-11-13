@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../widgets/shortcut_hint.dart';
 import '../config/theme.dart';
@@ -33,7 +34,7 @@ class StudySidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final session = ref.watch(studySessionProvider);
     final space = session.space;
     final selectedIndex = session.spaces.indexWhere(
@@ -42,7 +43,7 @@ class StudySidebar extends ConsumerWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.sidebar,
-        border: Border(right: BorderSide(color: p.line)),
+        border: Border(right: BorderSide(color: p.border)),
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -62,7 +63,7 @@ class StudySidebar extends ConsumerWidget {
                     const TextSpan(text: 'bowser'),
                     TextSpan(
                       text: '.',
-                      style: TextStyle(color: p.muted),
+                      style: TextStyle(color: p.mutedForeground),
                     ),
                   ],
                 ),
@@ -83,7 +84,7 @@ class StudySidebar extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.add, size: 17, color: p.muted),
+                  Icon(Icons.add, size: 17, color: p.mutedForeground),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(

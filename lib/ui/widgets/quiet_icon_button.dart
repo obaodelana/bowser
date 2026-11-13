@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../config/theme.dart';
-
 /// The quiet icon button: a shadcn [ShadIconButton] in its ghost variant,
 /// tinted from the reading palette, wrapped in the Material tooltip that
 /// every other control in the shell still speaks.
@@ -19,7 +17,7 @@ class QuietIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Tooltip(
       message: label,
       waitDuration: const Duration(milliseconds: 500),
@@ -31,10 +29,10 @@ class QuietIconButton extends StatelessWidget {
         height: 40,
         padding: const EdgeInsets.all(11),
         backgroundColor: Colors.transparent,
-        hoverBackgroundColor: p.active,
-        pressedBackgroundColor: p.active,
-        foregroundColor: p.muted,
-        hoverForegroundColor: p.muted,
+        hoverBackgroundColor: p.accent,
+        pressedBackgroundColor: p.accent,
+        foregroundColor: p.mutedForeground,
+        hoverForegroundColor: p.mutedForeground,
       ),
     );
   }

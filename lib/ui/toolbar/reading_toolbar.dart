@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../state/shell_state.dart';
 import '../widgets/quiet_icon_button.dart';
 import '../widgets/icons/asset_icon.dart';
-import '../config/theme.dart';
 import '../config/layout.dart';
 import 'reference_address.dart';
 import 'settings_menu.dart';
@@ -60,7 +60,7 @@ class ReadingToolbar extends ConsumerWidget {
               onPressed: onToggleSidebar,
               icon: AssetIcon(
                 'assets/icons/sidebar.svg',
-                color: ReadingPalette.of(context).muted,
+                color: ShadTheme.of(context).colorScheme.mutedForeground,
                 size: 18,
               ),
             ),
@@ -98,7 +98,7 @@ class ReadingToolbar extends ConsumerWidget {
                 alignment: Alignment.center,
                 child: AssetIcon(
                   'assets/icons/sidebar.svg',
-                  color: ReadingPalette.of(context).muted,
+                  color: ShadTheme.of(context).colorScheme.mutedForeground,
                   size: 18,
                 ),
               ),
