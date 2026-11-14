@@ -733,13 +733,12 @@ final tabPanelProvider =
       TabPanelState.new,
     );
 
-/// One installed translation's reading of a verse: its title, its verse-row
-/// label, and the text — null when the translation does not carry the verse.
+/// One installed translation's reading of a verse: its title and the
+/// text — null when the translation does not carry the verse.
 final class TranslationVerse {
   const TranslationVerse({
     required this.resourceId,
     required this.title,
-    required this.label,
     this.text,
   });
 
@@ -747,9 +746,6 @@ final class TranslationVerse {
 
   /// The translation's own display title.
   final String title;
-
-  /// The row's verse span label: '16' or '16–17'.
-  final String label;
 
   /// The spanning row's text; null means the chapter or verse is not
   /// carried by this translation.
@@ -794,20 +790,13 @@ final versesAcrossTranslationsProvider =
             row = TranslationVerse(
               resourceId: resourceId,
               title: title,
-              label: passage.start == passage.end
-                  ? '${passage.start}'
-                  : '${passage.start}–${passage.end}',
               text: passage.text,
             );
           }
         } catch (_) {
           // An unopenable translation answers nothing — the panel stays honest.
         }
-        row ??= TranslationVerse(
-          resourceId: resourceId,
-          title: title,
-          label: '${location.verse}',
-        );
+        row ??= TranslationVerse(resourceId: resourceId, title: title);
         rows.add(row);
       }
       return rows;

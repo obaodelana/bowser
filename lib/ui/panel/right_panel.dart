@@ -6,18 +6,7 @@ import '../../models/tab.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import '../widgets/quiet_icon_button.dart';
-
-/// The chapter part of a tab title, without its trailing translation id —
-/// 'Proverbs 2 KJV' reads 'Proverbs 2'. Titles our anchors built always
-/// carry the id; anything else (hand-written fixture anchors) passes
-/// through untouched.
-String _chapterLabel(StudyTab anchor) {
-  final id = anchor.resourceId.toUpperCase();
-  final title = anchor.title;
-  return title.endsWith(' $id')
-      ? title.substring(0, title.length - id.length - 1)
-      : title;
-}
+import '../widgets/tab_title.dart';
 
 /// The right panel bar: special cases beside the reading surface — never
 /// ordinary navigation. It belongs to a tab: the host resolves the owning
@@ -56,12 +45,13 @@ class RightPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
     final (title, subtitle) = switch (request) {
-      FavouritesPanel() => ('Favourites', 'Chapters you saved'),
+      FavouritesPanel() => ('Favourites', 'Chapters you saved' as String?),
       VersePanel() when verseAnchor != null => (
-        // The chapter name without the tab title's translation id — each
-        // verse row below already attributes its own translation.
-        '${_chapterLabel(verseAnchor!)}:${verseAnchor!.location?.verse}',
-        'In your installed translations',
+        // The chapter name without the tab title's translation id — the
+        // selector beside the title already shows which translation reads.
+        '${chapterTitleOf(verseAnchor!.title, verseAnchor!.resourceId)}:'
+            '${verseAnchor!.location?.verse}',
+        null,
       ),
       VersePanel() => ('Verses', 'Open a Bible chapter to read its verses'),
     };
@@ -83,16 +73,18 @@ class RightPanel extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  subtitle.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: compact ? 8 : 9,
-                    letterSpacing: 1.7,
-                    height: 1.6,
-                    color: p.mutedForeground,
+                if (subtitle != null) ...[
+                  Text(
+                    subtitle.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: compact ? 8 : 9,
+                      letterSpacing: 1.7,
+                      height: 1.6,
+                      color: p.mutedForeground,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
+                  const SizedBox(height: 6),
+                ],
                 Text(
                   title,
                   overflow: TextOverflow.ellipsis,
@@ -298,27 +290,13 @@ class _VerseList extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        verse.resourceId.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: compact ? 9 : 10,
-                          letterSpacing: .8,
-                          color: p.mutedForeground,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      verse.label,
-                      style: TextStyle(
-                        fontSize: compact ? 9 : 10,
-                        fontFamily: 'Chrome',
-                        color: p.mutedForeground,
-                      ),
-                    ),
-                  ],
+                Text(
+                  verse.resourceId.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: compact ? 9 : 10,
+                    letterSpacing: .8,
+                    color: p.mutedForeground,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(

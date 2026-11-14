@@ -3,6 +3,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
 import '../../models/tab_page.dart';
+import '../widgets/tab_title.dart';
 import 'translation_selector.dart';
 
 class ReferenceAddress extends StatelessWidget {
@@ -29,7 +30,14 @@ class ReferenceAddress extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                page == null ? 'New tab' : page.title,
+                // The chapter only: the id already shows in the selector
+                // beside it.
+                page == null
+                    ? 'New tab'
+                    : chapterTitleOf(
+                        page.title,
+                        tab?.currentStudyTab.resourceId ?? '',
+                      ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

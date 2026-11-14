@@ -369,6 +369,8 @@ class _SearchTrigger extends StatelessWidget {
             Expanded(
               child: Text(
                 'Go to a passage or search your books',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.start,
                 style: TextStyle(
                   fontSize: compact ? 10 : 12,
