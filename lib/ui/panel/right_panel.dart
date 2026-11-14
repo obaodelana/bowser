@@ -398,6 +398,7 @@ class _PanelRow extends ConsumerWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.start,
                     style: const TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 3),

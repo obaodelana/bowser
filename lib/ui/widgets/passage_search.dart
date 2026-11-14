@@ -404,6 +404,7 @@ class _SuggestionRowState extends State<_SuggestionRow> {
             widget.suggestion.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.start,
             style: TextStyle(
               fontSize: widget.compact ? 11 : 12,
               fontWeight: FontWeight.w500,

@@ -14,6 +14,7 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1245,6 +1246,56 @@ void main() {
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ghost row labels sit left and the trigger border paints', (
+    tester,
+  ) async {
+    // Two shadcn traps the chrome depends on: ShadButton wraps its content
+    // in a *centered* DefaultTextStyle, so any label that fills the button
+    // (expands/Expanded) must pin its own alignment — a filling text box
+    // sits in the same place either way, so this asserts the rendered
+    // paragraph, not the box; and a ShadBorderSide with a null width
+    // renders `BorderSide.none` — a border that is configured but invisible.
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'psalm 23');
+
+    void expectStartAligned(Finder label, String what) {
+      final paragraph = tester.renderObject<RenderParagraph>(label);
+      expect(
+        paragraph.textAlign,
+        TextAlign.start,
+        reason: '$what must render left, not inherit the button center',
+      );
+    }
+
+    // The sidebar tab title.
+    expectStartAligned(
+      find.descendant(
+        of: find.byType(PassageTab),
+        matching: find.text('Psalms 23 KJV'),
+      ),
+      'the sidebar tab title',
+    );
+
+    // The sidebar's New tab row.
+    expectStartAligned(find.text('New tab'), 'the New tab label');
+
+    // The reading page's inert search trigger: left-aligned hint, and a
+    // border that actually renders.
+    final hint = find.text('Go to a passage or search your books').last;
+    final trigger = find.ancestor(of: hint, matching: find.byType(ShadButton));
+    expectStartAligned(hint, 'the in-tab search hint');
+    final side = tester.widget<ShadButton>(trigger).decoration?.border?.top;
+    expect(side, isNotNull, reason: 'the trigger is configured with a border');
+    expect(
+      side!.toBorderSide(),
+      isNot(equals(BorderSide.none)),
+      reason: 'a null width would render BorderSide.none — an invisible border',
+    );
     expect(tester.takeException(), isNull);
   });
 }

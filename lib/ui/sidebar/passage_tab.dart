@@ -68,6 +68,7 @@ class _PassageTabState extends State<PassageTab> {
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
                       style: TextStyle(fontSize: widget.compact ? 11 : 12),
                     ),
                   ),

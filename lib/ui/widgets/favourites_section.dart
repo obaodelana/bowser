@@ -106,6 +106,7 @@ class _FavouriteRow extends ConsumerWidget {
             favourite.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.start,
             style: TextStyle(
               fontSize: compact ? 11 : 12,
               fontWeight: FontWeight.w500,

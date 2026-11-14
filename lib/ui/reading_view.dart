@@ -353,7 +353,8 @@ class _SearchTrigger extends StatelessWidget {
         hoverBackgroundColor: p.accent,
         decoration: ShadDecoration(
           border: ShadBorder.fromBorderSide(
-            ShadBorderSide(color: p.border),
+            // width must be explicit: a null width paints BorderSide.none.
+            ShadBorderSide(color: p.border, width: 1),
             radius: BorderRadius.circular(5),
           ),
         ),
@@ -368,6 +369,7 @@ class _SearchTrigger extends StatelessWidget {
             Expanded(
               child: Text(
                 'Go to a passage or search your books',
+                textAlign: TextAlign.start,
                 style: TextStyle(
                   fontSize: compact ? 10 : 12,
                   height: 1.5,
