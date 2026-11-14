@@ -265,9 +265,11 @@ void main() {
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
     expect(find.text('John 1 KJV'), findsOneWidget);
-    // Sidebar row + the page header and toolbar behind the drawer —
-    // every one of them renders the tab title, translation id included.
-    expect(find.text('Genesis 1 KJV'), findsNWidgets(3));
+    // Sidebar row + the page header behind the drawer carry the full title;
+    // the toolbar names the chapter alone — the id already shows in the
+    // selector beside it.
+    expect(find.text('Genesis 1 KJV'), findsNWidgets(2));
+    expect(find.text('Genesis 1'), findsOneWidget);
 
     // Closing the active tab (Genesis 1) focuses the tab to its left.
     await tester.tap(find.byTooltip('Close tab').last);
@@ -536,7 +538,7 @@ void main() {
     expect(arrow('Next chapter').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
     expect(find.textContaining('not loaded in this preview'), findsOneWidget);
     // And forward again returns to the carried chapter.
     await tester.tap(find.byTooltip('Next chapter'));
@@ -548,7 +550,7 @@ void main() {
     await _searchAndOpen(tester, 'john 1');
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Luke 24 KJV'), findsNWidgets(3));
+    expect(find.text('Luke 24 KJV'), findsNWidgets(2));
 
     // Greyed extremes: Genesis 1 has nothing before it, and the last
     // chapter of the last book (Revelation 22) has nothing after it.
@@ -561,7 +563,7 @@ void main() {
     await _searchAndOpen(tester, 'rev 22');
     await tester.tap(find.byTooltip('Previous chapter')); // Rev 21: walk back
     await tester.pumpAndSettle();
-    expect(find.text('Revelation 21 KJV'), findsNWidgets(3));
+    expect(find.text('Revelation 21 KJV'), findsNWidgets(2));
     await tester.tap(find.byTooltip('Next chapter'));
     await tester.pumpAndSettle();
     expect(arrow('Next chapter').onPressed, isNull);
@@ -829,7 +831,7 @@ void main() {
     // is not.
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
     expect(arrow('Back').onPressed, isNotNull);
     expect(arrow('Forward').onPressed, isNull);
 
@@ -841,7 +843,7 @@ void main() {
     expect(arrow('Forward').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Forward'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -998,7 +1000,7 @@ void main() {
     // Submitting opens the verse's chapter seated at the verse.
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
     expect(find.textContaining('my shepherd'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1053,7 +1055,7 @@ void main() {
       // Immediate Enter without waiting for the debounce timer:
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
+      expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
     },
   );
 
@@ -1066,7 +1068,7 @@ void main() {
 
       // Open John 1 tab.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(3));
+      expect(find.text('John 1 KJV'), findsNWidgets(2));
 
       // Press Cmd+T to open a new tab.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
@@ -1080,7 +1082,7 @@ void main() {
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(3));
+      expect(find.text('John 1 KJV'), findsNWidgets(2));
 
       // Press Ctrl+T to open a new tab.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1092,7 +1094,7 @@ void main() {
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(3));
+      expect(find.text('John 1 KJV'), findsNWidgets(2));
 
       // Press Cmd+K to open the in-tab search overlay: the field pops over
       // the reading page — the tab keeps its place, no redirect.
@@ -1190,8 +1192,9 @@ void main() {
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       expect(find.byType(StudySidebar), findsOneWidget);
-      // The tab row, plus the page header and toolbar behind the drawer.
-      expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
+      // The tab row and the page header behind the drawer carry the full
+      // title; the toolbar names the chapter alone.
+      expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
       await tester.tap(find.text('Psalms 23 KJV').last);
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);

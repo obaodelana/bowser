@@ -280,6 +280,8 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
       cursorColor: p.mutedForeground,
       placeholder: Text(
         'Go to a passage or search your books',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: compact ? 10 : 12,
           height: 1.5,
