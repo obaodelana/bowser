@@ -90,6 +90,7 @@ class StudySidebar extends ConsumerWidget {
                       'New tab',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
