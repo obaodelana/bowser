@@ -1124,17 +1124,26 @@ void main() {
     },
   );
 
-  testWidgets('settings theme and study-space previews work', (tester) async {
+  testWidgets('theme toggle cycles and study-space previews work', (
+    tester,
+  ) async {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    ThemeMode? modeOf() =>
+        tester.widget<ShadApp>(find.byType(ShadApp)).themeMode;
+    expect(modeOf(), ThemeMode.light);
+
+    // One button cycles light → dark → auto → light; each stop names the
+    // next one in its tooltip.
+    await tester.tap(find.byTooltip('Switch to dark theme'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Switch to dark theme'));
+    expect(modeOf(), ThemeMode.dark);
+    await tester.tap(find.byTooltip('Follow the system theme'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<ShadApp>(find.byType(ShadApp)).themeMode,
-      ThemeMode.dark,
-    );
+    expect(modeOf(), ThemeMode.system);
+    await tester.tap(find.byTooltip('Switch to light theme'));
+    await tester.pumpAndSettle();
+    expect(modeOf(), ThemeMode.light);
 
     // One empty space ships: the switcher lists only Default.
     await tester.tap(find.byTooltip('Switch study space'));

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../config/theme.dart';
+import '../widgets/icons/asset_icon.dart';
 import '../widgets/quiet_icon_button.dart';
 import 'study_sidebar.dart';
 
@@ -59,14 +60,23 @@ class MobileStudyPanel extends StatelessWidget {
                   height: 56,
                   child: Row(
                     children: [
-                      const SizedBox(width: 24),
-                      const Text('Study panel', style: TextStyle(fontSize: 13)),
                       const Spacer(),
+                      // The desktop side-panel button, mirrored like the
+                      // toolbar's panel toggle: the panel on the other side.
                       QuietIconButton(
                         label: 'Close study panel',
                         onPressed: onClose,
-                        icon: const Icon(Icons.close, size: 20),
-                        padding: const EdgeInsets.all(10),
+                        icon: Transform(
+                          transform: Matrix4.diagonal3Values(-1, 1, 1),
+                          alignment: Alignment.center,
+                          child: AssetIcon(
+                            'assets/icons/sidebar.svg',
+                            color: ShadTheme.of(context)
+                                .colorScheme
+                                .mutedForeground,
+                            size: 18,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 8),
                     ],

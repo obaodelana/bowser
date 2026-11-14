@@ -7,7 +7,7 @@ import '../widgets/quiet_icon_button.dart';
 import '../widgets/icons/asset_icon.dart';
 import '../config/layout.dart';
 import 'reference_address.dart';
-import 'settings_menu.dart';
+import 'theme_toggle.dart';
 
 class ReadingToolbar extends ConsumerWidget {
   const ReadingToolbar({
@@ -24,7 +24,6 @@ class ReadingToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(pageProvider).value;
     final tab = ref.watch(activeTabProvider);
-    final dark = ref.watch(darkModeProvider);
     // The panel belongs to a tab: the toggle drives the active tab's own
     // entry (or the new-tab view's), so it swaps with the tabs.
     final panelOpen = ref.watch(
@@ -103,10 +102,7 @@ class ReadingToolbar extends ConsumerWidget {
                 ),
               ),
             ),
-            SettingsMenu(
-              dark: dark,
-              onToggleTheme: () => ref.read(darkModeProvider.notifier).toggle(),
-            ),
+            ThemeToggleButton(),
           ],
         ),
       ),

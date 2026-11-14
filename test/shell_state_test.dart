@@ -268,11 +268,15 @@ void main() {
     expect(container.read(favouritesProvider), hasLength(2));
   });
 
-  test('theme toggles', () {
+  test('theme cycles light → dark → auto → light', () {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
-    expect(container.read(darkModeProvider), isFalse);
-    container.read(darkModeProvider.notifier).toggle();
-    expect(container.read(darkModeProvider), isTrue);
+    expect(container.read(themeSettingProvider), ThemeSetting.light);
+    container.read(themeSettingProvider.notifier).cycle();
+    expect(container.read(themeSettingProvider), ThemeSetting.dark);
+    container.read(themeSettingProvider.notifier).cycle();
+    expect(container.read(themeSettingProvider), ThemeSetting.auto);
+    container.read(themeSettingProvider.notifier).cycle();
+    expect(container.read(themeSettingProvider), ThemeSetting.light);
   });
 
   test(
@@ -287,26 +291,26 @@ void main() {
       // Choices are written to the store as they are made.
       final container = ProviderContainer.test(overrides: overrides);
       addTearDown(container.dispose);
-      container.read(darkModeProvider.notifier).toggle();
+      container.read(themeSettingProvider.notifier).cycle();
       container.read(activeTranslationIdProvider.notifier).select('asv');
       expect(
         await prefsStore.load(),
-        const UserPrefs(darkMode: true, translationId: 'asv'),
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'asv'),
       );
 
       // A fresh session restores both choices — an unknown stored
       // translation falls back to the bundled default instead.
       await prefsStore.save(
-        const UserPrefs(darkMode: true, translationId: 'kjv'),
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'kjv'),
       );
       final restored = ProviderContainer.test(overrides: overrides);
       addTearDown(restored.dispose);
       // Reading first triggers the lazy build; the store load lands on a
       // later microtask.
-      expect(restored.read(darkModeProvider), isFalse);
+      expect(restored.read(themeSettingProvider), ThemeSetting.light);
       expect(restored.read(activeTranslationIdProvider), 'kjv');
       await Future<void>.delayed(Duration.zero);
-      expect(restored.read(darkModeProvider), isTrue);
+      expect(restored.read(themeSettingProvider), ThemeSetting.dark);
       expect(restored.read(activeTranslationIdProvider), 'kjv');
 
       await prefsStore.save(const UserPrefs(translationId: 'nope'));

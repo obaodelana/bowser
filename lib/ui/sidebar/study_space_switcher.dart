@@ -61,7 +61,7 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
                   ),
                   const SizedBox(height: 7),
                   Text(
-                    'Separate places for your reading.\nPreview only · not saved on reload',
+                    'Separate places for your reading.',
                     style: TextStyle(
                       fontSize: 10,
                       height: 1.6,
