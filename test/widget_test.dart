@@ -162,7 +162,13 @@ void main() {
       findsNothing,
     );
     // The verse text stays mounted — the page was re-resolved in place.
-    expect(find.textContaining('was with God'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('was with God'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -174,7 +180,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Try John 1:1'), findsOneWidget);
     await _searchAndOpen(tester, 'john 1');
-    expect(find.textContaining('was with God'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('was with God'),
+      ),
+      findsOneWidget,
+    );
     // The reading page attributes its text to the translation's own
     // metadata (title + license), not a hardcoded line. Scoped to the
     // reading view: the toolbar's selector shows the same title.
@@ -195,10 +207,22 @@ void main() {
     // A second passage opens as its own tab; the sidebar switches back.
     await _tapNewTab(tester);
     await _searchAndOpen(tester, 'psalm 23');
-    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('my shepherd'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('John 1 KJV').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('was with God'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('was with God'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -219,7 +243,10 @@ void main() {
     // rather than the fresh-state hint.
     expect(find.text('1 search'), findsOneWidget);
     expect(
-      find.textContaining('my shepherd'),
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('my shepherd'),
+      ),
       findsOneWidget,
       reason: 'the reading page stays mounted under the overlay',
     );
@@ -228,7 +255,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(EditableText), findsNothing);
-    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('my shepherd'),
+      ),
+      findsOneWidget,
+    );
 
     // Reopen the overlay before choosing.
     await tester.tap(find.text('Go to a passage or search your books'));
@@ -316,7 +349,13 @@ void main() {
     // Enter opens the highlighted row; an unloaded chapter is honest about it.
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('not loaded in this preview'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.text('GENESIS'),
       findsOneWidget,
@@ -539,11 +578,23 @@ void main() {
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
     expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
-    expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('not loaded in this preview'),
+      ),
+      findsOneWidget,
+    );
     // And forward again returns to the carried chapter.
     await tester.tap(find.byTooltip('Next chapter'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('my shepherd'),
+      ),
+      findsOneWidget,
+    );
 
     // Across books: John 1 steps back into the end of Luke.
     await _tapNewTab(tester);
@@ -839,7 +890,13 @@ void main() {
     // the step.
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('my shepherd'),
+      ),
+      findsOneWidget,
+    );
     expect(arrow('Forward').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Forward'));
     await tester.pumpAndSettle();
@@ -952,7 +1009,13 @@ void main() {
     await tester.tap(find.text('Genesis 10'));
     await tester.pumpAndSettle();
     // Genesis 10 is valid but unloaded: the honest placeholder page opens.
-    expect(find.textContaining('not loaded in this preview'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('not loaded in this preview'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('bad spellings never open a tab', (tester) async {
@@ -1001,7 +1064,13 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
-    expect(find.textContaining('my shepherd'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('my shepherd'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -1108,12 +1177,24 @@ void main() {
         findsNothing,
         reason: 'psalm 23 is a different tab; john 1 stays mounted',
       );
-      expect(find.textContaining('was with God'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReadingView),
+          matching: find.textContaining('was with God'),
+        ),
+        findsOneWidget,
+      );
       // Escape closes the overlay without leaving the tab.
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(EditableText), findsNothing);
-      expect(find.textContaining('was with God'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReadingView),
+          matching: find.textContaining('was with God'),
+        ),
+        findsOneWidget,
+      );
 
       // On the new-tab state there is no tab to search within — Cmd+K is
       // a no-op: the page's own field already serves, no overlay on top.
