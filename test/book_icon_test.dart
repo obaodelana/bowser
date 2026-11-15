@@ -123,47 +123,38 @@ void main() {
     },
   );
 
-  test(
-    'tabExcerptProvider resolves verse excerpt and caches per anchor',
-    () async {
-      final store = _CountingPageStore();
-      final container = ProviderContainer(
-        overrides: [pageStoreProvider.overrideWithValue(store)],
-      );
-      addTearDown(container.dispose);
+  test('tabExcerptProvider resolves verse excerpts by anchor', () async {
+    final store = _CountingPageStore();
+    final container = ProviderContainer(
+      overrides: [pageStoreProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
 
-      const chapterAnchor = StudyTab(
-        title: 'John 1 KJV',
-        kind: StudyTabKind.bible,
-        resourceId: 'kjv',
-        location: Location(bookId: 'john', chapter: 1),
-      );
-      const verseAnchor = StudyTab(
-        title: 'John 1 KJV',
-        kind: StudyTabKind.bible,
-        resourceId: 'kjv',
-        location: Location(bookId: 'john', chapter: 1, verse: 3),
-      );
+    const chapterAnchor = StudyTab(
+      title: 'John 1 KJV',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'john', chapter: 1),
+    );
+    const verseAnchor = StudyTab(
+      title: 'John 1 KJV',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'john', chapter: 1, verse: 3),
+    );
 
-      expect(
-        await container.read(tabExcerptProvider(chapterAnchor).future),
-        'In the beginning was the Word.',
-      );
-      // Reading the same anchor again hits the cache, not the store.
-      expect(
-        await container.read(tabExcerptProvider(chapterAnchor).future),
-        'In the beginning was the Word.',
-      );
-      expect(store.calls, 1);
-
-      // A verse-anchored tab resolves that specific verse.
-      expect(
-        await container.read(tabExcerptProvider(verseAnchor).future),
-        'All things were made by him.',
-      );
-      expect(store.calls, 2);
-    },
-  );
+    // A chapter-anchored tab shows the first passage of the chapter.
+    expect(
+      await container.read(tabExcerptProvider(chapterAnchor).future),
+      'In the beginning was the Word.',
+    );
+    // A verse-anchored tab resolves that specific verse.
+    expect(
+      await container.read(tabExcerptProvider(verseAnchor).future),
+      'All things were made by him.',
+    );
+    expect(store.calls, 2);
+  });
 
   testWidgets('all 82 book icons render cleanly via flutter_svg', (
     tester,

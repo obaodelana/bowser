@@ -8,8 +8,8 @@ import 'lru_cache.dart';
 /// so entries never go stale; the cache simply dies with the database
 /// instance it wraps (the provider closes the wrapped db on dispose).
 ///
-/// Chapter reads are bounded [LruCache]s keyed by chapter; books and meta
-/// are memoized without bound (they are tiny and one per file). Read
+/// Chapter reads are bounded [LruFutureCache]s keyed by chapter; books and
+/// meta are memoized without bound (they are tiny and one per file). Read
 /// *futures* are cached, not values: concurrent identical calls coalesce
 /// into one query, and a failing read is evicted so a later call retries
 /// the database.
@@ -22,9 +22,9 @@ import 'lru_cache.dart';
 /// implementation may answer bounds where rows are empty.
 final class CachedBibleDB implements BibleDB {
   CachedBibleDB(this._db)
-    : _chapters = LruCache(80), // any canon's book count
-      _verses = LruCache(64),
-      _verseRows = LruCache(64);
+    : _chapters = LruFutureCache(80), // any canon's book count
+      _verses = LruFutureCache(64),
+      _verseRows = LruFutureCache(64);
 
   final BibleDB _db;
 
@@ -32,9 +32,9 @@ final class CachedBibleDB implements BibleDB {
   Future<List<Book>>? _books;
   Future<Map<String, String>>? _meta;
 
-  final LruCache<String, Future<List<int>>> _chapters;
-  final LruCache<(String, int), Future<List<int>>> _verses;
-  final LruCache<(String, int), Future<List<Passage>>> _verseRows;
+  final LruFutureCache<String, List<int>> _chapters;
+  final LruFutureCache<(String, int), List<int>> _verses;
+  final LruFutureCache<(String, int), List<Passage>> _verseRows;
 
   @override
   Future<List<Book>> books() => _books ??= _db.books().then(List.unmodifiable);
