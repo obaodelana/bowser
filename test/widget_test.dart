@@ -599,13 +599,23 @@ void main() {
     // the recents row names the chapter alone.
     expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
     expect(find.text('Psalms 23'), findsOneWidget);
+    // The favourites row names the translation by its id, like every
+    // other row — the full name is the reading page's attribution line.
     expect(
       find.descendant(
         of: find.byType(FavouritesSection),
-        matching: find.text('King James Version'),
+        matching: find.text('KJV'),
       ),
       findsOneWidget,
     );
+    // And it renders left, not in the button's centered text style.
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byType(FavouritesSection),
+        matching: find.text('KJV'),
+      ),
+    );
+    expect(paragraph.textAlign, TextAlign.start);
 
     // 'View all' hands the listing to the right panel.
     await tester.tap(find.text('View all'));
@@ -616,6 +626,11 @@ void main() {
         of: find.byType(RightPanel),
         matching: find.text('Psalms 23 KJV'),
       ),
+      findsOneWidget,
+    );
+    // The panel row names the translation by its id too.
+    expect(
+      find.descendant(of: find.byType(RightPanel), matching: find.text('KJV')),
       findsOneWidget,
     );
 

@@ -9,6 +9,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
 import 'favourites_section.dart';
+import 'quiet_row_button.dart';
 import 'shortcut_hint.dart';
 
 /// The passage search field with its results inline below it, where the
@@ -383,46 +384,13 @@ class _SuggestionRowState extends State<_SuggestionRow> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    final subtle = ShadTheme.of(context).brightness == Brightness.dark
-        ? Colors.white.withValues(alpha: .07)
-        : Colors.black.withValues(alpha: .05);
-    return ShadButton.ghost(
+    return QuietRowButton(
+      title: widget.suggestion.label,
+      detail: widget.suggestion.detail,
+      compact: widget.compact,
+      highlighted: widget.highlighted,
+      onHover: widget.onHover,
       onPressed: widget.onSelect,
-      onHoverChange: widget.onHover,
-      expands: true,
-      height: 0,
-      padding: EdgeInsets.symmetric(
-        horizontal: widget.compact ? 12 : 24,
-        vertical: widget.compact ? 8 : 12,
-      ),
-      backgroundColor: widget.highlighted ? subtle : Colors.transparent,
-      hoverBackgroundColor: subtle,
-      foregroundColor: p.foreground,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.suggestion.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.start,
-            style: TextStyle(
-              fontSize: widget.compact ? 11 : 12,
-              fontWeight: FontWeight.w500,
-              color: p.foreground,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            widget.suggestion.detail,
-            style: TextStyle(
-              fontSize: widget.compact ? 9 : 10,
-              color: p.mutedForeground,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

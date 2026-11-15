@@ -6,6 +6,7 @@ import '../../models/tab.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import '../widgets/quiet_icon_button.dart';
+import '../widgets/quiet_row_button.dart';
 import '../widgets/tab_title.dart';
 
 /// The right panel bar: special cases beside the reading surface — never
@@ -240,13 +241,11 @@ class _FavouritesList extends ConsumerWidget {
       itemCount: favourites.length,
       itemBuilder: (context, index) {
         final favourite = favourites[index];
-        final title = ref
-            .watch(translationTitleForProvider(favourite.resourceId))
-            .value;
         return _PanelRow(
           compact: compact,
           title: favourite.title,
-          detail: title ?? favourite.resourceId.toUpperCase(),
+          // The translation id, like every other row.
+          detail: favourite.resourceId.toUpperCase(),
           favoured: true,
           onOpen: () {
             _openAnchor(ref, favourite);
@@ -355,36 +354,18 @@ class _PanelRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ShadTheme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
           Expanded(
-            child: ShadButton.ghost(
+            child: QuietRowButton(
+              title: title,
+              detail: detail,
               onPressed: onOpen,
-              expands: true,
-              height: 0,
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 8 : 10,
                 vertical: compact ? 10 : 12,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.start,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    detail,
-                    style: TextStyle(fontSize: 10, color: p.mutedForeground),
-                  ),
-                ],
               ),
             ),
           ),
