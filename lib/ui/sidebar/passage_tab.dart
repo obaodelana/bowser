@@ -42,7 +42,7 @@ class _PassageTabState extends State<PassageTab> {
     final p = ShadTheme.of(context).colorScheme;
     final widget = this.widget;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(top: 2),
       child: Semantics(
         selected: widget.selected,
         child: MouseRegion(

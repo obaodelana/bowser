@@ -105,7 +105,6 @@ class StudySidebar extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -133,7 +132,7 @@ class StudySidebar extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            // const SizedBox(height: 24),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8),
               child: StudySpaceSwitcher(
