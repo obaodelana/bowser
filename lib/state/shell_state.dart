@@ -1131,3 +1131,22 @@ final pageProvider = FutureProvider<TabPage?>((ref) async {
   if (tab == null || anchor == null) return null;
   return ref.watch(pageStoreProvider).pageFor(anchor);
 });
+
+/// Resolves and caches a single-line verse excerpt for a sidebar tab's
+/// current anchor. Keep-alive by default in Riverpod 3, so each distinct
+/// [StudyTab] value is fetched from [pageStoreProvider] once and cached.
+final tabExcerptProvider = FutureProvider.family<String?, StudyTab>((
+  ref,
+  anchor,
+) async {
+  final page = await ref.watch(pageStoreProvider).pageFor(anchor);
+  if (page == null || page.passages.isEmpty) return null;
+  final verse = anchor.location?.verse ?? 1;
+  final passage =
+      page.passages
+          .where((p) => p.start <= verse && verse <= p.end)
+          .firstOrNull ??
+      page.passages.first;
+  final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return text.isEmpty ? null : text;
+});

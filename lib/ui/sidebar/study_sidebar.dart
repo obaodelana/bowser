@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../widgets/shortcut_hint.dart';
+import '../config/layout.dart';
 import '../config/theme.dart';
 import '../../state/shell_state.dart';
 import 'passage_tab.dart';
@@ -46,17 +47,17 @@ class StudySidebar extends ConsumerWidget {
         border: Border(right: BorderSide(color: p.border)),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          compact ? 12 : 16,
-          24,
-          compact ? 12 : 16,
-          20,
-        ),
+        padding: const EdgeInsets.fromLTRB(0, 24, 0, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(16, compact ? 16 : 28, 12, 36),
+              padding: EdgeInsets.fromLTRB(
+                compact ? 22 : 24,
+                compact ? 16 : 28,
+                compact ? 18 : 20,
+                36,
+              ),
               child: Text.rich(
                 TextSpan(
                   children: [
@@ -78,13 +79,18 @@ class StudySidebar extends ConsumerWidget {
               onPressed: () => _openTab(ref, null),
               expands: true,
               height: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+              padding: EdgeInsets.fromLTRB(
+                ReadingLayout.sidebarRowInset(compact),
+                18,
+                compact ? 20 : 22,
+                18,
+              ),
               foregroundColor: p.foreground,
               hoverBackgroundColor: p.accent,
               child: Row(
                 children: [
                   Icon(Icons.add, size: 17, color: p.mutedForeground),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: ReadingLayout.sidebarTabIconGap),
                   const Expanded(
                     child: Text(
                       'New tab',
@@ -99,7 +105,6 @@ class StudySidebar extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -108,6 +113,11 @@ class StudySidebar extends ConsumerWidget {
                     for (final tab in space.tabs)
                       PassageTab(
                         title: tab.currentStudyTab.title,
+                        excerpt: ref
+                            .watch(tabExcerptProvider(tab.currentStudyTab))
+                            .value,
+                        bookId: tab.currentStudyTab.location?.bookId,
+                        kind: tab.currentStudyTab.kind,
                         selected: tab.uuid == space.activeTabId,
                         compact: compact,
                         onPressed: () => _openTab(ref, tab.uuid),
@@ -122,12 +132,15 @@ class StudySidebar extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-            StudySpaceSwitcher(
-              compact: compact,
-              spaces: session.spaces,
-              selectedIndex: selectedIndex,
-              onSelected: (index) => _openSpace(ref, index),
+            // const SizedBox(height: 24),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8),
+              child: StudySpaceSwitcher(
+                compact: compact,
+                spaces: session.spaces,
+                selectedIndex: selectedIndex,
+                onSelected: (index) => _openSpace(ref, index),
+              ),
             ),
           ],
         ),

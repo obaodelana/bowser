@@ -44,6 +44,20 @@ ShadColorScheme quietColorScheme(bool dark) {
       'canvas': canvas,
       'sidebar': sidebar,
       'edge': const Color(0xff8a9185),
+      'genreLaw': pick(const Color(0xff9a6b2f), const Color(0xffd4a562)),
+      'genreHistory': pick(const Color(0xff9e4e3b), const Color(0xffd6826d)),
+      'genrePoetry': pick(const Color(0xff4e7356), const Color(0xff88b391)),
+      'genreProphets': pick(const Color(0xff476282), const Color(0xff84a4c8)),
+      'genreGospels': pick(const Color(0xff993d4b), const Color(0xffd87a88)),
+      'genreEpistles': pick(const Color(0xff386e73), const Color(0xff76b3b8)),
+      'genreApocalyptic': pick(
+        const Color(0xff6f4a82),
+        const Color(0xffb088c4),
+      ),
+      'genreDeuterocanon': pick(
+        const Color(0xff78604c),
+        const Color(0xffb59b84),
+      ),
     },
   );
 }
@@ -58,6 +72,16 @@ extension QuietScheme on ShadColorScheme {
 
   /// The stripe marking the active sidebar tab.
   Color get edge => custom['edge']!;
+
+  /// Per-genre book icon accents, tuned for light and dark quiet surfaces.
+  Color get genreLaw => custom['genreLaw']!;
+  Color get genreHistory => custom['genreHistory']!;
+  Color get genrePoetry => custom['genrePoetry']!;
+  Color get genreProphets => custom['genreProphets']!;
+  Color get genreGospels => custom['genreGospels']!;
+  Color get genreEpistles => custom['genreEpistles']!;
+  Color get genreApocalyptic => custom['genreApocalyptic']!;
+  Color get genreDeuterocanon => custom['genreDeuterocanon']!;
 }
 
 /// The shadcn theme: the palette above, sized for the shell's chrome.

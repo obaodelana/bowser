@@ -69,6 +69,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icons/
+    - assets/icons/books/
     - assets/translations/
     - assets/book-names/
   fonts:
