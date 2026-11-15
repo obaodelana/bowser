@@ -38,34 +38,43 @@ final userPrefsStoreProvider = Provider<UserPrefsStore>(
   (ref) => MemoryUserPrefsStore(),
 );
 
-/// Whether the reading shell uses the dark theme. The choice persists
-/// through [userPrefsStoreProvider]: it is read once on startup and
-/// written on every toggle (each write carries the other field — the two
-/// notifiers share one prefs record).
-class DarkMode extends Notifier<bool> {
+/// Which theme the shell follows. The choice persists through
+/// [userPrefsStoreProvider]: it is read once on startup and written on
+/// every change (each write carries the other field — the two notifiers
+/// share one prefs record).
+class ThemeSettingState extends Notifier<ThemeSetting> {
   @override
-  bool build() {
+  ThemeSetting build() {
     _load();
-    return false;
+    return ThemeSetting.light;
   }
 
   Future<void> _load() async {
     try {
       final prefs = await ref.read(userPrefsStoreProvider).load();
-      if (prefs != null) state = prefs.darkMode;
+      if (prefs != null) state = prefs.themeSetting;
     } catch (_) {
       // A store that cannot load answers the light theme; never a crash.
     }
   }
 
-  void toggle() {
-    state = !state;
+  /// Cycles light → dark → auto → light; every stop is persisted.
+  void cycle() {
+    state = switch (state) {
+      ThemeSetting.light => ThemeSetting.dark,
+      ThemeSetting.dark => ThemeSetting.auto,
+      ThemeSetting.auto => ThemeSetting.light,
+    };
+    _save();
+  }
+
+  void _save() {
     unawaited(
       ref
           .read(userPrefsStoreProvider)
           .save(
             UserPrefs(
-              darkMode: state,
+              themeSetting: state,
               translationId: ref.read(activeTranslationIdProvider),
             ),
           ),
@@ -73,7 +82,9 @@ class DarkMode extends Notifier<bool> {
   }
 }
 
-final darkModeProvider = NotifierProvider<DarkMode, bool>(DarkMode.new);
+final themeSettingProvider = NotifierProvider<ThemeSettingState, ThemeSetting>(
+  ThemeSettingState.new,
+);
 
 /// Preview-only session state; it owns the mutable [StudyLibrary] it seeds.
 /// Nothing is written to storage or fetched.
@@ -400,7 +411,10 @@ class ActiveTranslationState extends Notifier<String> {
       ref
           .read(userPrefsStoreProvider)
           .save(
-            UserPrefs(darkMode: ref.read(darkModeProvider), translationId: id),
+            UserPrefs(
+              themeSetting: ref.read(themeSettingProvider),
+              translationId: id,
+            ),
           ),
     );
   }
@@ -719,13 +733,12 @@ final tabPanelProvider =
       TabPanelState.new,
     );
 
-/// One installed translation's reading of a verse: its title, its verse-row
-/// label, and the text — null when the translation does not carry the verse.
+/// One installed translation's reading of a verse: its title and the
+/// text — null when the translation does not carry the verse.
 final class TranslationVerse {
   const TranslationVerse({
     required this.resourceId,
     required this.title,
-    required this.label,
     this.text,
   });
 
@@ -733,9 +746,6 @@ final class TranslationVerse {
 
   /// The translation's own display title.
   final String title;
-
-  /// The row's verse span label: '16' or '16–17'.
-  final String label;
 
   /// The spanning row's text; null means the chapter or verse is not
   /// carried by this translation.
@@ -780,20 +790,13 @@ final versesAcrossTranslationsProvider =
             row = TranslationVerse(
               resourceId: resourceId,
               title: title,
-              label: passage.start == passage.end
-                  ? '${passage.start}'
-                  : '${passage.start}–${passage.end}',
               text: passage.text,
             );
           }
         } catch (_) {
           // An unopenable translation answers nothing — the panel stays honest.
         }
-        row ??= TranslationVerse(
-          resourceId: resourceId,
-          title: title,
-          label: '${location.verse}',
-        );
+        row ??= TranslationVerse(resourceId: resourceId, title: title);
         rows.add(row);
       }
       return rows;

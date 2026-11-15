@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../state/shell_state.dart';
 import '../widgets/quiet_icon_button.dart';
 import '../widgets/icons/asset_icon.dart';
-import '../config/theme.dart';
 import '../config/layout.dart';
 import 'reference_address.dart';
-import 'settings_menu.dart';
+import 'theme_toggle.dart';
 
 class ReadingToolbar extends ConsumerWidget {
   const ReadingToolbar({
@@ -24,7 +24,6 @@ class ReadingToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(pageProvider).value;
     final tab = ref.watch(activeTabProvider);
-    final dark = ref.watch(darkModeProvider);
     // The panel belongs to a tab: the toggle drives the active tab's own
     // entry (or the new-tab view's), so it swaps with the tabs.
     final panelOpen = ref.watch(
@@ -51,8 +50,8 @@ class ReadingToolbar extends ConsumerWidget {
         padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 28),
         child: Row(
           children: [
-            IconButton(
-              tooltip: compact
+            QuietIconButton(
+              label: compact
                   ? 'Open study panel'
                   : sidebarVisible
                   ? 'Hide sidebar'
@@ -60,7 +59,7 @@ class ReadingToolbar extends ConsumerWidget {
               onPressed: onToggleSidebar,
               icon: AssetIcon(
                 'assets/icons/sidebar.svg',
-                color: ReadingPalette.of(context).muted,
+                color: ShadTheme.of(context).colorScheme.mutedForeground,
                 size: 18,
               ),
             ),
@@ -69,14 +68,14 @@ class ReadingToolbar extends ConsumerWidget {
               // anchors, greying at the ends of its history stack.
               QuietIconButton(
                 label: 'Back',
-                icon: Icons.arrow_back,
+                icon: const Icon(Icons.arrow_back, size: 16),
                 onPressed: canBack
                     ? () => ref.read(studySessionProvider.notifier).back()
                     : null,
               ),
               QuietIconButton(
                 label: 'Forward',
-                icon: Icons.arrow_forward,
+                icon: const Icon(Icons.arrow_forward, size: 16),
                 onPressed: canForward
                     ? () => ref.read(studySessionProvider.notifier).forward()
                     : null,
@@ -89,8 +88,8 @@ class ReadingToolbar extends ConsumerWidget {
             // default listing when nothing was asked of it) or closes it.
             // The icon is the sidebar frame mirrored — the panel on the
             // other side.
-            IconButton(
-              tooltip: panelOpen ? 'Close panel' : 'Open panel',
+            QuietIconButton(
+              label: panelOpen ? 'Close panel' : 'Open panel',
               onPressed: () =>
                   ref.read(tabPanelProvider.notifier).toggle(panelKey),
               icon: Transform(
@@ -98,15 +97,12 @@ class ReadingToolbar extends ConsumerWidget {
                 alignment: Alignment.center,
                 child: AssetIcon(
                   'assets/icons/sidebar.svg',
-                  color: ReadingPalette.of(context).muted,
+                  color: ShadTheme.of(context).colorScheme.mutedForeground,
                   size: 18,
                 ),
               ),
             ),
-            SettingsMenu(
-              dark: dark,
-              onToggleTheme: () => ref.read(darkModeProvider.notifier).toggle(),
-            ),
+            ThemeToggleButton(),
           ],
         ),
       ),

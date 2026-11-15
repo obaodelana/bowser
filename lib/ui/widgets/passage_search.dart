@@ -4,11 +4,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
-import '../config/theme.dart';
 import 'favourites_section.dart';
+import 'quiet_row_button.dart';
 import 'shortcut_hint.dart';
 
 /// The passage search field with its results inline below it, where the
@@ -204,7 +205,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     // Watching (not just reading) keeps the rows live while history
     // records in the background. unwrapPrevious: a fresh query must not
     // inherit rows from anywhere, and the empty hint shows only once the
@@ -260,55 +261,50 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     );
   }
 
-  Widget _buildField(BuildContext context, ReadingPalette p, bool focused) {
+  Widget _buildField(BuildContext context, ShadColorScheme p, bool focused) {
     final compact = widget.compact;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: focused ? ReadingPalette.focus : p.line),
-        borderRadius: BorderRadius.circular(5),
+    final border = ShadBorder.fromBorderSide(
+      ShadBorderSide(color: focused ? p.ring : p.border, width: 1),
+      radius: BorderRadius.circular(5),
+    );
+    return ShadInput(
+      controller: _controller,
+      focusNode: _focus,
+      autofocus: widget.autofocus,
+      onSubmitted: _onSubmitted,
+      onPressedOutside: (_) => _focus.unfocus(),
+      style: TextStyle(
+        fontSize: compact ? 10 : 12,
+        height: 1.5,
+        color: p.foreground,
       ),
+      cursorColor: p.mutedForeground,
+      placeholder: Text(
+        'Go to a passage or search your books',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: compact ? 10 : 12,
+          height: 1.5,
+          color: p.mutedForeground,
+        ),
+      ),
+      leading: Icon(
+        Icons.search,
+        size: compact ? 15 : 18,
+        color: focused ? p.foreground : p.mutedForeground,
+      ),
+      trailing: compact ? null : const ShortcutHint('↵', bordered: true),
+      gap: compact ? 10 : 14,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 12 : 16,
         vertical: compact ? 10 : 13,
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.search,
-            size: compact ? 15 : 18,
-            color: focused ? p.ink : p.muted,
-          ),
-          SizedBox(width: compact ? 10 : 14),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              autofocus: widget.autofocus,
-              style: TextStyle(
-                fontSize: compact ? 10 : 12,
-                height: 1.5,
-                color: p.ink,
-              ),
-              cursorColor: p.muted,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: 'Go to a passage or search your books',
-                hintStyle: TextStyle(
-                  fontSize: compact ? 10 : 12,
-                  height: 1.5,
-                  color: p.muted,
-                ),
-              ),
-              onSubmitted: _onSubmitted,
-              onTapOutside: (_) => _focus.unfocus(),
-            ),
-          ),
-          if (!compact) ...[
-            const SizedBox(width: 12),
-            const ShortcutHint('↵', bordered: true),
-          ],
-        ],
+      decoration: ShadDecoration(
+        color: Colors.transparent,
+        border: border,
+        focusedBorder: border,
+        disableSecondaryBorder: true,
       ),
     );
   }
@@ -388,43 +384,13 @@ class _SuggestionRowState extends State<_SuggestionRow> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
-    return TextButton(
-      onPressed: widget.onSelect,
+    return QuietRowButton(
+      title: widget.suggestion.label,
+      detail: widget.suggestion.detail,
+      compact: widget.compact,
+      highlighted: widget.highlighted,
       onHover: widget.onHover,
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.symmetric(
-          horizontal: widget.compact ? 12 : 24,
-          vertical: widget.compact ? 8 : 12,
-        ),
-        backgroundColor: widget.highlighted
-            ? (p.dark
-                  ? Colors.white.withValues(alpha: .07)
-                  : Colors.black.withValues(alpha: .05))
-            : null,
-        shape: const RoundedRectangleBorder(),
-        alignment: Alignment.centerLeft,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.suggestion.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: widget.compact ? 11 : 12,
-              fontWeight: FontWeight.w500,
-              color: p.ink,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            widget.suggestion.detail,
-            style: TextStyle(fontSize: widget.compact ? 9 : 10, color: p.muted),
-          ),
-        ],
-      ),
+      onPressed: widget.onSelect,
     );
   }
 }
@@ -439,7 +405,7 @@ class _HintRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 12 : 24,
@@ -450,7 +416,7 @@ class _HintRow extends StatelessWidget {
         style: TextStyle(
           fontSize: compact ? 9 : 10,
           fontStyle: FontStyle.italic,
-          color: p.muted,
+          color: p.mutedForeground,
         ),
       ),
     );
@@ -467,12 +433,12 @@ class _EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(compact ? 12 : 24, 4, compact ? 12 : 24, 0),
       child: Text(
         text,
-        style: TextStyle(fontSize: 10, height: 1.7, color: p.muted),
+        style: TextStyle(fontSize: 10, height: 1.7, color: p.mutedForeground),
       ),
     );
   }

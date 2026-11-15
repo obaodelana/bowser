@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../config/theme.dart';
+import '../widgets/quiet_icon_button.dart';
 
 /// A sidebar tab row. The trailing × closes the tab ([onClose]) — it is
 /// hidden until hover on desktop (touch has no hover, so compact keeps it
@@ -29,7 +31,7 @@ class _PassageTabState extends State<PassageTab> {
 
   @override
   Widget build(BuildContext context) {
-    final p = ReadingPalette.of(context);
+    final p = ShadTheme.of(context).colorScheme;
     final widget = this.widget;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -40,13 +42,11 @@ class _PassageTabState extends State<PassageTab> {
           onExit: (_) => setState(() => _hovered = false),
           child: Container(
             decoration: BoxDecoration(
-              color: widget.selected ? p.active : Colors.transparent,
+              color: widget.selected ? p.accent : Colors.transparent,
               borderRadius: BorderRadius.circular(3),
               border: Border(
                 left: BorderSide(
-                  color: widget.selected
-                      ? ReadingPalette.edge
-                      : Colors.transparent,
+                  color: widget.selected ? p.edge : Colors.transparent,
                   width: 2,
                 ),
               ),
@@ -54,39 +54,39 @@ class _PassageTabState extends State<PassageTab> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextButton(
+                  child: ShadButton.ghost(
                     onPressed: widget.onPressed,
-                    style: TextButton.styleFrom(
-                      alignment: Alignment.centerLeft,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: widget.compact ? 14 : 16,
-                        vertical: widget.compact ? 16 : 18,
-                      ),
+                    expands: true,
+                    height: 0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: widget.compact ? 14 : 16,
+                      vertical: widget.compact ? 16 : 18,
                     ),
+                    foregroundColor: p.foreground,
+                    hoverBackgroundColor: p.accent,
                     child: Text(
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
                       style: TextStyle(fontSize: widget.compact ? 11 : 12),
                     ),
                   ),
                 ),
                 // Opacity (not visibility) keeps the row layout stable
                 // while the × fades in on hover. Unlike the title, the ×
-                // must not sit inside the TextButton: it is its own tap
+                // must not sit inside the title button: it is its own tap
                 // target.
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Opacity(
                     opacity: widget.compact || _hovered ? 1 : 0,
-                    child: IconButton(
-                      tooltip: 'Close tab',
+                    child: QuietIconButton(
+                      label: 'Close tab',
                       onPressed: widget.onClose,
                       icon: const Icon(Icons.close, size: 14),
-                      color: p.muted,
-                      constraints: const BoxConstraints(minWidth: 28),
+                      size: 28,
                       padding: const EdgeInsets.all(6),
-                      visualDensity: VisualDensity.compact,
                     ),
                   ),
                 ),

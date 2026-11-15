@@ -182,21 +182,40 @@ void main() {
   });
 
   group('HiveUserPrefsStore', () {
+    test('a legacy darkMode bool migrates to the theme setting', () async {
+      // Stores written before the tri-state setting carry a plain bool.
+      await (await openUserPrefsBox()).put('prefs', {'darkMode': true});
+      final store = HiveUserPrefsStore();
+      expect(
+        await store.load(),
+        const UserPrefs(themeSetting: ThemeSetting.dark),
+      );
+      await store.close();
+    });
+
     test('saves, loads, and survives store instance restart', () async {
       var store = HiveUserPrefsStore();
       expect(await store.load(), isNull);
 
-      await store.save(const UserPrefs(darkMode: true, translationId: 'asv'));
+      await store.save(
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'asv'),
+      );
 
       var loaded = await store.load();
-      expect(loaded, const UserPrefs(darkMode: true, translationId: 'asv'));
+      expect(
+        loaded,
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'asv'),
+      );
 
       await store.close();
 
       // Reopen a fresh store instance over the same Hive files.
       store = HiveUserPrefsStore();
       loaded = await store.load();
-      expect(loaded, const UserPrefs(darkMode: true, translationId: 'asv'));
+      expect(
+        loaded,
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'asv'),
+      );
       await store.close();
     });
 
@@ -205,10 +224,21 @@ void main() {
       () async {
         final store = HiveUserPrefsStore();
         for (var i = 0; i < 40; i++) {
-          await store.save(UserPrefs(darkMode: i.isOdd, translationId: 'kjv'));
+          await store.save(
+            UserPrefs(
+              themeSetting: i.isOdd ? ThemeSetting.dark : ThemeSetting.light,
+              translationId: 'kjv',
+            ),
+          );
         }
         final loaded = await store.load();
-        expect(loaded, const UserPrefs(darkMode: true, translationId: 'kjv'));
+        expect(
+          loaded,
+          const UserPrefs(
+            themeSetting: ThemeSetting.dark,
+            translationId: 'kjv',
+          ),
+        );
         await store.close();
       },
     );
@@ -256,10 +286,12 @@ void main() {
       final store = MemoryUserPrefsStore();
       expect(await store.load(), isNull);
 
-      await store.save(const UserPrefs(darkMode: true, translationId: 'bsb'));
+      await store.save(
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'bsb'),
+      );
       expect(
         await store.load(),
-        const UserPrefs(darkMode: true, translationId: 'bsb'),
+        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'bsb'),
       );
       await store.close();
     });
@@ -303,7 +335,7 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        container.read(darkModeProvider.notifier).toggle();
+        container.read(themeSettingProvider.notifier).cycle();
         container.read(activeTranslationIdProvider.notifier).select('asv');
 
         // Wait a microtask tick for async saves to land.
@@ -312,7 +344,10 @@ void main() {
         final persisted = await prefsStore.load();
         expect(
           persisted,
-          const UserPrefs(darkMode: true, translationId: 'asv'),
+          const UserPrefs(
+            themeSetting: ThemeSetting.dark,
+            translationId: 'asv',
+          ),
         );
 
         // A fresh container over the same store restores both choices.
@@ -322,10 +357,10 @@ void main() {
         addTearDown(restored.dispose);
         // Reading first triggers the lazy build; the Hive load lands on a
         // later turn of the event loop.
-        expect(restored.read(darkModeProvider), isFalse);
+        expect(restored.read(themeSettingProvider), ThemeSetting.light);
         expect(restored.read(activeTranslationIdProvider), 'kjv');
         await Future<void>.delayed(const Duration(milliseconds: 10));
-        expect(restored.read(darkModeProvider), isTrue);
+        expect(restored.read(themeSettingProvider), ThemeSetting.dark);
         expect(restored.read(activeTranslationIdProvider), 'asv');
 
         await prefsStore.close();

@@ -14,9 +14,11 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 /// The fake database answers every translation id, so widget tests exercise
 /// the UI against the same mock catalog the preview shipped with — no
@@ -41,7 +43,7 @@ void _desktop(WidgetTester tester, {double width = 1440, double height = 900}) {
 
 /// Types a query into the new-tab search and opens the highlighted row.
 Future<void> _searchAndOpen(WidgetTester tester, String query) async {
-  await tester.enterText(find.byType(TextField), query);
+  await tester.enterText(find.byType(EditableText), query);
   await tester.pumpAndSettle();
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();
@@ -51,7 +53,7 @@ Future<void> _searchAndOpen(WidgetTester tester, String query) async {
 /// reads 'New tab' when nothing is open, so anchor on the button itself.
 Future<void> _tapNewTab(WidgetTester tester) async {
   await tester.tap(
-    find.ancestor(of: find.text('New tab'), matching: find.byType(TextButton)),
+    find.ancestor(of: find.text('New tab'), matching: find.byType(ShadButton)),
   );
   await tester.pumpAndSettle();
 }
@@ -66,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
     // The workspace starts empty, so the shell opens on the new-tab page.
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
     final sidebarIcon = tester.widget<AssetIcon>(
       find.descendant(
         of: find.byTooltip('Hide sidebar'),
@@ -77,14 +79,14 @@ void main() {
     await tester.tap(find.byTooltip('Hide sidebar'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
     expect(find.byTooltip('Show sidebar'), findsOneWidget);
 
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(Drawer)).width, 390);
+    expect(tester.getSize(find.byType(ShadSheet)).width, 390);
     await tester.tap(find.byTooltip('Close study panel'));
     await tester.pumpAndSettle();
 
@@ -94,7 +96,7 @@ void main() {
     await tester.tap(find.byTooltip('Show sidebar'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -108,15 +110,11 @@ void main() {
       expect(find.byType(ShortcutHint), findsNWidgets(2));
       // The selector rides on the reference address, so a page must be open.
       await _searchAndOpen(tester, 'john 1');
-      final selector = find.byWidgetPredicate(
-        (widget) =>
-            widget is PopupMenuButton<String> &&
-            widget.tooltip == 'Bible translation',
-      );
+      final selector = find.byType(ShadSelect<String>);
       final selectorBottom = tester.getBottomLeft(selector).dy;
       await tester.tap(selector);
       await tester.pumpAndSettle();
-      final menuItem = find.widgetWithText(PopupMenuItem<String>, 'KJV');
+      final menuItem = find.widgetWithText(ShadOption<String>, 'KJV');
       expect(tester.getTopLeft(menuItem).dy, greaterThan(selectorBottom));
       expect(tester.takeException(), isNull);
     },
@@ -130,22 +128,24 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
 
-    final selector = find.byWidgetPredicate(
-      (widget) =>
-          widget is PopupMenuButton<String> &&
-          widget.tooltip == 'Bible translation',
-    );
+    final selector = find.byType(ShadSelect<String>);
     await tester.tap(selector);
     await tester.pumpAndSettle();
     // Every installed translation is offered, the current one checked.
-    expect(find.widgetWithText(PopupMenuItem<String>, 'KJV'), findsOneWidget);
-    expect(find.widgetWithText(PopupMenuItem<String>, 'ASV'), findsOneWidget);
-    expect(find.widgetWithText(PopupMenuItem<String>, 'BSB'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<String>, 'KJV'), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<String>, 'ASV'), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<String>, 'BSB'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ShadOption<String>, 'KJV'),
+        matching: find.byIcon(Icons.check),
+      ),
+      findsOneWidget,
+    );
 
     // Switching reads the page back through the tab's new translation: the
     // attribution line moves from KJV to ASV.
-    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'ASV'));
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'ASV'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -210,11 +210,11 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'psalm 23');
     // The reading page's bottom field is an inert trigger, not a live field.
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(EditableText), findsNothing);
     await tester.tap(find.text('Go to a passage or search your books'));
     await tester.pumpAndSettle();
     // The trigger opens the popup overlay: a search field over the page.
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
     // History is non-empty now, so the empty query shows the recents row
     // rather than the fresh-state hint.
     expect(find.text('1 search'), findsOneWidget);
@@ -227,20 +227,20 @@ void main() {
     // Escape closes the overlay without leaving the reading page.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(EditableText), findsNothing);
     expect(find.textContaining('my shepherd'), findsOneWidget);
 
     // Reopen the overlay before choosing.
     await tester.tap(find.text('Go to a passage or search your books'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
 
     // Opening a passage from the overlay overrides the current tab —
     // Genesis replaces Psalms in the same tab, no second tab appears.
     await _searchAndOpen(tester, 'genesis 1');
     await tester.pumpAndSettle();
     expect(
-      find.byType(TextField),
+      find.byType(EditableText),
       findsNothing,
       reason: 'the overlay closed on the choice',
     );
@@ -265,9 +265,11 @@ void main() {
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
     expect(find.text('John 1 KJV'), findsOneWidget);
-    // Sidebar row + the page header and toolbar behind the drawer —
-    // every one of them renders the tab title, translation id included.
-    expect(find.text('Genesis 1 KJV'), findsNWidgets(3));
+    // Sidebar row + the page header behind the drawer carry the full title;
+    // the toolbar names the chapter alone — the id already shows in the
+    // selector beside it.
+    expect(find.text('Genesis 1 KJV'), findsNWidgets(2));
+    expect(find.text('Genesis 1'), findsOneWidget);
 
     // Closing the active tab (Genesis 1) focuses the tab to its left.
     await tester.tap(find.byTooltip('Close tab').last);
@@ -280,7 +282,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
     // The stored new-tab query ('genesis 1') comes back with the page;
     // clearing the field reveals the recents. Both searches landed in
@@ -290,7 +292,7 @@ void main() {
       findsOneWidget,
       reason: 'the stored query restores its results',
     );
-    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(EditableText), '');
     await tester.pumpAndSettle();
     expect(find.text('1 search'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
@@ -305,7 +307,7 @@ void main() {
 
     // Chapter completions appear inline below the field, number prefixes
     // included.
-    await tester.enterText(find.byType(TextField), 'genesis 2');
+    await tester.enterText(find.byType(EditableText), 'genesis 2');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
@@ -331,7 +333,7 @@ void main() {
     expect(find.text('Genesis 2'), findsOneWidget);
 
     // A verse-level repeat folds into the same chapter entry.
-    await tester.enterText(find.byType(TextField), 'genesis 2:3');
+    await tester.enterText(find.byType(EditableText), 'genesis 2:3');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2:3'), findsOneWidget);
@@ -522,10 +524,10 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    IconButton arrow(String tooltip) => tester.widget<IconButton>(
-      find.ancestor(
+    ShadIconButton arrow(String tooltip) => tester.widget<ShadIconButton>(
+      find.descendant(
         of: find.byTooltip(tooltip),
-        matching: find.byType(IconButton),
+        matching: find.byType(ShadIconButton),
       ),
     );
 
@@ -536,7 +538,7 @@ void main() {
     expect(arrow('Next chapter').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
     expect(find.textContaining('not loaded in this preview'), findsOneWidget);
     // And forward again returns to the carried chapter.
     await tester.tap(find.byTooltip('Next chapter'));
@@ -548,7 +550,7 @@ void main() {
     await _searchAndOpen(tester, 'john 1');
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Luke 24 KJV'), findsNWidgets(3));
+    expect(find.text('Luke 24 KJV'), findsNWidgets(2));
 
     // Greyed extremes: Genesis 1 has nothing before it, and the last
     // chapter of the last book (Revelation 22) has nothing after it.
@@ -561,7 +563,7 @@ void main() {
     await _searchAndOpen(tester, 'rev 22');
     await tester.tap(find.byTooltip('Previous chapter')); // Rev 21: walk back
     await tester.pumpAndSettle();
-    expect(find.text('Revelation 21 KJV'), findsNWidgets(3));
+    expect(find.text('Revelation 21 KJV'), findsNWidgets(2));
     await tester.tap(find.byTooltip('Next chapter'));
     await tester.pumpAndSettle();
     expect(arrow('Next chapter').onPressed, isNull);
@@ -579,13 +581,7 @@ void main() {
     await _searchAndOpen(tester, 'psalm 23');
     // The heart is quiet until the chapter is saved.
     Icon heartOf(String tooltip) => tester.widget<Icon>(
-      find.descendant(
-        of: find.ancestor(
-          of: find.byTooltip(tooltip),
-          matching: find.byType(IconButton),
-        ),
-        matching: find.byType(Icon),
-      ),
+      find.descendant(of: find.byTooltip(tooltip), matching: find.byType(Icon)),
     );
     expect(heartOf('Favourite this chapter').icon, Icons.favorite_border);
     await tester.tap(find.byTooltip('Favourite this chapter'));
@@ -596,20 +592,30 @@ void main() {
     // The stored query ('psalm 23') returns with its results first; the
     // rest state shows once the field is cleared.
     await _tapNewTab(tester);
-    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(EditableText), '');
     await tester.pumpAndSettle();
     expect(find.text('Favourites'), findsOneWidget);
     // The sidebar tab and the favourites row carry the translation id;
     // the recents row names the chapter alone.
     expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
     expect(find.text('Psalms 23'), findsOneWidget);
+    // The favourites row names the translation by its id, like every
+    // other row — the full name is the reading page's attribution line.
     expect(
       find.descendant(
         of: find.byType(FavouritesSection),
-        matching: find.text('King James Version'),
+        matching: find.text('KJV'),
       ),
       findsOneWidget,
     );
+    // And it renders left, not in the button's centered text style.
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byType(FavouritesSection),
+        matching: find.text('KJV'),
+      ),
+    );
+    expect(paragraph.textAlign, TextAlign.start);
 
     // 'View all' hands the listing to the right panel.
     await tester.tap(find.text('View all'));
@@ -620,6 +626,11 @@ void main() {
         of: find.byType(RightPanel),
         matching: find.text('Psalms 23 KJV'),
       ),
+      findsOneWidget,
+    );
+    // The panel row names the translation by its id too.
+    expect(
+      find.descendant(of: find.byType(RightPanel), matching: find.text('KJV')),
       findsOneWidget,
     );
 
@@ -659,10 +670,10 @@ void main() {
     );
     // The verse arrows sit at the panel's bottom, greyed at the bounds.
     expect(find.byTooltip('Previous verse'), findsOneWidget);
-    final previous = tester.widget<IconButton>(
-      find.ancestor(
+    final previous = tester.widget<ShadIconButton>(
+      find.descendant(
         of: find.byTooltip('Previous verse'),
-        matching: find.byType(IconButton),
+        matching: find.byType(ShadIconButton),
       ),
     );
     expect(previous.onPressed, isNull);
@@ -771,10 +782,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    IconButton arrow(String tooltip) => tester.widget<IconButton>(
-      find.ancestor(
+    ShadIconButton arrow(String tooltip) => tester.widget<ShadIconButton>(
+      find.descendant(
         of: find.byTooltip(tooltip),
-        matching: find.byType(IconButton),
+        matching: find.byType(ShadIconButton),
       ),
     );
     expect(arrow('Next verse').onPressed, isNull);
@@ -822,10 +833,10 @@ void main() {
 
     await _searchAndOpen(tester, 'psalm 23');
     // A fresh tab: no history either way.
-    IconButton arrow(String tooltip) => tester.widget<IconButton>(
-      find.ancestor(
+    ShadIconButton arrow(String tooltip) => tester.widget<ShadIconButton>(
+      find.descendant(
         of: find.byTooltip(tooltip),
-        matching: find.byType(IconButton),
+        matching: find.byType(ShadIconButton),
       ),
     );
     expect(arrow('Back').onPressed, isNull);
@@ -835,7 +846,7 @@ void main() {
     // is not.
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
     expect(arrow('Back').onPressed, isNotNull);
     expect(arrow('Forward').onPressed, isNull);
 
@@ -847,7 +858,7 @@ void main() {
     expect(arrow('Forward').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Forward'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -864,7 +875,7 @@ void main() {
     await _tapNewTab(tester);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
       'shepherd',
     );
 
@@ -874,7 +885,7 @@ void main() {
     await tester.tap(find.text('Go to a passage or search your books'));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
       isEmpty,
     );
 
@@ -886,7 +897,7 @@ void main() {
     await tester.tap(find.text('Go to a passage or search your books'));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
       isEmpty,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -896,7 +907,7 @@ void main() {
     await _tapNewTab(tester);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
       'shepherd',
     );
     expect(find.text('Psalms 23:1'), findsOneWidget);
@@ -912,13 +923,13 @@ void main() {
 
     // Enough rows to overflow the window; scrolling the results must not
     // carry the field away.
-    await tester.enterText(find.byType(TextField), 'the');
+    await tester.enterText(find.byType(EditableText), 'the');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    final fieldTop = tester.getTopLeft(find.byType(TextField)).dy;
+    final fieldTop = tester.getTopLeft(find.byType(EditableText)).dy;
     await tester.drag(find.byType(Scrollable).last, const Offset(0, -200));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.byType(TextField)).dy, fieldTop);
+    expect(tester.getTopLeft(find.byType(EditableText)).dy, fieldTop);
     expect(tester.takeException(), isNull);
   });
 
@@ -929,7 +940,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'jo');
+    await tester.enterText(find.byType(EditableText), 'jo');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     // No bare book rows: every match surfaces through its chapter rows.
@@ -947,7 +958,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'gen 1');
+    await tester.enterText(find.byType(EditableText), 'gen 1');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 10'), findsOneWidget);
@@ -964,7 +975,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'generis');
+    await tester.enterText(find.byType(EditableText), 'generis');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('No matching book'), findsOneWidget);
@@ -974,7 +985,7 @@ void main() {
     expect(find.textContaining('Try John 1:1'), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
 
-    await tester.enterText(find.byType(TextField), 'genesis 51');
+    await tester.enterText(find.byType(EditableText), 'genesis 51');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis has 50 chapters'), findsOneWidget);
@@ -990,7 +1001,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'shepherd');
+    await tester.enterText(find.byType(EditableText), 'shepherd');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
@@ -1004,7 +1015,7 @@ void main() {
     // Submitting opens the verse's chapter seated at the verse.
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
+    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
     expect(find.textContaining('my shepherd'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1016,7 +1027,7 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'john');
+      await tester.enterText(find.byType(EditableText), 'john');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
@@ -1035,7 +1046,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'shepherd');
+    await tester.enterText(find.byType(EditableText), 'shepherd');
     // Pump 50ms — debouncer has not fired yet, no suggestions shown yet.
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Verses'), findsNothing);
@@ -1055,11 +1066,11 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'shepherd');
+      await tester.enterText(find.byType(EditableText), 'shepherd');
       // Immediate Enter without waiting for the debounce timer:
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
+      expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
     },
   );
 
@@ -1072,7 +1083,7 @@ void main() {
 
       // Open John 1 tab.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(3));
+      expect(find.text('John 1 KJV'), findsNWidgets(2));
 
       // Press Cmd+T to open a new tab.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
@@ -1086,7 +1097,7 @@ void main() {
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(3));
+      expect(find.text('John 1 KJV'), findsNWidgets(2));
 
       // Press Ctrl+T to open a new tab.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1098,7 +1109,7 @@ void main() {
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(3));
+      expect(find.text('John 1 KJV'), findsNWidgets(2));
 
       // Press Cmd+K to open the in-tab search overlay: the field pops over
       // the reading page — the tab keeps its place, no redirect.
@@ -1106,7 +1117,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(EditableText), findsOneWidget);
       expect(
         find.textContaining('my shepherd'),
         findsNothing,
@@ -1116,7 +1127,7 @@ void main() {
       // Escape closes the overlay without leaving the tab.
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(EditableText), findsNothing);
       expect(find.textContaining('was with God'), findsOneWidget);
 
       // On the new-tab state there is no tab to search within — Cmd+K is
@@ -1126,28 +1137,37 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(EditableText), findsOneWidget);
     },
   );
 
-  testWidgets('settings theme and study-space previews work', (tester) async {
+  testWidgets('theme toggle cycles and study-space previews work', (
+    tester,
+  ) async {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    ThemeMode? modeOf() =>
+        tester.widget<ShadApp>(find.byType(ShadApp)).themeMode;
+    expect(modeOf(), ThemeMode.light);
+
+    // One button cycles light → dark → auto → light; each stop names the
+    // next one in its tooltip.
+    await tester.tap(find.byTooltip('Switch to dark theme'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Switch to dark theme'));
+    expect(modeOf(), ThemeMode.dark);
+    await tester.tap(find.byTooltip('Follow the system theme'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-      ThemeMode.dark,
-    );
+    expect(modeOf(), ThemeMode.system);
+    await tester.tap(find.byTooltip('Switch to light theme'));
+    await tester.pumpAndSettle();
+    expect(modeOf(), ThemeMode.light);
 
     // One empty space ships: the switcher lists only Default.
     await tester.tap(find.byTooltip('Switch study space'));
     await tester.pumpAndSettle();
     expect(find.text('Psalms & prayer'), findsNothing);
     expect(find.text('Beginnings'), findsNothing);
-    await tester.tap(find.widgetWithText(PopupMenuItem<int>, 'Default'));
+    await tester.tap(find.widgetWithText(ShadButton, 'Default'));
     await tester.pumpAndSettle();
     expect(find.text('Default'), findsOneWidget);
   });
@@ -1169,14 +1189,14 @@ void main() {
         expect(find.byType(ShortcutHint), findsNothing);
         await tester.tap(find.byTooltip('Open study panel'));
         await tester.pumpAndSettle();
-        expect(tester.getSize(find.byType(Drawer)).width, size.width);
+        expect(tester.getSize(find.byType(ShadSheet)).width, size.width);
       } else {
         expect(find.byType(StudySidebar), findsOneWidget);
       }
       // The sidebar's New tab button keeps the new-tab state; from the
       // drawer it closes the panel on its way.
       await _tapNewTab(tester);
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(EditableText), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -1196,11 +1216,12 @@ void main() {
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       expect(find.byType(StudySidebar), findsOneWidget);
-      // The tab row, plus the page header and toolbar behind the drawer.
-      expect(find.text('Psalms 23 KJV'), findsNWidgets(3));
+      // The tab row and the page header behind the drawer carry the full
+      // title; the toolbar names the chapter alone.
+      expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
       await tester.tap(find.text('Psalms 23 KJV').last);
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
       // Only Default exists to switch to; selecting it changes nothing.
@@ -1208,28 +1229,28 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch study space'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(PopupMenuItem<int>, 'Default'));
+      await tester.tap(find.widgetWithText(ShadButton, 'Default'));
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close study panel'));
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
 
       await tester.tap(find.byTooltip('Open study panel'));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(ShadSheet), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1252,6 +1273,56 @@ void main() {
     await tester.tap(find.byTooltip('Open study panel'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ghost row labels sit left and the trigger border paints', (
+    tester,
+  ) async {
+    // Two shadcn traps the chrome depends on: ShadButton wraps its content
+    // in a *centered* DefaultTextStyle, so any label that fills the button
+    // (expands/Expanded) must pin its own alignment — a filling text box
+    // sits in the same place either way, so this asserts the rendered
+    // paragraph, not the box; and a ShadBorderSide with a null width
+    // renders `BorderSide.none` — a border that is configured but invisible.
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'psalm 23');
+
+    void expectStartAligned(Finder label, String what) {
+      final paragraph = tester.renderObject<RenderParagraph>(label);
+      expect(
+        paragraph.textAlign,
+        TextAlign.start,
+        reason: '$what must render left, not inherit the button center',
+      );
+    }
+
+    // The sidebar tab title.
+    expectStartAligned(
+      find.descendant(
+        of: find.byType(PassageTab),
+        matching: find.text('Psalms 23 KJV'),
+      ),
+      'the sidebar tab title',
+    );
+
+    // The sidebar's New tab row.
+    expectStartAligned(find.text('New tab'), 'the New tab label');
+
+    // The reading page's inert search trigger: left-aligned hint, and a
+    // border that actually renders.
+    final hint = find.text('Go to a passage or search your books').last;
+    final trigger = find.ancestor(of: hint, matching: find.byType(ShadButton));
+    expectStartAligned(hint, 'the in-tab search hint');
+    final side = tester.widget<ShadButton>(trigger).decoration?.border?.top;
+    expect(side, isNotNull, reason: 'the trigger is configured with a border');
+    expect(
+      side!.toBorderSide(),
+      isNot(equals(BorderSide.none)),
+      reason: 'a null width would render BorderSide.none — an invisible border',
+    );
     expect(tester.takeException(), isNull);
   });
 }
