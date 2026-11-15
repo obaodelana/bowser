@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/bible_page_store.dart';
 import '../data/book_trie.dart';
 import '../data/bookshelf.dart';
+import '../data/cached_bible_db.dart';
 import '../data/drift/drift_bible_db.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fake_search_index.dart';
@@ -492,7 +493,7 @@ final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
   final store = await ref.watch(translationStoreProvider.future);
   final db = await DriftBibleDB.open(await store.pathFor(resourceId));
   ref.onDispose(db.close);
-  return db;
+  return CachedBibleDB(db);
 });
 
 /// The active translation's [BibleDB].
@@ -1032,15 +1033,15 @@ final activePanelProvider = Provider<RightPanelRequest?>((ref) {
 /// How many verses the chapter of [key] — a (translation, book, chapter)
 /// triple — carries, in that translation. Zero when the translation
 /// answers nothing; the panel's verse arrows grey past the real bounds.
-final verseCountProvider = FutureProvider.family<int, (String, String, int)>((
-  ref,
-  key,
-) async {
-  final (resourceId, bookId, chapter) = key;
-  final db = await ref.watch(bibleDbForProvider(resourceId).future);
-  final verses = await db.verses(bookId, chapter);
-  return verses.fold<int>(0, (max, verse) => verse > max ? verse : max);
-});
+/// AutoDispose: the wrapped db's LRU layer serves repeats, so retention
+/// here would only accumulate entries for anchors no panel shows.
+final verseCountProvider = FutureProvider.autoDispose
+    .family<int, (String, String, int)>((ref, key) async {
+      final (resourceId, bookId, chapter) = key;
+      final db = await ref.watch(bibleDbForProvider(resourceId).future);
+      final verses = await db.verses(bookId, chapter);
+      return verses.fold<int>(0, (max, verse) => verse > max ? verse : max);
+    });
 
 /// The chapter destinations around the active tab's anchor: where the
 /// reading view's arrows lead, and whether they lead anywhere. Nulls mark
@@ -1132,21 +1133,20 @@ final pageProvider = FutureProvider<TabPage?>((ref) async {
   return ref.watch(pageStoreProvider).pageFor(anchor);
 });
 
-/// Resolves and caches a single-line verse excerpt for a sidebar tab's
-/// current anchor. Keep-alive by default in Riverpod 3, so each distinct
-/// [StudyTab] value is fetched from [pageStoreProvider] once and cached.
-final tabExcerptProvider = FutureProvider.family<String?, StudyTab>((
-  ref,
-  anchor,
-) async {
-  final page = await ref.watch(pageStoreProvider).pageFor(anchor);
-  if (page == null || page.passages.isEmpty) return null;
-  final verse = anchor.location?.verse ?? 1;
-  final passage =
-      page.passages
-          .where((p) => p.start <= verse && verse <= p.end)
-          .firstOrNull ??
-      page.passages.first;
-  final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return text.isEmpty ? null : text;
-});
+/// Resolves a single-line verse excerpt for a sidebar tab's current anchor.
+/// AutoDispose, keyed by anchor: the wrapped db's LRU layer serves repeats,
+/// so entries need not outlive the tabs watching them.
+final tabExcerptProvider = FutureProvider.autoDispose.family<String?, StudyTab>(
+  (ref, anchor) async {
+    final page = await ref.watch(pageStoreProvider).pageFor(anchor);
+    if (page == null || page.passages.isEmpty) return null;
+    final verse = anchor.location?.verse ?? 1;
+    final passage =
+        page.passages
+            .where((p) => p.start <= verse && verse <= p.end)
+            .firstOrNull ??
+        page.passages.first;
+    final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return text.isEmpty ? null : text;
+  },
+);
