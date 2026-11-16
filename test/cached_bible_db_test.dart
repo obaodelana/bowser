@@ -117,15 +117,45 @@ void main() {
     expect(() => verses.add(4), throwsUnsupportedError);
   });
 
-  test('past capacity the least recently used chapter evicts', () async {
-    for (var chapter = 1; chapter <= 65; chapter++) {
-      await db.verseRows('gen', chapter);
+  test(
+    'past the entry capacity the least recently used chapter evicts',
+    () async {
+      final bounded = CachedBibleDB(underlying, textBudget: 1 << 30);
+      for (var chapter = 1; chapter <= 513; chapter++) {
+        await bounded.verseRows('gen', chapter);
+      }
+      // The 512-entry cache: chapter 1 was the first in and is now evicted.
+      await bounded.verseRows('gen', 1);
+      expect(underlying.verseRowsCalls[('gen', 1)], 2);
+      // Chapter 513 was the most recent and survives.
+      await bounded.verseRows('gen', 513);
+      expect(underlying.verseRowsCalls[('gen', 513)], 1);
+    },
+  );
+
+  test('the text cache is bounded by weight, not only by count', () async {
+    // A chapter's rows weigh in; a budget of two chapters' worth keeps two
+    // and drops the rest, however many chapters were read.
+    final bounded = CachedBibleDB(underlying, textBudget: 100);
+    await bounded.verseRows('gen', 1);
+    await bounded.verseRows('gen', 2);
+    await bounded.verseRows('gen', 3);
+    await bounded.verseRows('gen', 1);
+    expect(
+      underlying.verseRowsCalls[('gen', 1)],
+      2,
+      reason: 'the oldest chapter was evicted to stay inside the budget',
+    );
+  });
+
+  test('the small number lists are memoized without bound', () async {
+    for (var chapter = 1; chapter <= 100; chapter++) {
+      await db.verses('gen', chapter);
     }
-    // 64-entry cache: chapter 1 was the first in and is now evicted.
-    await db.verseRows('gen', 1);
-    expect(underlying.verseRowsCalls[('gen', 1)], 2);
-    // Chapter 65 was the most recent and survives.
-    await db.verseRows('gen', 65);
-    expect(underlying.verseRowsCalls[('gen', 65)], 1);
+    // A hundred chapters in: the first is still in hand, not re-queried.
+    await db.verses('gen', 1);
+    expect(underlying.versesCalls[('gen', 1)], 1);
+    await db.chapters('gen');
+    expect(underlying.chaptersCalls['gen'], 1);
   });
 }

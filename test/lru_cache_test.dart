@@ -120,4 +120,30 @@ void main() {
     expect(await cache.putIfAbsent('a', create), 4);
     expect(calls, 4);
   });
+
+  test('a weight budget evicts the oldest entries', () async {
+    final cache =
+        LruFutureCache<String, int>(
+            10,
+            weigh: (value) => value,
+            weightBudget: 5,
+          )
+          ..put('a', Future.value(3))
+          ..put('b', Future.value(3));
+    // Let the weights settle.
+    await Future<void>.delayed(Duration.zero);
+    // Together they weigh 6 — over the budget of 5, so the oldest went.
+    expect(cache.lookup('a'), isNull);
+    expect(cache.lookup('b'), isNotNull);
+  });
+
+  test('a value heavier than the whole budget still stays cached', () async {
+    final cache = LruFutureCache<String, int>(
+      10,
+      weigh: (value) => value,
+      weightBudget: 1,
+    )..put('a', Future.value(9));
+    await Future<void>.delayed(Duration.zero);
+    expect(await cache.lookup('a'), 9);
+  });
 }
