@@ -1,10 +1,18 @@
 import 'tab.dart';
 
+/// How long a study space's name may be.
+const studySpaceNameLimit = 48;
+
 /// An ordered collection of tabs and the currently active tab, if any.
 ///
-/// Mutable: tabs are added and removed, and selection is rewritten, in
-/// place. Anchors themselves (`StudyTab`) stay immutable; all invariants
-/// are re-checked by the mutators.
+/// Mutable: tabs are added and removed, the name is rewritten, and
+/// selection is rewritten, in place. Anchors themselves (`StudyTab`) stay
+/// immutable; all invariants are re-checked by the mutators.
+///
+/// The constructor does not police the name: a space read back from a
+/// damaged file keeps whatever it was saved with rather than taking the
+/// whole library down with it. Names are checked where they are chosen —
+/// on creation and on [rename].
 final class StudySpace {
   StudySpace({
     required this.uuid,
@@ -21,12 +29,30 @@ final class StudySpace {
   }
 
   final String uuid;
-  final String name;
+
+  /// The space's name. Mutable: a space can be renamed, and the mutator
+  /// re-checks the invariant — a name is never blank.
+  String name;
 
   /// Open tabs, in opening order.
   final List<Tab> tabs;
 
   String? activeTabId;
+
+  /// Renames the space to [name]. A blank name is not a name, and a name
+  /// longer than [studySpaceNameLimit] is not a name either.
+  void rename(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('A study space must have a name.');
+    }
+    if (trimmed.length > studySpaceNameLimit) {
+      throw ArgumentError(
+        'A study space name is at most $studySpaceNameLimit characters.',
+      );
+    }
+    this.name = trimmed;
+  }
 
   Tab? get activeTab =>
       tabs.where((tab) => tab.uuid == activeTabId).firstOrNull;

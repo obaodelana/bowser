@@ -2,13 +2,17 @@ import 'dart:io';
 
 import 'package:bowser/data/hive/hive_favourites_store.dart';
 import 'package:bowser/data/hive/hive_search_history_store.dart';
+import 'package:bowser/data/hive/hive_space_records_store.dart';
 import 'package:bowser/data/hive/hive_study_library_store.dart';
 import 'package:bowser/data/hive/hive_storage.dart';
 import 'package:bowser/data/hive/hive_user_prefs_store.dart';
 import 'package:bowser/data/memory_search_history_store.dart';
+import 'package:bowser/data/memory_space_records_store.dart';
 import 'package:bowser/data/memory_study_library_store.dart';
 import 'package:bowser/data/memory_user_prefs_store.dart';
 import 'package:bowser/models/search_history.dart';
+import 'package:bowser/models/space_history.dart';
+import 'package:bowser/models/space_records.dart';
 import 'package:bowser/models/study_library.dart';
 import 'package:bowser/models/study_space.dart';
 import 'package:bowser/models/tab.dart';
@@ -103,6 +107,57 @@ void main() {
       loaded = await store.load();
       expect(loaded.entries, hasLength(1));
       expect(loaded.entries.first.studyTab, genesis1);
+      await store.close();
+    });
+  });
+
+  group('HiveSpaceRecordsStore', () {
+    const genesis1 = StudyTab(
+      title: 'Genesis 1',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'gen', chapter: 1),
+    );
+
+    test('keeps one space\'s records apart, and survives a restart', () async {
+      var store = HiveSpaceRecordsStore();
+      expect(await store.load(), isEmpty);
+
+      final now = DateTime.utc(2026, 11, 11, 20, 0);
+      final records = SpaceRecords(
+        visits: SpaceHistory().record(genesis1, now),
+        recents: SearchHistory().record(genesis1, now),
+      );
+      await store.save('space-0', records);
+      await store.save(
+        'space-1',
+        SpaceRecords(
+          visits: SpaceHistory().record(genesis1, now),
+          recents: SearchHistory(),
+        ),
+      );
+
+      var loaded = await store.load();
+      expect(loaded.keys, containsAll(['space-0', 'space-1']));
+      expect(loaded['space-0']!.visits.entries, hasLength(1));
+      expect(loaded['space-0']!.visits.entries.first.studyTab, genesis1);
+      expect(loaded['space-0']!.visits.entries.first.lastVisited, now);
+      expect(loaded['space-0']!.recents.entries, hasLength(1));
+      // The other space's recents are its own — never the first space's.
+      expect(loaded['space-1']!.recents.entries, isEmpty);
+
+      await store.close();
+
+      // Reopen a fresh store instance over the same Hive files.
+      store = HiveSpaceRecordsStore();
+      loaded = await store.load();
+      expect(loaded['space-0']!.visits.entries, hasLength(1));
+
+      // A deleted space takes its memory with it.
+      await store.delete('space-0');
+      loaded = await store.load();
+      expect(loaded.containsKey('space-0'), isFalse);
+      expect(loaded.containsKey('space-1'), isTrue);
       await store.close();
     });
   });
@@ -268,6 +323,33 @@ void main() {
       );
       await store.save(history);
       expect((await store.load()).entries, hasLength(1));
+      await store.close();
+    });
+
+    test('MemorySpaceRecordsStore implements contract', () async {
+      final store = MemorySpaceRecordsStore();
+      expect(await store.load(), isEmpty);
+
+      final now = DateTime.now();
+      final anchor = StudyTab(
+        title: 'Gen 1',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'gen', chapter: 1),
+      );
+      await store.save(
+        'space-0',
+        SpaceRecords(
+          visits: SpaceHistory().record(anchor, now),
+          recents: SearchHistory().record(anchor, now),
+        ),
+      );
+      final loaded = await store.load();
+      expect(loaded['space-0']!.visits.entries, hasLength(1));
+      expect(loaded['space-0']!.recents.entries, hasLength(1));
+
+      await store.delete('space-0');
+      expect(await store.load(), isEmpty);
       await store.close();
     });
 

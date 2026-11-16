@@ -30,6 +30,38 @@ final class StudyLibrary {
     activeSpaceId = spaceId;
   }
 
+  /// Adds [space] to the library. The active space does not change — the
+  /// session decides whether the new space is entered.
+  void addSpace(StudySpace space) {
+    if (spaces.any((existing) => existing.uuid == space.uuid)) {
+      throw ArgumentError('Space "${space.uuid}" already exists.');
+    }
+    spaces.add(space);
+  }
+
+  /// Removes the space with [spaceId]. When the removed space was active,
+  /// the space to its right becomes active — or, when it was the rightmost,
+  /// the one taking its place. The library always keeps a space: removing
+  /// the last one is refused.
+  void removeSpace(String spaceId) {
+    final index = spaces.indexWhere((space) => space.uuid == spaceId);
+    if (index == -1) {
+      throw ArgumentError('Space "$spaceId" does not exist.');
+    }
+    if (spaces.length == 1) {
+      throw ArgumentError('The library must keep at least one study space.');
+    }
+    final removed = spaces.removeAt(index);
+    if (activeSpaceId == spaceId) {
+      final neighbor = index < spaces.length ? spaces[index] : spaces.last;
+      activeSpaceId = neighbor.uuid;
+    }
+    assert(
+      activeSpaceId != removed.uuid,
+      'the removed space never stays active',
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'activeSpaceId': activeSpaceId,
     'spaces': [for (final space in spaces) space.toJson()],
