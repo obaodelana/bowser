@@ -47,11 +47,35 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
 
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
-    final isModifier =
-        HardwareKeyboard.instance.isMetaPressed ||
-        HardwareKeyboard.instance.isControlPressed;
+    final keyboard = HardwareKeyboard.instance;
+    final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
     if (isModifier && event.logicalKey == LogicalKeyboardKey.keyT) {
       _openNewTab();
+      return true;
+    }
+    // Cmd/Ctrl+W closes the active tab the way the sidebar's × does; on
+    // the new-tab state there is no tab to close, so the key falls
+    // through to the browser.
+    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyW) {
+      final tab = ref.read(activeTabProvider);
+      if (tab == null) return false;
+      ref.read(studySessionProvider.notifier).closeTab(tab.uuid);
+      return true;
+    }
+    // Ctrl+Tab walks the open tabs in opening order, wrapping at the end;
+    // Ctrl+Shift+Tab walks them backwards. The control key is deliberate:
+    // Cmd+Tab belongs to the OS.
+    if (event.logicalKey == LogicalKeyboardKey.tab &&
+        keyboard.isControlPressed &&
+        !keyboard.isMetaPressed) {
+      if (ref.read(studySessionProvider).space.tabs.isEmpty) return false;
+      ref
+          .read(studySessionProvider.notifier)
+          .cycleTab(
+            keyboard.isShiftPressed
+                ? TabCycleDirection.previous
+                : TabCycleDirection.next,
+          );
       return true;
     }
     return false;
@@ -232,15 +256,62 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   /// through.
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
-    final isModifier =
-        HardwareKeyboard.instance.isMetaPressed ||
-        HardwareKeyboard.instance.isControlPressed;
+    final keyboard = HardwareKeyboard.instance;
+    final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
     if (isModifier && event.logicalKey == LogicalKeyboardKey.keyK) {
       if (ref.read(activeTabProvider) == null) return false;
       if (!_searchOpen) setState(() => _searchOpen = true);
       return true;
     }
-    return false;
+    return _handleArrowStep(event);
+  }
+
+  /// Left/right walk the active tab's chapters — the reading view's side
+  /// arrows — and up/down walk its verses, within the chapter. The keys
+  /// belong to the reading page, so a text field with focus (the search
+  /// field), the search overlay, another route on top (the study-panel
+  /// sheet) or any modifier keeps them elsewhere. Non-bible tabs have
+  /// nothing to step and let the keys fall through.
+  bool _handleArrowStep(KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (_searchOpen ||
+        keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        _textInputFocused) {
+      return false;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    final anchor = ref.read(activeTabProvider)?.currentStudyTab;
+    if (anchor == null ||
+        anchor.kind != StudyTabKind.bible ||
+        anchor.location == null) {
+      return false;
+    }
+    final session = ref.read(studySessionProvider.notifier);
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        unawaited(session.stepChapter(-1));
+      case LogicalKeyboardKey.arrowRight:
+        unawaited(session.stepChapter(1));
+      case LogicalKeyboardKey.arrowUp:
+        unawaited(session.stepVerse(-1));
+      case LogicalKeyboardKey.arrowDown:
+        unawaited(session.stepVerse(1));
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  /// Whether typing has focus anywhere: the search field's arrows move its
+  /// suggestions, and a text field owns left/right for the caret.
+  bool get _textInputFocused {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    return context.widget is EditableText ||
+        context.findAncestorStateOfType<EditableTextState>() != null;
   }
 
   @override
