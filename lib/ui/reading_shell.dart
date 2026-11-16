@@ -376,7 +376,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
     final anchor = suggestion.anchor;
     if (anchor != null) {
       ref.read(studySessionProvider.notifier).overrideActiveTab(anchor);
-      unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
+      unawaited(ref.read(spaceRecordsProvider.notifier).recordSearch(anchor));
       final verse = anchor.location?.verse;
       if (verse != null && verse > 1) {
         final tab = ref.read(activeTabProvider);

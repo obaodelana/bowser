@@ -160,7 +160,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     final anchor = suggestion.anchor;
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
-    unawaited(ref.read(searchHistoryProvider.notifier).record(anchor));
+    unawaited(ref.read(spaceRecordsProvider.notifier).recordSearch(anchor));
     // A reference clears the stored new-tab query once it has opened —
     // the page returns fresh. Keyword searches keep theirs: their results
     // are the page the user left.

@@ -91,7 +91,9 @@ class _FavouriteRow extends ConsumerWidget {
       compact: compact,
       onPressed: () {
         ref.read(studySessionProvider.notifier).openTab(favourite);
-        unawaited(ref.read(searchHistoryProvider.notifier).record(favourite));
+        unawaited(
+          ref.read(spaceRecordsProvider.notifier).recordSearch(favourite),
+        );
       },
     );
   }

@@ -437,11 +437,11 @@ void main() {
     expect(space.tabs, hasLength(2));
   });
 
-  test('search history records at chapter granularity', () async {
+  test('search recents record at chapter granularity', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
-    final history = container.read(searchHistoryProvider.notifier);
-    await history.record(
+    final records = container.read(spaceRecordsProvider.notifier);
+    await records.recordSearch(
       const StudyTab(
         title: 'Genesis 2:7',
         kind: StudyTabKind.bible,
@@ -449,13 +449,13 @@ void main() {
         location: Location(bookId: 'gen', chapter: 2, verse: 7),
       ),
     );
-    final entries = container.read(searchHistoryProvider).entries;
+    final entries = container.read(activeSpaceRecentsProvider).entries;
     expect(entries.single.studyTab.title, 'Genesis 2 KJV');
     expect(entries.single.studyTab.location!.verse, 1);
     expect(entries.single.hits, 1);
 
     // The chapter-level twin merges into the same entry.
-    await history.record(
+    await records.recordSearch(
       const StudyTab(
         title: 'Genesis 2',
         kind: StudyTabKind.bible,
@@ -463,15 +463,15 @@ void main() {
         location: Location(bookId: 'gen', chapter: 2),
       ),
     );
-    expect(container.read(searchHistoryProvider).entries.single.hits, 2);
+    expect(container.read(activeSpaceRecentsProvider).entries.single.hits, 2);
   });
 
-  test('search suggestions rank with live history', () async {
+  test('search suggestions rank with live recents', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     await container
-        .read(searchHistoryProvider.notifier)
-        .record(
+        .read(spaceRecordsProvider.notifier)
+        .recordSearch(
           const StudyTab(
             title: 'Genesis 2',
             kind: StudyTabKind.bible,

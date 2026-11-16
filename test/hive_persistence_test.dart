@@ -1,12 +1,10 @@
 import 'dart:io';
 
 import 'package:bowser/data/hive/hive_favourites_store.dart';
-import 'package:bowser/data/hive/hive_search_history_store.dart';
 import 'package:bowser/data/hive/hive_space_records_store.dart';
 import 'package:bowser/data/hive/hive_study_library_store.dart';
 import 'package:bowser/data/hive/hive_storage.dart';
 import 'package:bowser/data/hive/hive_user_prefs_store.dart';
-import 'package:bowser/data/memory_search_history_store.dart';
 import 'package:bowser/data/memory_space_records_store.dart';
 import 'package:bowser/data/memory_study_library_store.dart';
 import 'package:bowser/data/memory_user_prefs_store.dart';
@@ -77,38 +75,6 @@ void main() {
         await store.close();
       },
     );
-  });
-
-  group('HiveSearchHistoryStore', () {
-    const genesis1 = StudyTab(
-      title: 'Genesis 1',
-      kind: StudyTabKind.bible,
-      resourceId: 'kjv',
-      location: Location(bookId: 'gen', chapter: 1),
-    );
-
-    test('saves, loads, and survives store instance restart', () async {
-      var store = HiveSearchHistoryStore();
-      expect((await store.load()).entries, isEmpty);
-
-      final now = DateTime.utc(2026, 11, 11, 20, 0);
-      var history = SearchHistory().record(genesis1, now);
-      await store.save(history);
-
-      var loaded = await store.load();
-      expect(loaded.entries, hasLength(1));
-      expect(loaded.entries.first.studyTab, genesis1);
-      expect(loaded.entries.first.hits, 1);
-      expect(loaded.entries.first.lastAccessed, now);
-
-      await store.close();
-
-      store = HiveSearchHistoryStore();
-      loaded = await store.load();
-      expect(loaded.entries, hasLength(1));
-      expect(loaded.entries.first.studyTab, genesis1);
-      await store.close();
-    });
   });
 
   group('HiveSpaceRecordsStore', () {
@@ -308,24 +274,6 @@ void main() {
   });
 
   group('Memory stores', () {
-    test('MemorySearchHistoryStore implements contract', () async {
-      final store = MemorySearchHistoryStore();
-      expect((await store.load()).entries, isEmpty);
-
-      final history = SearchHistory().record(
-        const StudyTab(
-          title: 'Gen 1',
-          kind: StudyTabKind.bible,
-          resourceId: 'kjv',
-          location: Location(bookId: 'gen', chapter: 1),
-        ),
-        DateTime.now(),
-      );
-      await store.save(history);
-      expect((await store.load()).entries, hasLength(1));
-      await store.close();
-    });
-
     test('MemorySpaceRecordsStore implements contract', () async {
       final store = MemorySpaceRecordsStore();
       expect(await store.load(), isEmpty);

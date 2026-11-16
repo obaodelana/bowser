@@ -46,6 +46,7 @@ class NewTabView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final spaceId = ref.watch(activeSpaceIdProvider);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         ReadingLayout.pageGutter(compact),
@@ -60,12 +61,19 @@ class NewTabView extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: PassageSearch(
+            // The field seeds its text once, when it is built: the key
+            // makes each space's page a field of its own, seeded with
+            // that space's draft.
+            key: ValueKey(spaceId),
             compact: compact,
             autofocus: autofocus ?? !compact,
             emptyHint: 'Try John 1:1   or   “in the beginning”',
-            initialQuery: storeQuery ? ref.read(newTabQueryProvider) : null,
+            initialQuery: storeQuery
+                ? ref.read(activeNewTabQueryProvider)
+                : null,
             onQueryChanged: storeQuery
-                ? (query) => ref.read(newTabQueryProvider.notifier).set(query)
+                ? (query) =>
+                      ref.read(newTabQueryProvider.notifier).set(spaceId, query)
                 : null,
             onSelect: onSelect,
             onEscape: onEscape,
