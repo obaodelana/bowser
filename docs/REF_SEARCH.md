@@ -91,7 +91,7 @@ Note one known simplification: verse rows carry the translation's own `meta().ti
 
 Behavior contract:
 
-- Enter opens the highlighted selectable row, and click opens the clicked row. Both call `studySessionProvider.notifier.openTab(anchor)` and then `searchHistoryProvider.notifier.record(anchor)` (fire-and-forget).
+- Enter opens the highlighted selectable row, and click opens the clicked row. Both call `studySessionProvider.notifier.openTab(anchor)` and then `spaceRecordsProvider.notifier.recordSearch(anchor)` (fire-and-forget) — the recents belong to the study space the search happened in.
 - A no-match Enter is a no-op: bad spellings never become tabs.
 - Escape just unfocuses; the rows stay, because the page owns them.
 - While rows are loading, nothing flashes: the widget watches the suggestion future with `.unwrapPrevious()` and only shows the page's `emptyHint` fallback once the query has resolved with nothing selectable.
@@ -113,7 +113,7 @@ The real layer is drift (`lib/data/drift/`): published canonical sqlite files, o
 
 ## What is not implemented
 
-- Split view, reading preferences, tab editing, and study-space creation.
+- Split view, reading preferences, and tab editing. Study-space creation, renaming and deletion are implemented; the per-space **history page** is not — the visit log behind it is recorded and persisted, the page is not built.
 
 ## What the tests pin
 
@@ -121,7 +121,7 @@ The real layer is drift (`lib/data/drift/`): published canonical sqlite files, o
 - `test/fts_query_test.dart`: token extraction, plain-mode prefix query compilation, and naive snippet formatting.
 - `test/verse_normalizer_test.dart`: the archaic-English normalizer's golden behavior (the irregular dictionary, the `-eth`/`-est` strip guards, the documented residue); the cross-form unification itself runs end-to-end against real Porter in `search_index_test.dart`.
 - `test/search_index_test.dart`: on-device SQLite FTS5 index lifecycle (reconciliation, stamp deltas, contentless deletes, tokenizer and normalizer identity switching, legacy-schema recreation), archaic unification (`'believe'` finds `believeth`), and the canonical ranking (`bm25`, then book order, chapter, verse).
-- `test/hive_persistence_test.dart`: Hive-backed storage for tabs, study spaces, search history, and favourites with custom compaction.
+- `test/hive_persistence_test.dart`: Hive-backed storage for tabs, study spaces, the per-space recents and visit logs, and favourites with custom compaction.
 - `test/search_suggestions_test.dart`: every stage, meaning recents, level-based book rows (`'gen'`, `'jo'` with the John-epistles reality), prefix caps (`hasLength(10)` on `'genesis 2'`, `'psalms 2'`, `'psalms 119:1'`), bound hints, misspellings, and history ranking with dedupe.
 - `test/widget_test.dart`: the UI contract, meaning Enter and click both open, short prefixes render every book, bad spellings open nothing, recents show with counts, live translation switching, and keyword verse searches.
 - `test/book_trie_test.dart`: the catalog completion rules (see `docs/TRIE.md`).

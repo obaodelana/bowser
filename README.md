@@ -38,7 +38,12 @@ flutter run -d chrome
   (retracing searches, chapter steps and verse steps, greyed at the ends),
   study-space switching, translation switching (KJV/ASV/BSB from the
   reference-address selector), and a settings theme toggle.
-- Persistence: tabs, study spaces, search history, favourites and user prefs
+- Study spaces are yours to make: the switcher at the foot of the sidebar
+  lists them, names the one in view, and creates, renames and deletes them.
+  A space is a world of its own — its tabs, its recents and its visit log
+  stay inside it, and only favourites follow you everywhere.
+- Persistence: tabs, study spaces, per-space recents and visit logs,
+  favourites and user prefs
   (last chosen translation, theme) are persisted
   via Hive with tailored compaction strategies; reload restores your workspace.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
@@ -69,9 +74,11 @@ open tabs, and the arrow keys walk the reading page — left/right step chapters
 up/down step verses within the chapter. Keyword search offers the top 20 verse
 hits merged across every installed translation and deduplicated by reference,
 so one verse surfaces once — in your chosen translation when it has a hit
-there, every row attributing its translation. Searches are recorded in a chapter-level history
-that feeds the completion list. Reading preferences, tab editing, and
-study-space creation are not implemented. Unavailable actions are disabled or
+there, every row attributing its translation. Searches are recorded in the study space's own
+chapter-level recents, which feed the completion list. Reading preferences and
+tab editing are not implemented; neither is the per-space history page — the
+visit log behind it is recorded and persisted, the page is not built.
+Unavailable actions are disabled or
 explicitly identified as previews. No backend or account is required.
 
 ## Structure
