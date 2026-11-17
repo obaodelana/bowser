@@ -439,22 +439,24 @@ Future<List<Object?>> _install(
         ..execute('DELETE FROM sources WHERE id = ?', [id])
         ..execute(
           'INSERT INTO sources (id, content_sha256, language, verse_count, '
-          "indexed_at) VALUES (?, ?, ?, (SELECT COUNT(*) FROM src.verses), "
-          "datetime('now'))",
-          [id, sha, language],
+          "indexed_at) VALUES (?, ?, ?, (SELECT COUNT(*) FROM src.verses "
+          "WHERE translation_id = ?), datetime('now'))",
+          [id, sha, language, id],
         )
         ..execute(
           '''
           INSERT INTO documents
             (source_id, book_id, book_order, chapter, verse_start, verse_end)
           SELECT ?, v.book_id,
-                 COALESCE(b.book_order, 1000000),
+                 b.book_order,
                  v.chapter, v.verse_start, v.verse_end
           FROM src.verses v
-          LEFT JOIN src.books b ON b.book_id = v.book_id
-          ORDER BY v.book_id, v.chapter, v.verse_start
+          JOIN src.books b
+            ON b.book_id = v.book_id AND b.translation_id = v.translation_id
+          WHERE v.translation_id = ?
+          ORDER BY b.book_order, v.chapter, v.verse_start
           ''',
-          [id],
+          [id, id],
         )
         ..execute(
           '''
@@ -464,13 +466,17 @@ Future<List<Object?>> _install(
           JOIN src.verses v
             ON v.book_id = d.book_id AND v.chapter = d.chapter
            AND v.verse_start = d.verse_start
-          WHERE d.source_id = ?
+          WHERE d.source_id = ? AND v.translation_id = ?
           ''',
-          [language, id],
+          [language, id, id],
         );
       // Guide §5: the transaction verifies its own count before commit.
       final verses =
-          db.select('SELECT COUNT(*) AS n FROM src.verses').first['n'] as int;
+          db.select(
+                'SELECT COUNT(*) AS n FROM src.verses WHERE translation_id = ?',
+                [id],
+              ).first['n']
+              as int;
       final documents =
           db.select('SELECT COUNT(*) AS n FROM documents WHERE source_id = ?', [
                 id,
