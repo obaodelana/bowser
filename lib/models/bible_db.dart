@@ -24,7 +24,7 @@ final class Book {
 
 /// The Bible retrieval seam: books, their chapter and verse bounds, and the
 /// chapter text. A real database helper implements this; the preview ships a
-/// fake (`FakeBibleDB`) and the Drift layer (`DriftBibleDB`).
+/// fake (`FakeBibleDB`) and the library layer (`LibraryBibleDB`).
 ///
 /// The interface is asynchronous: implementations answer from a database,
 /// and even in-memory fakes answer immediately-resolving futures.

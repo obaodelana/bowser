@@ -422,7 +422,7 @@ Future<List<Object?>> _install(
   String sha,
   String language,
 ) async {
-  // The published file ATTACHes read-only; the URI filename form needs
+  // The library ATTACHes read-only; the URI filename form needs
   // the connection's open-time URI flag, which the isolate sets.
   db.execute("ATTACH DATABASE '${Uri.file(path)}?mode=ro' AS src");
   try {

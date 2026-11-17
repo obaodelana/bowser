@@ -53,7 +53,7 @@
     3. verses: Verse numbers available in a chapter
     4. verseRows: The chapter's verse rows in order — one text per verse range, spans included
 5. Missing content is not an error: unknown books and chapters answer honestly empty, and the UI shows a placeholder page.
-6. `DriftBibleDB` is the real implementation. It opens a translation file read-only in a background isolate.
+6. The library is the real implementation. It holds every installed translation in one file, read through `LibraryBibleDB` views on a single connection.
 7. Display names and search abbreviations come from *language packs*: `assets/book-names/<language>.json`, keyed by book id. A book the pack does not know falls back to its code. Adding a language means adding a json file.
 8. `TranslationStore` copies the bundled files into the app's support directory, hash-stamped so a republished file re-installs.
 9. `tool/publish_translation.dart` is the offline publisher: it reads a source translation database and writes the canonical file. Book codes pass through lowercased, range rows pass through as spans (one text, labeled '1–2' in the UI), and the output is byte-deterministic.
