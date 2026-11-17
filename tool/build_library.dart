@@ -29,13 +29,11 @@ void main(List<String> args) {
   if (args.contains('--verify')) {
     final path = _flagValue(args, '--verify');
     if (path != null) _verify(path);
-    _usage();
     return;
   }
   if (args.contains('--report')) {
     final path = _flagValue(args, '--report');
     if (path != null) _report(path);
-    _usage();
     return;
   }
   final outIndex = args.indexOf('--out');
