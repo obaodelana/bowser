@@ -87,6 +87,9 @@ final themeSettingProvider = NotifierProvider<ThemeSettingState, ThemeSetting>(
   ThemeSettingState.new,
 );
 
+/// Which way [StudySession.cycleTab] walks the open tabs.
+enum TabCycleDirection { next, previous }
+
 /// Preview-only session state; it owns the mutable [StudyLibrary] it seeds.
 /// Nothing is written to storage or fetched.
 class StudySession extends Notifier<StudyLibrary> {
@@ -122,6 +125,24 @@ class StudySession extends Notifier<StudyLibrary> {
       return;
     }
     state.space.selectTab(tabId);
+    _notify();
+  }
+
+  /// Activates the [direction]'s open tab in the current space, wrapping at
+  /// the ends — Ctrl+Tab's walk. With no active tab (the new-tab state) the
+  /// walk starts at the first tab going forward, the last going back. A
+  /// space without tabs is a no-op.
+  void cycleTab(TabCycleDirection direction) {
+    final space = state.space;
+    if (space.tabs.isEmpty) return;
+    final step = direction == TabCycleDirection.next ? 1 : -1;
+    final current = space.tabs.indexWhere(
+      (tab) => tab.uuid == space.activeTabId,
+    );
+    final next = current == -1
+        ? (step > 0 ? 0 : space.tabs.length - 1)
+        : (current + step) % space.tabs.length;
+    space.selectTab(space.tabs[next].uuid);
     _notify();
   }
 

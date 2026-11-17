@@ -72,6 +72,41 @@ void main() {
     expect(container.read(activeSpaceProvider).tabs, isEmpty);
   });
 
+  test(
+    'tab cycling wraps in opening order and starts from the new-tab state',
+    () {
+      final container = ProviderContainer.test(overrides: _fakeDbOverride);
+      addTearDown(container.dispose);
+      final session = container.read(studySessionProvider.notifier);
+      session
+        ..openTab(_johnAnchor)
+        ..openTab(_genesisAnchor);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+
+      session.cycleTab(TabCycleDirection.next);
+      expect(
+        container.read(activeTabProvider)?.uuid,
+        'sample-0',
+        reason: 'the end wraps to the first tab',
+      );
+      session.cycleTab(TabCycleDirection.previous);
+      expect(
+        container.read(activeTabProvider)?.uuid,
+        'sample-1',
+        reason: 'the start wraps back to the last tab',
+      );
+
+      // No active tab (the new-tab state): forward starts at the first tab,
+      // backward at the last.
+      session.selectTab(null);
+      session.cycleTab(TabCycleDirection.next);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-0');
+      session.selectTab(null);
+      session.cycleTab(TabCycleDirection.previous);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+    },
+  );
+
   test('switching spaces works within the default library', () {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);

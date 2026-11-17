@@ -63,10 +63,13 @@ successful reference query clears it instead. The reading view's bottom search
 field opens a popup overlay that mirrors the new-tab page (Cmd/Ctrl+K opens it
 directly on a tab); the overlay starts empty each time, stores nothing, and a
 choice made there overrides the active tab (pushed onto its history) instead
-of opening a second one. Keyword search offers the top 20 verse hits merged
-across every installed translation and deduplicated by reference, so one verse
-surfaces once — in your chosen translation when it has a hit there, every row
-attributing its translation. Searches are recorded in a chapter-level history
+of opening a second one. Keyboard shortcuts: Cmd/Ctrl+T opens the new-tab
+page, Cmd/Ctrl+W closes the active tab, Ctrl+Tab and Ctrl+Shift+Tab cycle the
+open tabs, and the arrow keys walk the reading page — left/right step chapters,
+up/down step verses within the chapter. Keyword search offers the top 20 verse
+hits merged across every installed translation and deduplicated by reference,
+so one verse surfaces once — in your chosen translation when it has a hit
+there, every row attributing its translation. Searches are recorded in a chapter-level history
 that feeds the completion list. Reading preferences, tab editing, and
 study-space creation are not implemented. Unavailable actions are disabled or
 explicitly identified as previews. No backend or account is required.
