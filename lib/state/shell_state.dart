@@ -8,8 +8,8 @@ import '../data/book_trie.dart';
 import '../data/bookshelf.dart';
 import '../data/cached_bible_db.dart';
 import '../data/bible_cache.dart';
-import '../data/library.dart';
-import '../data/library_bible_db.dart';
+import '../data/translation_bible_db.dart';
+import '../data/translation_library.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fake_search_index.dart';
 import '../data/fixtures.dart';
@@ -550,9 +550,10 @@ final translationStoreProvider = FutureProvider<TranslationStore>((ref) async {
 /// Opens (creating when absent) the copy in the support directory. On the
 /// web the real layer is out of scope and the callers get the fake before
 /// they ever reach here.
-final libraryProvider = FutureProvider<Library>((ref) async {
+final libraryProvider = FutureProvider<TranslationLibrary>((ref) async {
+  // The bundled asset carries the merged library; nothing to merge on open.
   final store = await ref.watch(translationStoreProvider.future);
-  return Library.open(await store.libraryPath());
+  return openMergedLibrary(await store.libraryPath(), const []);
 });
 
 /// The app-owned library: every content bit of every installed translation,
@@ -573,7 +574,9 @@ class InstalledTranslations extends Notifier<List<String>> {
   Future<void> _refine() async {
     try {
       final lib = await ref.read(libraryProvider.future);
-      final installed = lib.installed();
+      final installed = (await lib.select(lib.translations).get())
+          .map((row) => row.translationId)
+          .toList();
       if (installed.isEmpty) return;
       final order = TranslationStore.bundled;
       int rankOf(String id) =>
@@ -615,7 +618,7 @@ final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
   if (kIsWeb) return const FakeBibleDB();
   final lib = await ref.watch(libraryProvider.future);
   return CachedBibleDB(
-    LibraryBibleDB(lib, resourceId),
+    TranslationBibleDB(lib, resourceId),
     resourceId: resourceId,
     cache: ref.watch(bibleCacheProvider),
   );
@@ -1081,19 +1084,17 @@ final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
   try {
     final store = await ref.watch(translationStoreProvider.future);
     final lib = await ref.watch(libraryProvider.future);
-    final installed = lib.installed();
+    final installed = await lib.select(lib.translations).get();
     if (installed.isEmpty) return null;
     final libraryPath = await store.libraryPath();
     final sources = <SourceTranslation>[];
-    for (final id in installed) {
-      final meta = lib.meta(id);
-      final language = meta?['language'] ?? 'eng';
+    for (final row in installed) {
       sources.add(
         SourceTranslation(
-          id: id,
+          id: row.translationId,
           path: libraryPath,
-          contentSha256: meta?['content_sha256'] ?? '',
-          language: language.isEmpty ? 'eng' : language,
+          contentSha256: row.contentSha256,
+          language: row.language.isEmpty ? 'eng' : row.language,
         ),
       );
     }
