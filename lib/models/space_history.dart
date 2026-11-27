@@ -71,10 +71,9 @@ final class SpaceHistoryEntry {
 final class SpaceHistory {
   SpaceHistory({List<SpaceHistoryEntry> entries = const []})
     : entries = List.unmodifiable(entries.take(spaceHistoryLimit)) {
-    final kept = this.entries;
-    for (final (index, entry) in kept.indexed) {
-      if (kept.indexWhere((other) => other.studyTab == entry.studyTab) !=
-          index) {
+    final seen = <StudyTab>{};
+    for (final entry in this.entries) {
+      if (!seen.add(entry.studyTab)) {
         throw ArgumentError('Space history entries must not repeat an anchor.');
       }
     }

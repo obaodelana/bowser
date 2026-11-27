@@ -27,7 +27,7 @@
         2. For commentaries, its the same
         3. For notes, its null
 5. A `SearchHistory` keeps track of `StudyTab`s added by searching, but with `hits` and `lastAccessed` for recency. It is a **study space's recents**: each space keeps its own.
-6. A `SpaceHistory` is a space's **visit log**: every place the reader has been inside it, most recent first, with the time of each visit and a count of repeats (capped at 200). It is deliberately separate from a tab's own history, the way a browser keeps its global history apart from a tab's back/forward stack: the tab's stack is per tab and dies with the tab; this is the space-wide record, and it survives the tab being closed.
+6. A `SpaceHistory` is a space's **visit log**: every place the reader has been inside it, most recent first, with the time of each visit and a count of repeats. The repeat count is unbounded; the log keeps the 200 most recent distinct places. It is a rolling window because a row is added for every navigation — chapter and verse steps included — unlike the recents, whose rows only accrue from searches. It is deliberately separate from a tab's own history, the way a browser keeps its global history apart from a tab's back/forward stack: the tab's stack is per tab and dies with the tab; this is the space-wide record, and it survives the tab being closed.
 7. `SpaceRecords` is what one space remembers between sessions — its visit log and its recents — and `SpaceRecordsStore` is the seam that persists it: one key per space id, so a space's memory is written, read and dropped as a whole.
 8. To resolve a `StudyTab`, we use `PageStore` . A `PageStore` interface takes a `StudyTab` and produces a `TabPage`. The internals are handled by the implementor.
 9. A `TabPage` is made up of a

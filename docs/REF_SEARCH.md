@@ -91,7 +91,7 @@ Note one known simplification: verse rows carry the translation's own `meta().ti
 
 Behavior contract:
 
-- Enter opens the highlighted selectable row, and click opens the clicked row. Both call `studySessionProvider.notifier.openTab(anchor)` and then `spaceRecordsProvider.notifier.recordSearch(anchor)` (fire-and-forget) — the recents belong to the study space the search happened in.
+- Enter opens the highlighted selectable row, and click opens the clicked row. Both call `studySessionProvider.notifier.openTab(anchor)`; the session records the recents itself (fire-and-forget), so opening a tab and recording where it came from cannot drift apart. The recents belong to the study space the search happened in.
 - A no-match Enter is a no-op: bad spellings never become tabs.
 - Escape just unfocuses; the rows stay, because the page owns them.
 - While rows are loading, nothing flashes: the widget watches the suggestion future with `.unwrapPrevious()` and only shows the page's `emptyHint` fallback once the query has resolved with nothing selectable.
