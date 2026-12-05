@@ -15,9 +15,9 @@ import 'shortcut_hint.dart';
 /// The passage search field with its results inline below it, where the
 /// new-tab page's recent-searches list used to be — an empty query shows
 /// the recents, typing completes through books, chapters and verses.
-/// Enter (or a click) opens the highlighted row as a study tab and records
-/// it in the search history. Enter matches nothing? It is a no-op: the
-/// query must be corrected, bad spellings never become tabs.
+/// Enter (or a click) opens the highlighted row as a study tab — the
+/// session records it in the space's recents. Enter matches nothing? It is
+/// a no-op: the query must be corrected, bad spellings never become tabs.
 class PassageSearch extends ConsumerStatefulWidget {
   const PassageSearch({
     super.key,
@@ -160,7 +160,6 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     final anchor = suggestion.anchor;
     if (anchor == null) return;
     ref.read(studySessionProvider.notifier).openTab(anchor);
-    unawaited(ref.read(spaceRecordsProvider.notifier).recordSearch(anchor));
     // A reference clears the stored new-tab query once it has opened —
     // the page returns fresh. Keyword searches keep theirs: their results
     // are the page the user left.

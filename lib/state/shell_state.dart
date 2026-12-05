@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/bible_page_store.dart';
 import '../data/book_trie.dart';
 import '../data/bookshelf.dart';
-import '../data/cached_bible_db.dart';
 import '../data/bible_cache.dart';
 import '../data/translation_bible_db.dart';
 import '../data/translation_library.dart';
@@ -103,12 +103,10 @@ class StudySession extends Notifier<StudyLibrary> {
     // and the session keeps mutating that instance without re-seeding.
     final library = ref.read(studyLibraryProvider);
     _openedCount = _computeNextOpenedCount(library);
-    _spaceCount = _computeNextSpaceCount(library);
     return library;
   }
 
   var _openedCount = 0;
-  var _spaceCount = 0;
 
   static int _computeNextOpenedCount(StudyLibrary library) {
     var maxNum = -1;
@@ -125,19 +123,16 @@ class StudySession extends Notifier<StudyLibrary> {
     return maxNum + 1;
   }
 
-  /// The next space id. Seeded from the library so ids stay unique across
-  /// restarts — the spaces a session created are still on disk.
-  static int _computeNextSpaceCount(StudyLibrary library) {
-    var maxNum = -1;
-    final pattern = RegExp(r'^space-(\d+)$');
-    for (final space in library.spaces) {
-      final match = pattern.firstMatch(space.uuid);
-      if (match != null) {
-        final num = int.tryParse(match.group(1)!);
-        if (num != null && num > maxNum) maxNum = num;
-      }
-    }
-    return maxNum + 1;
+  /// A fresh space id. Random rather than sequential: a space created after
+  /// a deletion can never collide with the id the deleted one still carries
+  /// on disk, and no counter has to be reconstructed from the library.
+  static String _newSpaceId() {
+    final random = Random.secure();
+    final hex = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    return 'space-$hex';
   }
 
   /// Activates [tabId] within the current space; unknown ids are ignored.
@@ -188,13 +183,16 @@ class StudySession extends Notifier<StudyLibrary> {
   /// open tab navigates *that* tab — the verse is the same page read at a
   /// finer position, so it lands on the tab's back/forward history rather
   /// than a second tab titled like an existing one.
+  ///
+  /// The choice is also written to the space's recents: a reference the
+  /// reader opened is a place they went, wherever the link came from.
   void openTab(StudyTab anchor) {
     final space = state.space;
     if (space.tabs.where((tab) => tab.currentStudyTab == anchor).firstOrNull
         case final exact?) {
       space.selectTab(exact.uuid);
-      _recordVisit();
-      _notify();
+      _recordSearch(anchor);
+      _navigate();
       return;
     }
     final anchorLocation = anchor.location;
@@ -218,25 +216,26 @@ class StudySession extends Notifier<StudyLibrary> {
         ..addTab(tab)
         ..selectTab(tab.uuid);
     }
-    _recordVisit();
-    _notify();
+    _recordSearch(anchor);
+    _navigate();
   }
 
   /// The search-overlay path: the chosen anchor takes over the active tab
   /// — pushed onto the tab's own history, so the view it replaced stays
   /// navigable — instead of opening a second tab. Without an active tab
   /// it behaves like [openTab]. A choice identical to the current view is
-  /// a no-op: pushing it would duplicate the history's top.
+  /// a no-op: pushing it would duplicate the history's top. Either way the
+  /// choice is recorded in the space's recents.
   void overrideActiveTab(StudyTab anchor) {
     final tab = state.space.activeTab;
     if (tab == null) {
       openTab(anchor);
       return;
     }
+    _recordSearch(anchor);
     if (tab.currentStudyTab == anchor) return;
     tab.push(anchor);
-    _recordVisit();
-    _notify();
+    _navigate();
   }
 
   /// Changes which space is shown; unknown ids are ignored.
@@ -253,7 +252,7 @@ class StudySession extends Notifier<StudyLibrary> {
     final trimmed = name.trim();
     if (trimmed.isEmpty || trimmed.length > studySpaceNameLimit) return null;
     final space = StudySpace(
-      uuid: 'space-${_spaceCount++}',
+      uuid: _newSpaceId(),
       name: trimmed,
       tabs: const [],
     );
@@ -308,6 +307,22 @@ class StudySession extends Notifier<StudyLibrary> {
     ref.read(spaceRecordsProvider.notifier).recordVisit(anchor);
   }
 
+  /// Notes that [anchor] was reached through search in the active space's
+  /// recents. Fire-and-forget: tidying a verse reference to its chapter
+  /// needs the book's display name, which loads asynchronously.
+  void _recordSearch(StudyTab anchor) {
+    unawaited(ref.read(spaceRecordsProvider.notifier).recordSearch(anchor));
+  }
+
+  /// Commits a navigation: the visit log, the rebuild, and the save.
+  /// Mutations that do not move the reader — a rename, a space switch's
+  /// bookkeeping — end at [_notify] alone: they are not places the reader
+  /// went.
+  void _navigate() {
+    _recordVisit();
+    _notify();
+  }
+
   /// Switches the translation of the active tab to [resourceId], pushing a
   /// re-anchored study tab (same location, retitled for the new resource,
   /// e.g. 'John 1 KJV' becomes 'John 1 ASV') so the tab's per-chapter
@@ -350,8 +365,7 @@ class StudySession extends Notifier<StudyLibrary> {
       return; // unknown translation: nothing to re-anchor into
     }
     tab.push(reanchored);
-    _recordVisit();
-    _notify();
+    _navigate();
   }
 
   /// Walks the active tab one chapter along [delta] — minus one for the
@@ -393,8 +407,7 @@ class StudySession extends Notifier<StudyLibrary> {
         location: Location(bookId: target.$1, chapter: target.$2),
       ),
     );
-    _recordVisit();
-    _notify();
+    _navigate();
   }
 
   /// Steps the active tab's verse along [delta] — minus one for the panel's
@@ -441,8 +454,7 @@ class StudySession extends Notifier<StudyLibrary> {
         ),
       ),
     );
-    _recordVisit();
-    _notify();
+    _navigate();
   }
 
   /// Steps the active tab one anchor back through its own history. No-op
@@ -460,8 +472,7 @@ class StudySession extends Notifier<StudyLibrary> {
     } else {
       tab.forward();
     }
-    _recordVisit();
-    _notify();
+    _navigate();
   }
 
   /// Mutations are in place on the mutable library, so listeners must be
@@ -680,6 +691,10 @@ final spaceRecordsStoreProvider = Provider<SpaceRecordsStore>(
 /// has been and what they searched for. A space is a world of its own, so
 /// neither log crosses into another space.
 class SpaceRecordsState extends Notifier<Map<String, SpaceRecords>> {
+  /// Spaces deleted while a load or search was still in flight. Nothing
+  /// may write their memory back after they are gone.
+  final _forgotten = <String>{};
+
   @override
   Map<String, SpaceRecords> build() {
     _load();
@@ -693,7 +708,8 @@ class SpaceRecordsState extends Notifier<Map<String, SpaceRecords>> {
       // A visit recorded while the load was in flight wins over the file.
       state = {
         for (final spaceId in {...loaded.keys, ...state.keys})
-          spaceId: _merge(loaded[spaceId], state[spaceId]),
+          if (!_forgotten.contains(spaceId))
+            spaceId: _merge(loaded[spaceId], state[spaceId]),
       };
     } catch (_) {
       // Degrades gracefully to no memory at all on read failure.
@@ -757,10 +773,18 @@ class SpaceRecordsState extends Notifier<Map<String, SpaceRecords>> {
     if (anchor.kind != StudyTabKind.bible) return;
     final location = anchor.location;
     if (location == null) return;
-    final book = (await ref.read(bookIndexProvider.future))
-        .byId(location.bookId);
-    if (book == null) return;
+    // The space the search happened in, captured before the book name
+    // loads: switching spaces mid-load must not file the hit elsewhere.
     final spaceId = ref.read(activeSpaceIdProvider);
+    final Book? book;
+    try {
+      book = (await ref.read(bookIndexProvider.future)).byId(location.bookId);
+    } catch (_) {
+      // No catalog — or the container is already gone. Recents are
+      // best-effort: a missed hit never costs the reader the page.
+      return;
+    }
+    if (!ref.mounted || book == null || _forgotten.contains(spaceId)) return;
     final records = state[spaceId] ?? SpaceRecords();
     _write(
       spaceId,
@@ -786,15 +810,18 @@ class SpaceRecordsState extends Notifier<Map<String, SpaceRecords>> {
 
   /// Drops a space's memory — the space is gone.
   void forget(String spaceId) {
-    if (!state.containsKey(spaceId)) return;
-    state = {
-      for (final entry in state.entries)
-        if (entry.key != spaceId) entry.key: entry.value,
-    };
+    _forgotten.add(spaceId);
+    if (state.containsKey(spaceId)) {
+      state = {
+        for (final entry in state.entries)
+          if (entry.key != spaceId) entry.key: entry.value,
+      };
+    }
     unawaited(ref.read(spaceRecordsStoreProvider).delete(spaceId));
   }
 
   void _write(String spaceId, SpaceRecords records) {
+    if (_forgotten.contains(spaceId)) return;
     state = {...state, spaceId: records};
     unawaited(ref.read(spaceRecordsStoreProvider).save(spaceId, records));
   }

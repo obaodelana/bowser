@@ -1,5 +1,4 @@
 import 'package:bowser/data/bible_cache.dart';
-import 'package:bowser/data/cached_bible_db.dart';
 import 'package:bowser/models/bible_db.dart';
 import 'package:bowser/models/passage.dart';
 import 'package:flutter_test/flutter_test.dart';

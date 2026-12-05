@@ -57,9 +57,9 @@ final class SearchEntry {
 final class SearchHistory {
   SearchHistory({List<SearchEntry> entries = const []})
     : entries = List.unmodifiable(entries) {
-    for (final (index, entry) in entries.indexed) {
-      if (entries.indexWhere((other) => other.studyTab == entry.studyTab) !=
-          index) {
+    final seen = <StudyTab>{};
+    for (final entry in entries) {
+      if (!seen.add(entry.studyTab)) {
         throw ArgumentError('Search entries must not repeat a study tab.');
       }
     }

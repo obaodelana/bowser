@@ -26,6 +26,10 @@ const _genesisAnchor = StudyTab(
   location: Location(bookId: 'gen', chapter: 1),
 );
 
+/// Lets the fire-and-forget recents write (which loads the book index)
+/// finish before the assertions read it.
+Future<void> _settle() => Future<void>.delayed(Duration.zero);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -76,13 +80,12 @@ void main() {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
-    final records = container.read(spaceRecordsProvider.notifier);
 
     session.openTab(_johnAnchor);
-    await records.recordSearch(_johnAnchor);
+    await _settle();
     final second = session.createSpace('Theology')!;
     session.openTab(_genesisAnchor);
-    await records.recordSearch(_genesisAnchor);
+    await _settle();
 
     expect(session.deleteSpace(second), isTrue);
     expect(container.read(studySessionProvider).spaces, hasLength(1));
@@ -107,10 +110,9 @@ void main() {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
-    final records = container.read(spaceRecordsProvider.notifier);
 
     session.openTab(_johnAnchor);
-    await records.recordSearch(_johnAnchor);
+    await _settle();
     container
         .read(newTabQueryProvider.notifier)
         .set(container.read(activeSpaceIdProvider), 'john 1');
@@ -122,7 +124,7 @@ void main() {
     expect(container.read(activeNewTabQueryProvider), '');
 
     session.openTab(_genesisAnchor);
-    await records.recordSearch(_genesisAnchor);
+    await _settle();
     container
         .read(newTabQueryProvider.notifier)
         .set(container.read(activeSpaceIdProvider), 'gen 1');
@@ -174,12 +176,15 @@ void main() {
     expect(container.read(activeSpaceProvider).tabs.single.uuid, 'sample-0');
   });
 
-  test('space ids stay unique across a restart', () {
+  test('every created space gets its own id', () {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
 
-    expect(session.createSpace('One'), 'space-0');
-    expect(session.createSpace('Two'), 'space-1');
+    final one = session.createSpace('One')!;
+    final two = session.createSpace('Two')!;
+    expect(one, startsWith('space-'));
+    expect(two, startsWith('space-'));
+    expect(one, isNot(two));
   });
 }
