@@ -178,8 +178,8 @@ void _publish(Database source, String id, String out) {
     }
     target.execute('COMMIT');
     target.execute('VACUUM');
-    // Declare the schema version in the file itself, so the app's drift
-    // layer recognizes it without attempting a migration.
+    // Declare the schema version in the file itself, so the library can
+    // recognize a source at a glance instead of after attempting to parse it.
     target.execute('PRAGMA user_version = 3');
   } finally {
     target.close();

@@ -1,106 +1,79 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
-/// The native arm of the translation installer: each canonical sqlite file
-/// ships as an asset and is copied into the app's support directory on
-/// first use, re-copied when the asset's content changes. Downloaded
-/// translations later join the same directory through the same seam.
+/// The native arm of the translation installer: the library asset ships
+/// with the app, and the app's copy lives in the support directory. This
+/// is the element that grows when downloads land later — the per-source
+/// download flow will reuse this exact path (append to the open library).
 ///
 /// This file imports `dart:io` and is only compiled where
 /// `dart:library.io` exists — import `translations.dart` (the platform
 /// gateway), never this file directly.
 final class TranslationStore {
-  /// The translations shipped with the app: friendly id → asset path. The
-  /// id doubles as the file name in the support directory and as the
-  /// `resourceId` on study tabs.
-  static const bundled = {
-    'kjv': 'assets/translations/kjv.sqlite',
-    'asv': 'assets/translations/asv.sqlite',
-    'bsb': 'assets/translations/bsb.sqlite',
-  };
+  /// The bundled asset carrying the merged library. Produced by
+  /// `tool/build_library.dart` in CI (or locally).
+  static const bundledLibrary = 'assets/library.sqlite';
+
+  /// The translation ids the bundled asset carries — the registry the
+  /// selector offers before the library refines it.
+  static const bundled = ['kjv', 'asv', 'bsb'];
 
   Directory? _dir;
 
-  /// The directory holding installed translation files.
+  /// The directory the app owns the library in.
   Future<Directory> dir() async {
     final existing = _dir;
     if (existing != null) return existing;
     final support = await getApplicationSupportDirectory();
-    return _dir = await Directory('${support.path}/translations')
+    return _dir = await Directory('${support.path}/library')
         .create(recursive: true);
   }
 
-  /// Copies every bundled translation into the support directory, skipping
-  /// ones whose installed copy already matches the asset's content hash.
-  /// Returns the ids that are available afterwards.
+  /// Where the app reads its scripture from.
+  Future<String> libraryPath() async {
+    final dir = await this.dir();
+    return '${dir.path}/library.sqlite';
+  }
+
+  /// Ensure the app-owned library copy is present and matches the bundled
+  /// asset. Copies only when the installed copy is missing or stale.
   Future<List<String>> ensureBundled() async {
-    final dir = await this.dir();
-    final stamps = await _readStamps(dir);
-    final available = <String>[];
-    for (final MapEntry(key: id, value: asset) in bundled.entries) {
-      final bytes = await rootBundle.load(asset);
-      final sha = sha256Hex(bytes);
-      final target = File('${dir.path}/$id.sqlite');
-      if (stamps[id] != sha || !target.existsSync()) {
-        await target.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
-        stamps[id] = sha;
-      }
-      available.add(id);
+    final target = File(await libraryPath());
+    final bundled = await rootBundle.load(bundledLibrary);
+    final bytes = bundled.buffer.asUint8List(
+      bundled.offsetInBytes,
+      bundled.lengthInBytes,
+    );
+    if (target.existsSync() && _sameBytes(target, bytes)) {
+      return const [];
     }
-    await _writeStamps(dir, stamps);
-    return available;
+    await target.writeAsBytes(bytes, flush: true);
+    return const [];
   }
 
-  /// Lists the translation ids installed in the support directory —
-  /// bundled ones after [ensureBundled], downloaded ones as they arrive.
-  Future<List<String>> installed() async {
-    final dir = await this.dir();
-    if (!dir.existsSync()) return const [];
-    return [
-      for (final entity in dir.listSync())
-        if (entity is File && entity.path.endsWith('.sqlite'))
-          entity.uri.pathSegments.last.replaceAll('.sqlite', ''),
-    ];
+  bool _sameBytes(File target, Uint8List bytes) {
+    if (target.lengthSync() != bytes.length) return false;
+    final installed = target.readAsBytesSync();
+    // Byte compare: the copy is only ever a few MB.
+    for (var i = 0; i < bytes.length; i++) {
+      if (installed[i] != bytes[i]) return false;
+    }
+    return true;
   }
 
-  /// The installed stamps — translation id → content hash — the search
-  /// index reconciles against (its staleness enforcement point).
-  Future<Map<String, String>> stamps() async => _readStamps(await dir());
-
-  /// A writable file path in the support directory root — where the
-  /// app-owned `search.sqlite` index lives today.
+  /// A writable file path next to the library — where the FTS index lives.
   Future<String> writablePath(String name) async =>
-      '${(await dir()).parent.path}/$name';
-
-  /// The installed path for [resourceId]; throws when the translation is
-  /// not installed — callers resolve ids through [installed] first.
-  Future<String> pathFor(String resourceId) async {
-    final dir = await this.dir();
-    return '${dir.path}/$resourceId.sqlite';
-  }
-
-  Future<Map<String, String>> _readStamps(Directory dir) async {
-    final file = File('${dir.path}/installed.json');
-    if (!file.existsSync()) return {};
-    try {
-      return (jsonDecode(file.readAsStringSync()) as Map<String, Object?>)
-          .cast<String, String>();
-    } on FormatException {
-      return {};
-    }
-  }
-
-  Future<void> _writeStamps(Directory dir, Map<String, String> stamps) =>
-      File('${dir.path}/installed.json')
-          .writeAsString(jsonEncode(stamps), flush: true);
+      '${(await dir()).path}/$name';
 }
 
-/// The asset bytes' content hash, the version stamp for installed copies.
-String sha256Hex(ByteData bytes) => sha256
-    .convert(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes))
-    .toString();
+/// The asset bytes as a stream, for the tools. Not used by the app.
+Future<Uint8List> loadBundledLibrary() async {
+  final byteData = await rootBundle.load(TranslationStore.bundledLibrary);
+  return byteData.buffer.asUint8List(
+    byteData.offsetInBytes,
+    byteData.lengthInBytes,
+  );
+}

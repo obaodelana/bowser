@@ -13,7 +13,7 @@ raw text
   → PassageSearch (inline rows)        lib/ui/widgets/passage_search.dart
 ```
 
-Every step is asynchronous: the `BibleDB` seam is `Future`-based because the real implementations answer from a database, so the suggester and its provider chain await. Native builds answer through `DriftBibleDB` (sqlite in a background isolate); widget tests and the web get the in-memory `FakeBibleDB`.
+Every step is asynchronous: the `BibleDB` seam is `Future`-based because the real implementations answer from a database, so the suggester and its provider chain await. Native builds answer through the app-owned `LibraryBibleDB` (sqlite in a background isolate); widget tests and the web get the in-memory `FakeBibleDB`.
 
 ## Parsing: `PassageQuery.parse`
 
@@ -77,8 +77,8 @@ Note one known simplification: verse rows carry the translation's own `meta().ti
 `lib/state/shell_state.dart`, in dependency order:
 
 - `activeTranslationIdProvider`: the one translation search targets today (a static `'kjv'`; the toolbar selector will write here).
-- `translationStoreProvider`: installs the bundled canonical files (`assets/translations/kjv.sqlite`, `asv.sqlite`) into the app support directory, hash-stamped so a republished asset re-installs. `translations.dart` is a platform gateway like the drift one: the io arm does the file work, and the web arm is a stub that never runs.
-- `bibleDbForProvider`: a `FutureProvider.family<BibleDB, String>` keyed by `resourceId`. Keep-alive by default in Riverpod 3, so a database opens once per translation and stays open (`ref.onDispose(db.close)`). Native builds call `DriftBibleDB.open(store.pathFor(resourceId))` through the platform gateway `drift_bible_db.dart`; on the web the provider answers `FakeBibleDB` first, so `flutter run -d chrome` stays a working preview.
+- `translationStoreProvider`: carries the bundled-library copy into the support directory, and answers `installedTranslationsProvider` from it (`assets/library.sqlite` — the merged file the app reads).
+- `bibleDbForProvider`: a `FutureProvider.family<BibleDB, String>` keyed by `resourceId`. Native builds answer with `LibraryBibleDB(lib, resourceId)` — one shared connection — wrapped in `CachedBibleDB` so everything reads through the shared `BibleCache`; on the web the provider answers `FakeBibleDB` first, so `flutter run -d chrome` stays a working preview.
 - `activeBibleDbProvider` → `bookIndexProvider` → `suggesterProvider`: the trie and suggester for the active translation.
 - `searchSuggestionsProvider`: a `FutureProvider.autoDispose.family` keyed by the raw query text. Auto-dispose is deliberate, so stale keystrokes drop their in-flight rows instead of landing late.
 
@@ -109,7 +109,7 @@ Suggestion anchors are references only; the page they open resolves through `Bib
 - A known book whose chapter is missing (a partial file) becomes the honest placeholder page, never a throw.
 - Unknown books or resources yield `null`, which means the new-tab state.
 
-The real layer is drift (`lib/data/drift/`): published canonical sqlite files, one per translation. `drift_bible_db.dart` is the platform gateway, so import it and never the arms. The native arm (`drift_bible_db_io.dart`) opens files by path read-only (`PRAGMA query_only`) in a background isolate with migrations disabled: a schema change is a republish, never an on-device migration. The web arm (`drift_bible_db_stub.dart`) exists only so web builds type-check; it throws if ever called, and the provider layer answers the fake before that. `tool/publish_translation.dart` is the only component that knows source schemas; translations are added by publishing, not by teaching the app a format. The Matthew Henry commentary is still a fixture page, not a translation.
+The real layer is one app-owned file, `library.sqlite`, built by `tool/build_library.dart` from published per-translation files (`tool/publish_translation.dart`) and shipped in the app's asset bundle. The native arm reads it through `LibraryBibleDB` against one `Library` connection; the web arm answers the fake. `tool/publish_translation.dart` is the only component that knows source schemas — translations are added by publishing, not by teaching the app a format. The Matthew Henry commentary is still a fixture page, not a translation.
 
 ## What is not implemented
 

@@ -7,8 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/bible_page_store.dart';
 import '../data/book_trie.dart';
 import '../data/bookshelf.dart';
-import '../data/cached_bible_db.dart';
-import '../data/drift/drift_bible_db.dart';
+import '../data/bible_cache.dart';
+import '../data/translation_bible_db.dart';
+import '../data/translation_library.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fake_search_index.dart';
 import '../data/fixtures.dart';
@@ -509,13 +510,13 @@ class ActiveTranslationState extends Notifier<String> {
   @override
   String build() {
     _load();
-    return TranslationStore.bundled.keys.first;
+    return TranslationStore.bundled.first;
   }
 
   Future<void> _load() async {
     try {
       final id = (await ref.read(userPrefsStoreProvider).load())?.translationId;
-      if (id != null && TranslationStore.bundled.containsKey(id)) {
+      if (id != null && TranslationStore.bundled.contains(id)) {
         state = id;
       }
     } catch (_) {
@@ -547,32 +548,48 @@ final activeTranslationIdProvider =
       ActiveTranslationState.new,
     );
 
-/// The installed translations: bundled files copied into the support
-/// directory, hashed against their assets so a republished file re-installs.
+/// The installed translations: the bundled merged library copied into the
+/// support directory. The ids answer immediately (the bundled set is
+/// known) and refine to the library's contents once it opens.
 final translationStoreProvider = FutureProvider<TranslationStore>((ref) async {
   final store = TranslationStore();
   await store.ensureBundled();
   return store;
 });
 
+/// The app-owned library: one file holding every installed scripture text.
+/// Opens (creating when absent) the copy in the support directory. On the
+/// web the real layer is out of scope and the callers get the fake before
+/// they ever reach here.
+final libraryProvider = FutureProvider<TranslationLibrary>((ref) async {
+  // The bundled asset carries the merged library; nothing to merge on open.
+  final store = await ref.watch(translationStoreProvider.future);
+  return openMergedLibrary(await store.libraryPath(), const []);
+});
+
+/// The app-owned library: every content bit of every installed translation,
+/// behind one connection, read through views.
+final bibleCacheProvider = Provider<BibleCache>((ref) => BibleCache());
+
 /// The translation ids the app can read today — the registry the selector
-/// offers. Answers the bundled keys immediately and refines them into the
-/// installed list in the background; when the installer cannot run (widget
-/// tests have no path provider) the bundled keys stand, which the provider
-/// layer already answers for.
+/// offers. Answers the bundled ids immediately and refines them into the
+/// installed list once the library opens; when the library cannot open
+/// (widget tests have no path provider) the bundled ids stand.
 class InstalledTranslations extends Notifier<List<String>> {
   @override
   List<String> build() {
     _refine();
-    return TranslationStore.bundled.keys.toList();
+    return TranslationStore.bundled;
   }
 
   Future<void> _refine() async {
     try {
-      final store = await ref.read(translationStoreProvider.future);
-      final installed = await store.installed();
+      final lib = await ref.read(libraryProvider.future);
+      final installed = (await lib.select(lib.translations).get())
+          .map((row) => row.translationId)
+          .toList();
       if (installed.isEmpty) return;
-      final order = TranslationStore.bundled.keys.toList();
+      final order = TranslationStore.bundled;
       int rankOf(String id) =>
           order.contains(id) ? order.indexOf(id) : order.length;
       state = installed
@@ -581,7 +598,7 @@ class InstalledTranslations extends Notifier<List<String>> {
           return byRank != 0 ? byRank : a.compareTo(b);
         });
     } catch (_) {
-      // No support directory in tests: the bundled keys stand in.
+      // No support directory in tests: the bundled ids stand in.
     }
   }
 }
@@ -602,19 +619,20 @@ final translationTitleForProvider = FutureProvider.family<String, String>((
   return title == null || title.isEmpty ? resourceId.toUpperCase() : title;
 });
 
-/// The [BibleDB] for a translation id, opened once per translation and kept
-/// alive for the session (families are keep-alive by default in Riverpod 3).
-/// On the web the real layer is out of scope and the fake answers instead,
-/// keeping `flutter run -d chrome` a working preview.
+/// The [BibleDB] for a translation id: a view on the library, cached once
+/// per translation in the app-wide content cache (the cache is the budget,
+/// shared across every translation — see [bibleCacheProvider]).
 final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
   ref,
   resourceId,
 ) async {
   if (kIsWeb) return const FakeBibleDB();
-  final store = await ref.watch(translationStoreProvider.future);
-  final db = await DriftBibleDB.open(await store.pathFor(resourceId));
-  ref.onDispose(db.close);
-  return CachedBibleDB(db);
+  final lib = await ref.watch(libraryProvider.future);
+  return CachedBibleDB(
+    TranslationBibleDB(lib, resourceId),
+    resourceId: resourceId,
+    cache: ref.watch(bibleCacheProvider),
+  );
 });
 
 /// The active translation's [BibleDB].
@@ -1092,19 +1110,18 @@ final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
   if (kIsWeb) return FakeSearchIndex();
   try {
     final store = await ref.watch(translationStoreProvider.future);
-    final installed = await store.installed();
+    final lib = await ref.watch(libraryProvider.future);
+    final installed = await lib.select(lib.translations).get();
     if (installed.isEmpty) return null;
-    final stamps = await store.stamps();
+    final libraryPath = await store.libraryPath();
     final sources = <SourceTranslation>[];
-    for (final id in installed) {
-      final db = await ref.watch(bibleDbForProvider(id).future);
-      final language = (await db.meta())['language'] ?? 'eng';
+    for (final row in installed) {
       sources.add(
         SourceTranslation(
-          id: id,
-          path: await store.pathFor(id),
-          contentSha256: stamps[id] ?? '',
-          language: language.isEmpty ? 'eng' : language,
+          id: row.translationId,
+          path: libraryPath,
+          contentSha256: row.contentSha256,
+          language: row.language.isEmpty ? 'eng' : row.language,
         ),
       );
     }
