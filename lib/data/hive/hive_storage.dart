@@ -3,7 +3,7 @@ import 'package:hive/hive.dart';
 /// Box names and compaction strategies for Bowser Hive storage.
 abstract final class BowserHiveBoxes {
   static const favourites = 'bowser_favourites_v1';
-  static const searchHistory = 'bowser_search_history_v1';
+  static const spaceRecords = 'bowser_space_records_v1';
   static const studyLibrary = 'bowser_study_library_v1';
   static const userPrefs = 'bowser_user_prefs_v1';
 }
@@ -16,12 +16,13 @@ Future<Box<dynamic>> openFavouritesBox() => Hive.openBox<dynamic>(
       deleted >= 10 && (total > 0 && deleted / total > 0.2),
 );
 
-/// Opens the search history box with its compaction strategy.
-/// Search history is never deleted or updated individually.
-Future<Box<dynamic>> openSearchHistoryBox() => Hive.openBox<dynamic>(
-  BowserHiveBoxes.searchHistory,
+/// Opens the space records box with its compaction strategy.
+/// Each space's records are rewritten on every visit, so compaction runs
+/// actively to reclaim storage space.
+Future<Box<dynamic>> openSpaceRecordsBox() => Hive.openBox<dynamic>(
+  BowserHiveBoxes.spaceRecords,
   compactionStrategy: (total, deleted) =>
-      deleted >= 50 && (total > 0 && deleted / total > 0.5),
+      deleted >= 10 && (total > 0 && deleted / total > 0.3),
 );
 
 /// Opens the study library box with its compaction strategy.

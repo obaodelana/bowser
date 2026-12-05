@@ -50,12 +50,16 @@ final class SearchEntry {
 
 /// The recency-ranked record of study tabs added by searching. The most
 /// recently accessed entry comes first.
+///
+/// A study space's recents: the suggester ranks these rows first and the
+/// new-tab page lists them at rest. Each space keeps its own — see
+/// `SpaceRecords`.
 final class SearchHistory {
   SearchHistory({List<SearchEntry> entries = const []})
     : entries = List.unmodifiable(entries) {
-    for (final (index, entry) in entries.indexed) {
-      if (entries.indexWhere((other) => other.studyTab == entry.studyTab) !=
-          index) {
+    final seen = <StudyTab>{};
+    for (final entry in entries) {
+      if (!seen.add(entry.studyTab)) {
         throw ArgumentError('Search entries must not repeat a study tab.');
       }
     }
@@ -91,16 +95,4 @@ final class SearchHistory {
         SearchEntry.fromJson(item as Map<dynamic, dynamic>),
     ],
   );
-}
-
-/// The persistence seam for search history.
-abstract interface class SearchHistoryStore {
-  /// Loads the persisted search history, or an empty history.
-  Future<SearchHistory> load();
-
-  /// Persists [history].
-  Future<void> save(SearchHistory history);
-
-  /// Releases store resources.
-  Future<void> close();
 }

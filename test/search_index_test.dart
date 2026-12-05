@@ -21,85 +21,91 @@ void main() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });
 
-  /// A minimal canonical published translation in the app schema. When
-  /// [lightText] differs the content stamp should too — reconciliation
-  /// keys on it.
-  String publish(String id, {String? wordOverride}) {
-    final path = '${temp.path}/$id.sqlite';
-    final existing = File(path);
-    if (existing.existsSync()) existing.deleteSync();
-    final db = sqlite3.open(path);
-    db
-      ..execute('''
+  /// The path every source points at: one library file for the test.
+  String getLibPath() => '${temp.path}/library.sqlite';
+
+  String usfmOf(String bookId) => switch (bookId) {
+    'gen' => 'Gen',
+    'ps' => 'Psa',
+    'rom' => 'Rom',
+    'john' => 'John',
+    _ => 'X',
+  };
+
+  /// A minimal translation written into the shared library, [bump
+  /// bookIds/chapter] builds book rows, and [verses] adds `(bookId,
+  /// chapter, start, end, text)` rows. When [wordOverride] is set, one
+  /// extra verse joins the fixture otherwise. The library file is rewritten
+  /// in place, so calling [publishTest] twice re-installs the translation.
+  String publish(
+    String id, {
+    String? wordOverride,
+    Map<String, int> books = const {'gen': 1},
+    List<(String, int, int, int, String)> verses = const [
+      ('gen', 1, 1, 1, 'In the beginning God created the heaven.'),
+      ('gen', 1, 2, 2, 'And the earth was without form, and void.'),
+      (
+        'gen',
+        1,
+        3,
+        4,
+        'And God said, Let there be light: and there was light.',
+      ),
+    ],
+  }) {
+    final db = sqlite3.open(getLibPath());
+    if (db
+        .select(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name='translations'",
+        )
+        .isEmpty) {
+      db.execute('''
+        CREATE TABLE translations (
+          translation_id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          language TEXT NOT NULL,
+          versification TEXT NOT NULL,
+          license TEXT NOT NULL,
+          build_date TEXT NOT NULL DEFAULT '',
+          content_sha256 TEXT NOT NULL,
+          verse_count INTEGER NOT NULL,
+          file_sha256 TEXT NOT NULL
+        );
         CREATE TABLE books (
-          book_id TEXT PRIMARY KEY, name TEXT NOT NULL,
-          book_order INTEGER NOT NULL, usfm TEXT NOT NULL)
-      ''')
-      ..execute("INSERT INTO books VALUES ('gen', 'Genesis', 1, 'Gen')")
-      ..execute('''
+          translation_id TEXT NOT NULL,
+          book_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          book_order INTEGER NOT NULL,
+          usfm TEXT NOT NULL,
+          PRIMARY KEY (translation_id, book_id)
+        );
         CREATE TABLE verses (
-          book_id TEXT NOT NULL, chapter INTEGER NOT NULL,
-          verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL,
+          translation_id TEXT NOT NULL,
+          book_id TEXT NOT NULL,
+          chapter INTEGER NOT NULL,
+          verse_start INTEGER NOT NULL,
+          verse_end INTEGER NOT NULL,
           body TEXT NOT NULL,
-          PRIMARY KEY (book_id, chapter, verse_start))
-      ''')
-      ..execute(
-        "INSERT INTO verses VALUES "
-        "('gen', 1, 1, 1, 'In the beginning God created the heaven.')",
-      )
-      ..execute(
-        "INSERT INTO verses VALUES "
-        "('gen', 1, 2, 2, 'And the earth was without form, and void.')",
-      )
-      // One span row: verses 3–4 carry a single text.
-      ..execute(
-        "INSERT INTO verses VALUES "
-        "('gen', 1, 3, 4, 'And God said, Let there be light: and there was light.')",
-      );
-    if (wordOverride case final word?) {
-      db.execute("INSERT INTO verses VALUES ('gen', 1, 5, 5, ?)", [
-        'The $word gathered together unto one place.',
+          PRIMARY KEY (translation_id, book_id, chapter, verse_start)
+        );
+      ''');
+    }
+    db.execute('BEGIN');
+    db.execute('DELETE FROM verses WHERE translation_id = ?', [id]);
+    db.execute('DELETE FROM books WHERE translation_id = ?', [id]);
+    db.execute('DELETE FROM translations WHERE translation_id = ?', [id]);
+    for (final MapEntry(:key, :value) in books.entries) {
+      db.execute("INSERT INTO books VALUES (?, ?, ?, ?, ?)", [
+        id,
+        key,
+        key.toUpperCase(),
+        value,
+        usfmOf(key),
       ]);
     }
-    db
-      ..execute(
-        'CREATE TABLE meta (meta_key TEXT PRIMARY KEY, meta_value TEXT NOT NULL)',
-      )
-      ..execute("INSERT INTO meta VALUES ('id', '$id')")
-      ..close();
-    return path;
-  }
-
-  /// A richer translation for the ranking and normalization tests: [books]
-  /// places book ids in canonical order (deliberately not alphabetical),
-  /// [verses] adds rows `(bookId, chapter, start, end, text)`.
-  String publishBooks(
-    String id, {
-    Map<String, int> books = const {'gen': 1},
-    List<(String, int, int, int, String)> verses = const [],
-  }) {
-    final path = '${temp.path}/$id.sqlite';
-    final existing = File(path);
-    if (existing.existsSync()) existing.deleteSync();
-    final db = sqlite3.open(path);
-    db
-      ..execute('''
-        CREATE TABLE books (
-          book_id TEXT PRIMARY KEY, name TEXT NOT NULL,
-          book_order INTEGER NOT NULL, usfm TEXT NOT NULL)
-      ''')
-      ..execute('''
-        CREATE TABLE verses (
-          book_id TEXT NOT NULL, chapter INTEGER NOT NULL,
-          verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL,
-          body TEXT NOT NULL,
-          PRIMARY KEY (book_id, chapter, verse_start))
-      ''');
-    for (final MapEntry(:key, :value) in books.entries) {
-      db.execute("INSERT INTO books VALUES (?, ?, ?, 'X')", [key, key, value]);
-    }
     for (final (bookId, chapter, start, end, text) in verses) {
-      db.execute('INSERT INTO verses VALUES (?, ?, ?, ?, ?)', [
+      db.execute('INSERT INTO verses VALUES (?, ?, ?, ?, ?, ?)', [
+        id,
         bookId,
         chapter,
         start,
@@ -107,13 +113,21 @@ void main() {
         text,
       ]);
     }
-    db
-      ..execute(
-        'CREATE TABLE meta (meta_key TEXT PRIMARY KEY, meta_value TEXT NOT NULL)',
-      )
-      ..execute("INSERT INTO meta VALUES ('id', '$id')")
-      ..close();
-    return path;
+    db.execute(
+      "INSERT INTO translations (translation_id, title, language, "
+      "versification, license, build_date, content_sha256, verse_count, file_sha256) "
+      "VALUES (?, 'Test', 'eng', '', '', '', 'sha-text', ?, 'sha-file')",
+      [id, verses.length],
+    );
+    if (wordOverride case final word?) {
+      db.execute("INSERT INTO verses VALUES (?, 'gen', 1, 5, 5, ?)", [
+        id,
+        'The $word gathered together unto one place.',
+      ]);
+    }
+    db.execute('COMMIT');
+    db.close();
+    return getLibPath();
   }
 
   Future<SearchIndexImpl?> open(
@@ -243,7 +257,7 @@ void main() {
   test(
     'the archaic normalizer unifies KJV forms with modern queries',
     () async {
-      final kjv = publishBooks(
+      final kjv = publish(
         'kjv',
         verses: [
           ('gen', 1, 1, 1, 'Whosoever believeth in him should not perish.'),
@@ -294,7 +308,7 @@ void main() {
   test('ties rank canonically: book order, then chapter, then verse', () async {
     // Book ids sort alphabetically 'gen' < 'zzz', but canonically 'zzz'
     // is the first book — the ranking must follow the file's orders.
-    final kjv = publishBooks(
+    final kjv = publish(
       'kjv',
       books: {'zzz': 1, 'gen': 2},
       verses: [

@@ -4,7 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'data/fixtures.dart';
 import 'data/hive/hive_favourites_store.dart';
-import 'data/hive/hive_search_history_store.dart';
+import 'data/hive/hive_space_records_store.dart';
 import 'data/hive/hive_study_library_store.dart';
 import 'data/hive/hive_user_prefs_store.dart';
 import 'state/shell_state.dart';
@@ -21,7 +21,7 @@ void main() async {
         studyLibraryProvider.overrideWithValue(initialLibrary),
         studyLibraryStoreProvider.overrideWithValue(libraryStore),
         favouritesStoreProvider.overrideWithValue(HiveFavouritesStore()),
-        searchHistoryStoreProvider.overrideWithValue(HiveSearchHistoryStore()),
+        spaceRecordsStoreProvider.overrideWithValue(HiveSpaceRecordsStore()),
         userPrefsStoreProvider.overrideWithValue(HiveUserPrefsStore()),
       ],
       child: const BowserApp(),

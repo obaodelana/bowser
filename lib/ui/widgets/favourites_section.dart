@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -91,7 +89,6 @@ class _FavouriteRow extends ConsumerWidget {
       compact: compact,
       onPressed: () {
         ref.read(studySessionProvider.notifier).openTab(favourite);
-        unawaited(ref.read(searchHistoryProvider.notifier).record(favourite));
       },
     );
   }

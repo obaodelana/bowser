@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/bible_page_store.dart';
 import '../data/book_trie.dart';
 import '../data/bookshelf.dart';
-import '../data/drift/drift_bible_db.dart';
+import '../data/bible_cache.dart';
+import '../data/translation_bible_db.dart';
+import '../data/translation_library.dart';
 import '../data/fake_bible_db.dart';
 import '../data/fake_search_index.dart';
 import '../data/fixtures.dart';
 import '../data/memory_favourites_store.dart';
-import '../data/memory_search_history_store.dart';
+import '../data/memory_space_records_store.dart';
 import '../data/memory_study_library_store.dart';
 import '../data/memory_user_prefs_store.dart';
 import '../data/passage_suggester.dart';
@@ -24,6 +27,8 @@ import '../models/page_store.dart';
 import '../models/search_index.dart';
 import '../models/search_history.dart';
 import '../models/search_suggestion.dart';
+import '../models/space_history.dart';
+import '../models/space_records.dart';
 import '../models/study_library.dart';
 import '../models/study_space.dart';
 import '../models/tab.dart';
@@ -86,6 +91,9 @@ final themeSettingProvider = NotifierProvider<ThemeSettingState, ThemeSetting>(
   ThemeSettingState.new,
 );
 
+/// Which way [StudySession.cycleTab] walks the open tabs.
+enum TabCycleDirection { next, previous }
+
 /// Preview-only session state; it owns the mutable [StudyLibrary] it seeds.
 /// Nothing is written to storage or fetched.
 class StudySession extends Notifier<StudyLibrary> {
@@ -115,12 +123,42 @@ class StudySession extends Notifier<StudyLibrary> {
     return maxNum + 1;
   }
 
+  /// A fresh space id. Random rather than sequential: a space created after
+  /// a deletion can never collide with the id the deleted one still carries
+  /// on disk, and no counter has to be reconstructed from the library.
+  static String _newSpaceId() {
+    final random = Random.secure();
+    final hex = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    return 'space-$hex';
+  }
+
   /// Activates [tabId] within the current space; unknown ids are ignored.
   void selectTab(String? tabId) {
     if (tabId != null && !state.space.tabs.any((tab) => tab.uuid == tabId)) {
       return;
     }
     state.space.selectTab(tabId);
+    _notify();
+  }
+
+  /// Activates the [direction]'s open tab in the current space, wrapping at
+  /// the ends — Ctrl+Tab's walk. With no active tab (the new-tab state) the
+  /// walk starts at the first tab going forward, the last going back. A
+  /// space without tabs is a no-op.
+  void cycleTab(TabCycleDirection direction) {
+    final space = state.space;
+    if (space.tabs.isEmpty) return;
+    final step = direction == TabCycleDirection.next ? 1 : -1;
+    final current = space.tabs.indexWhere(
+      (tab) => tab.uuid == space.activeTabId,
+    );
+    final next = current == -1
+        ? (step > 0 ? 0 : space.tabs.length - 1)
+        : (current + step) % space.tabs.length;
+    space.selectTab(space.tabs[next].uuid);
     _notify();
   }
 
@@ -145,12 +183,16 @@ class StudySession extends Notifier<StudyLibrary> {
   /// open tab navigates *that* tab — the verse is the same page read at a
   /// finer position, so it lands on the tab's back/forward history rather
   /// than a second tab titled like an existing one.
+  ///
+  /// The choice is also written to the space's recents: a reference the
+  /// reader opened is a place they went, wherever the link came from.
   void openTab(StudyTab anchor) {
     final space = state.space;
     if (space.tabs.where((tab) => tab.currentStudyTab == anchor).firstOrNull
         case final exact?) {
       space.selectTab(exact.uuid);
-      _notify();
+      _recordSearch(anchor);
+      _navigate();
       return;
     }
     final anchorLocation = anchor.location;
@@ -174,29 +216,110 @@ class StudySession extends Notifier<StudyLibrary> {
         ..addTab(tab)
         ..selectTab(tab.uuid);
     }
-    _notify();
+    _recordSearch(anchor);
+    _navigate();
   }
 
   /// The search-overlay path: the chosen anchor takes over the active tab
   /// — pushed onto the tab's own history, so the view it replaced stays
   /// navigable — instead of opening a second tab. Without an active tab
   /// it behaves like [openTab]. A choice identical to the current view is
-  /// a no-op: pushing it would duplicate the history's top.
+  /// a no-op: pushing it would duplicate the history's top. Either way the
+  /// choice is recorded in the space's recents.
   void overrideActiveTab(StudyTab anchor) {
     final tab = state.space.activeTab;
     if (tab == null) {
       openTab(anchor);
       return;
     }
+    _recordSearch(anchor);
     if (tab.currentStudyTab == anchor) return;
     tab.push(anchor);
-    _notify();
+    _navigate();
   }
 
   /// Changes which space is shown; unknown ids are ignored.
   void selectSpace(String spaceId) {
     if (!state.spaces.any((space) => space.uuid == spaceId)) return;
     state.selectSpace(spaceId);
+    _notify();
+  }
+
+  /// Creates a study space named [name] and enters it. A blank name is not
+  /// a name: the call is refused, never thrown, and nothing changes.
+  /// Returns the new space's id.
+  String? createSpace(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > studySpaceNameLimit) return null;
+    final space = StudySpace(
+      uuid: _newSpaceId(),
+      name: trimmed,
+      tabs: const [],
+    );
+    state
+      ..addSpace(space)
+      ..selectSpace(space.uuid);
+    _notify();
+    return space.uuid;
+  }
+
+  /// Renames a study space. Unknown ids and blank names are refused.
+  bool renameSpace(String spaceId, String name) {
+    final space = state.spaces
+        .where((candidate) => candidate.uuid == spaceId)
+        .firstOrNull;
+    if (space == null) return false;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > studySpaceNameLimit) return false;
+    space.rename(trimmed);
+    _notify();
+    return true;
+  }
+
+  /// Deletes a study space with everything it owned: its tabs and their
+  /// scroll positions and panels, its visit log and its recents. The
+  /// library always keeps a space, so the last one cannot go.
+  bool deleteSpace(String spaceId) {
+    final space = state.spaces
+        .where((candidate) => candidate.uuid == spaceId)
+        .firstOrNull;
+    if (space == null || state.spaces.length == 1) return false;
+    for (final tab in space.tabs) {
+      ref.read(readingPositionsProvider).forget(tab.uuid);
+      ref.read(tabPanelProvider.notifier).forget(tab.uuid);
+    }
+    state.removeSpace(spaceId);
+    ref.read(spaceRecordsProvider.notifier).forget(spaceId);
+    _notify();
+    return true;
+  }
+
+  /// Records the anchor now on screen in the active space's visit log.
+  ///
+  /// The space's own record of where the reader has been, kept beside the
+  /// tab's back/forward stack rather than inside it: the stack is per tab
+  /// and dies with the tab, this survives. Both are written by the same
+  /// navigation, so they cannot drift apart.
+  void _recordVisit() {
+    final space = state.space;
+    final anchor = space.activeTab?.currentStudyTab;
+    if (anchor == null) return;
+    ref.read(spaceRecordsProvider.notifier).recordVisit(anchor);
+  }
+
+  /// Notes that [anchor] was reached through search in the active space's
+  /// recents. Fire-and-forget: tidying a verse reference to its chapter
+  /// needs the book's display name, which loads asynchronously.
+  void _recordSearch(StudyTab anchor) {
+    unawaited(ref.read(spaceRecordsProvider.notifier).recordSearch(anchor));
+  }
+
+  /// Commits a navigation: the visit log, the rebuild, and the save.
+  /// Mutations that do not move the reader — a rename, a space switch's
+  /// bookkeeping — end at [_notify] alone: they are not places the reader
+  /// went.
+  void _navigate() {
+    _recordVisit();
     _notify();
   }
 
@@ -242,7 +365,7 @@ class StudySession extends Notifier<StudyLibrary> {
       return; // unknown translation: nothing to re-anchor into
     }
     tab.push(reanchored);
-    _notify();
+    _navigate();
   }
 
   /// Walks the active tab one chapter along [delta] — minus one for the
@@ -284,7 +407,7 @@ class StudySession extends Notifier<StudyLibrary> {
         location: Location(bookId: target.$1, chapter: target.$2),
       ),
     );
-    _notify();
+    _navigate();
   }
 
   /// Steps the active tab's verse along [delta] — minus one for the panel's
@@ -331,7 +454,7 @@ class StudySession extends Notifier<StudyLibrary> {
         ),
       ),
     );
-    _notify();
+    _navigate();
   }
 
   /// Steps the active tab one anchor back through its own history. No-op
@@ -349,7 +472,7 @@ class StudySession extends Notifier<StudyLibrary> {
     } else {
       tab.forward();
     }
-    _notify();
+    _navigate();
   }
 
   /// Mutations are in place on the mutable library, so listeners must be
@@ -387,13 +510,13 @@ class ActiveTranslationState extends Notifier<String> {
   @override
   String build() {
     _load();
-    return TranslationStore.bundled.keys.first;
+    return TranslationStore.bundled.first;
   }
 
   Future<void> _load() async {
     try {
       final id = (await ref.read(userPrefsStoreProvider).load())?.translationId;
-      if (id != null && TranslationStore.bundled.containsKey(id)) {
+      if (id != null && TranslationStore.bundled.contains(id)) {
         state = id;
       }
     } catch (_) {
@@ -425,32 +548,48 @@ final activeTranslationIdProvider =
       ActiveTranslationState.new,
     );
 
-/// The installed translations: bundled files copied into the support
-/// directory, hashed against their assets so a republished file re-installs.
+/// The installed translations: the bundled merged library copied into the
+/// support directory. The ids answer immediately (the bundled set is
+/// known) and refine to the library's contents once it opens.
 final translationStoreProvider = FutureProvider<TranslationStore>((ref) async {
   final store = TranslationStore();
   await store.ensureBundled();
   return store;
 });
 
+/// The app-owned library: one file holding every installed scripture text.
+/// Opens (creating when absent) the copy in the support directory. On the
+/// web the real layer is out of scope and the callers get the fake before
+/// they ever reach here.
+final libraryProvider = FutureProvider<TranslationLibrary>((ref) async {
+  // The bundled asset carries the merged library; nothing to merge on open.
+  final store = await ref.watch(translationStoreProvider.future);
+  return openMergedLibrary(await store.libraryPath(), const []);
+});
+
+/// The app-owned library: every content bit of every installed translation,
+/// behind one connection, read through views.
+final bibleCacheProvider = Provider<BibleCache>((ref) => BibleCache());
+
 /// The translation ids the app can read today — the registry the selector
-/// offers. Answers the bundled keys immediately and refines them into the
-/// installed list in the background; when the installer cannot run (widget
-/// tests have no path provider) the bundled keys stand, which the provider
-/// layer already answers for.
+/// offers. Answers the bundled ids immediately and refines them into the
+/// installed list once the library opens; when the library cannot open
+/// (widget tests have no path provider) the bundled ids stand.
 class InstalledTranslations extends Notifier<List<String>> {
   @override
   List<String> build() {
     _refine();
-    return TranslationStore.bundled.keys.toList();
+    return TranslationStore.bundled;
   }
 
   Future<void> _refine() async {
     try {
-      final store = await ref.read(translationStoreProvider.future);
-      final installed = await store.installed();
+      final lib = await ref.read(libraryProvider.future);
+      final installed = (await lib.select(lib.translations).get())
+          .map((row) => row.translationId)
+          .toList();
       if (installed.isEmpty) return;
-      final order = TranslationStore.bundled.keys.toList();
+      final order = TranslationStore.bundled;
       int rankOf(String id) =>
           order.contains(id) ? order.indexOf(id) : order.length;
       state = installed
@@ -459,7 +598,7 @@ class InstalledTranslations extends Notifier<List<String>> {
           return byRank != 0 ? byRank : a.compareTo(b);
         });
     } catch (_) {
-      // No support directory in tests: the bundled keys stand in.
+      // No support directory in tests: the bundled ids stand in.
     }
   }
 }
@@ -480,19 +619,20 @@ final translationTitleForProvider = FutureProvider.family<String, String>((
   return title == null || title.isEmpty ? resourceId.toUpperCase() : title;
 });
 
-/// The [BibleDB] for a translation id, opened once per translation and kept
-/// alive for the session (families are keep-alive by default in Riverpod 3).
-/// On the web the real layer is out of scope and the fake answers instead,
-/// keeping `flutter run -d chrome` a working preview.
+/// The [BibleDB] for a translation id: a view on the library, cached once
+/// per translation in the app-wide content cache (the cache is the budget,
+/// shared across every translation — see [bibleCacheProvider]).
 final bibleDbForProvider = FutureProvider.family<BibleDB, String>((
   ref,
   resourceId,
 ) async {
   if (kIsWeb) return const FakeBibleDB();
-  final store = await ref.watch(translationStoreProvider.future);
-  final db = await DriftBibleDB.open(await store.pathFor(resourceId));
-  ref.onDispose(db.close);
-  return db;
+  final lib = await ref.watch(libraryProvider.future);
+  return CachedBibleDB(
+    TranslationBibleDB(lib, resourceId),
+    resourceId: resourceId,
+    cache: ref.watch(bibleCacheProvider),
+  );
 });
 
 /// The active translation's [BibleDB].
@@ -540,56 +680,181 @@ final suggesterProvider = FutureProvider<PassageSuggester>((ref) async {
   );
 });
 
-/// The persistence seam for search history. Plugs in here; state only speaks
-/// the interface. Override in tests to isolate.
-final searchHistoryStoreProvider = Provider<SearchHistoryStore>(
-  (ref) => MemorySearchHistoryStore(),
+/// The persistence seam for what a study space remembers — its visit log
+/// and its recents, one key per space. Plugs in here; state only speaks the
+/// interface. Override in tests to isolate.
+final spaceRecordsStoreProvider = Provider<SpaceRecordsStore>(
+  (ref) => MemorySpaceRecordsStore(),
 );
 
-/// The record of study tabs surfaced by search. Verse-level searches open their
-/// verse but are recorded at chapter granularity: history tracks chapters, never verses.
-class SearchHistoryState extends Notifier<SearchHistory> {
+/// What every study space remembers, keyed by space id: where the reader
+/// has been and what they searched for. A space is a world of its own, so
+/// neither log crosses into another space.
+class SpaceRecordsState extends Notifier<Map<String, SpaceRecords>> {
+  /// Spaces deleted while a load or search was still in flight. Nothing
+  /// may write their memory back after they are gone.
+  final _forgotten = <String>{};
+
   @override
-  SearchHistory build() {
+  Map<String, SpaceRecords> build() {
     _load();
-    return SearchHistory();
+    return const {};
   }
 
   Future<void> _load() async {
     try {
-      final history = await ref.read(searchHistoryStoreProvider).load();
-      if (history.entries.isNotEmpty) {
-        state = history;
-      }
+      final loaded = await ref.read(spaceRecordsStoreProvider).load();
+      if (loaded.isEmpty) return;
+      // A visit recorded while the load was in flight wins over the file.
+      state = {
+        for (final spaceId in {...loaded.keys, ...state.keys})
+          if (!_forgotten.contains(spaceId))
+            spaceId: _merge(loaded[spaceId], state[spaceId]),
+      };
     } catch (_) {
-      // Degrades gracefully to an empty history on read failure.
+      // Degrades gracefully to no memory at all on read failure.
     }
   }
 
-  Future<void> record(StudyTab anchor) async {
+  /// The loaded records, with what was recorded in the meantime kept in
+  /// front of them.
+  SpaceRecords _merge(SpaceRecords? loaded, SpaceRecords? current) {
+    if (loaded == null) return current!;
+    if (current == null) return loaded;
+    return SpaceRecords(
+      visits: SpaceHistory(
+        entries: _mergeEntries(
+          loaded.visits.entries,
+          current.visits.entries,
+          (entry) => entry.studyTab,
+        ),
+      ),
+      recents: SearchHistory(
+        entries: _mergeEntries(
+          loaded.recents.entries,
+          current.recents.entries,
+          (entry) => entry.studyTab,
+        ),
+      ),
+    );
+  }
+
+  /// The current entries first, then the loaded ones that are not among
+  /// them.
+  List<E> _mergeEntries<E>(
+    List<E> loaded,
+    List<E> current,
+    StudyTab Function(E) anchorOf,
+  ) => [
+    ...current,
+    for (final entry in loaded)
+      if (!current.any((other) => anchorOf(other) == anchorOf(entry))) entry,
+  ];
+
+  /// Records a visit to [anchor] in the active space's visit log — the
+  /// space's own record of where the reader has been, beside the tab's
+  /// back/forward stack rather than inside it.
+  void recordVisit(StudyTab anchor) {
+    final spaceId = ref.read(activeSpaceIdProvider);
+    final records = state[spaceId] ?? SpaceRecords();
+    _write(
+      spaceId,
+      SpaceRecords(
+        visits: records.visits.record(anchor, DateTime.now()),
+        recents: records.recents,
+      ),
+    );
+  }
+
+  /// Records a search hit in the active space's recents. Verse-level
+  /// searches are recorded at chapter granularity: recents track chapters,
+  /// never verses.
+  Future<void> recordSearch(StudyTab anchor) async {
     if (anchor.kind != StudyTabKind.bible) return;
     final location = anchor.location;
     if (location == null) return;
-    final book = (await ref.read(bookIndexProvider.future))
-        .byId(location.bookId);
-    if (book == null) return;
-    state = state.record(
-      StudyTab(
-        title:
-            '${book.name} ${location.chapter} '
-            '${anchor.resourceId.toUpperCase()}',
-        kind: anchor.kind,
-        resourceId: anchor.resourceId,
-        location: Location(bookId: location.bookId, chapter: location.chapter),
+    // The space the search happened in, captured before the book name
+    // loads: switching spaces mid-load must not file the hit elsewhere.
+    final spaceId = ref.read(activeSpaceIdProvider);
+    final Book? book;
+    try {
+      book = (await ref.read(bookIndexProvider.future)).byId(location.bookId);
+    } catch (_) {
+      // No catalog — or the container is already gone. Recents are
+      // best-effort: a missed hit never costs the reader the page.
+      return;
+    }
+    if (!ref.mounted || book == null || _forgotten.contains(spaceId)) return;
+    final records = state[spaceId] ?? SpaceRecords();
+    _write(
+      spaceId,
+      SpaceRecords(
+        visits: records.visits,
+        recents: records.recents.record(
+          StudyTab(
+            title:
+                '${book.name} ${location.chapter} '
+                '${anchor.resourceId.toUpperCase()}',
+            kind: anchor.kind,
+            resourceId: anchor.resourceId,
+            location: Location(
+              bookId: location.bookId,
+              chapter: location.chapter,
+            ),
+          ),
+          DateTime.now(),
+        ),
       ),
-      DateTime.now(),
     );
-    unawaited(ref.read(searchHistoryStoreProvider).save(state));
+  }
+
+  /// Drops a space's memory — the space is gone.
+  void forget(String spaceId) {
+    _forgotten.add(spaceId);
+    if (state.containsKey(spaceId)) {
+      state = {
+        for (final entry in state.entries)
+          if (entry.key != spaceId) entry.key: entry.value,
+      };
+    }
+    unawaited(ref.read(spaceRecordsStoreProvider).delete(spaceId));
+  }
+
+  void _write(String spaceId, SpaceRecords records) {
+    if (_forgotten.contains(spaceId)) return;
+    state = {...state, spaceId: records};
+    unawaited(ref.read(spaceRecordsStoreProvider).save(spaceId, records));
   }
 }
 
-final searchHistoryProvider =
-    NotifierProvider<SearchHistoryState, SearchHistory>(SearchHistoryState.new);
+final spaceRecordsProvider =
+    NotifierProvider<SpaceRecordsState, Map<String, SpaceRecords>>(
+      SpaceRecordsState.new,
+    );
+
+/// The active space's visit log.
+final activeSpaceVisitsProvider = Provider<SpaceHistory>((ref) {
+  final spaceId = ref.watch(activeSpaceIdProvider);
+  return ref.watch(
+    spaceRecordsProvider.select(
+      (records) => records[spaceId]?.visits ?? _emptyVisits,
+    ),
+  );
+});
+
+/// The active space's search recents — the rows the suggester ranks first
+/// and the new-tab page lists at rest.
+final activeSpaceRecentsProvider = Provider<SearchHistory>((ref) {
+  final spaceId = ref.watch(activeSpaceIdProvider);
+  return ref.watch(
+    spaceRecordsProvider.select(
+      (records) => records[spaceId]?.recents ?? _emptyRecents,
+    ),
+  );
+});
+
+final _emptyVisits = SpaceHistory();
+final _emptyRecents = SearchHistory();
 
 /// The persistence seam for favourites — the store implementations (in
 /// memory today, Hive-backed later) plug in here; state only speaks the
@@ -811,7 +1076,7 @@ final versesAcrossTranslationsProvider =
 final searchSuggestionsProvider = FutureProvider.autoDispose
     .family<List<SearchSuggestion>, String>((ref, query) async {
       final passage = await (await ref.watch(suggesterProvider.future))
-          .suggest(query, history: ref.watch(searchHistoryProvider));
+          .suggest(query, history: ref.watch(activeSpaceRecentsProvider));
       if (query.trim().isEmpty) return passage;
 
       final hasReferences = passage.any((row) => row.anchor != null);
@@ -845,19 +1110,18 @@ final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
   if (kIsWeb) return FakeSearchIndex();
   try {
     final store = await ref.watch(translationStoreProvider.future);
-    final installed = await store.installed();
+    final lib = await ref.watch(libraryProvider.future);
+    final installed = await lib.select(lib.translations).get();
     if (installed.isEmpty) return null;
-    final stamps = await store.stamps();
+    final libraryPath = await store.libraryPath();
     final sources = <SourceTranslation>[];
-    for (final id in installed) {
-      final db = await ref.watch(bibleDbForProvider(id).future);
-      final language = (await db.meta())['language'] ?? 'eng';
+    for (final row in installed) {
       sources.add(
         SourceTranslation(
-          id: id,
-          path: await store.pathFor(id),
-          contentSha256: stamps[id] ?? '',
-          language: language.isEmpty ? 'eng' : language,
+          id: row.translationId,
+          path: libraryPath,
+          contentSha256: row.contentSha256,
+          language: row.language.isEmpty ? 'eng' : row.language,
         ),
       );
     }
@@ -985,23 +1249,41 @@ final verseHitsProvider = FutureProvider.autoDispose
       return rows;
     });
 
-/// The new-tab page's stored query: what the search field held when the
-/// user last left the page. Returning to the new-tab page restores the
-/// query and its results instead of a fresh empty field — recents and
-/// favourites only show once the field is cleared. Session-scoped
-/// in-memory state, written by the search field as the user types.
-class NewTabQueryState extends Notifier<String> {
+/// The new-tab page's stored query, per study space: what the search field
+/// held when the reader last left that space's page. Returning to the page
+/// restores the query and its results instead of a fresh empty field —
+/// recents and favourites only show once the field is cleared. A space
+/// keeps its own draft: the page belongs to the space, query and all.
+/// Session-scoped in-memory state, written by the search field as the user
+/// types.
+class NewTabQueryState extends Notifier<Map<String, String>> {
   @override
-  String build() => '';
+  Map<String, String> build() => const {};
 
-  void set(String query) {
-    if (query == state) return;
-    state = query;
+  void set(String spaceId, String query) {
+    if (state[spaceId] == query) return;
+    state = {...state, spaceId: query};
   }
 }
 
-final newTabQueryProvider = NotifierProvider<NewTabQueryState, String>(
-  NewTabQueryState.new,
+final newTabQueryProvider =
+    NotifierProvider<NewTabQueryState, Map<String, String>>(
+      NewTabQueryState.new,
+    );
+
+/// The active space's stored new-tab query.
+final activeNewTabQueryProvider = Provider<String>((ref) {
+  final spaceId = ref.watch(activeSpaceIdProvider);
+  return ref.watch(
+    newTabQueryProvider.select((queries) => queries[spaceId] ?? ''),
+  );
+});
+
+/// The active space's id.
+final activeSpaceIdProvider = Provider<String>(
+  (ref) => ref.watch(
+    studySessionProvider.select((library) => library.activeSpaceId),
+  ),
 );
 
 final activeSpaceProvider = Provider<StudySpace>(
@@ -1032,15 +1314,15 @@ final activePanelProvider = Provider<RightPanelRequest?>((ref) {
 /// How many verses the chapter of [key] — a (translation, book, chapter)
 /// triple — carries, in that translation. Zero when the translation
 /// answers nothing; the panel's verse arrows grey past the real bounds.
-final verseCountProvider = FutureProvider.family<int, (String, String, int)>((
-  ref,
-  key,
-) async {
-  final (resourceId, bookId, chapter) = key;
-  final db = await ref.watch(bibleDbForProvider(resourceId).future);
-  final verses = await db.verses(bookId, chapter);
-  return verses.fold<int>(0, (max, verse) => verse > max ? verse : max);
-});
+/// AutoDispose: the wrapped db's LRU layer serves repeats, so retention
+/// here would only accumulate entries for anchors no panel shows.
+final verseCountProvider = FutureProvider.autoDispose
+    .family<int, (String, String, int)>((ref, key) async {
+      final (resourceId, bookId, chapter) = key;
+      final db = await ref.watch(bibleDbForProvider(resourceId).future);
+      final verses = await db.verses(bookId, chapter);
+      return verses.fold<int>(0, (max, verse) => verse > max ? verse : max);
+    });
 
 /// The chapter destinations around the active tab's anchor: where the
 /// reading view's arrows lead, and whether they lead anywhere. Nulls mark
@@ -1132,21 +1414,20 @@ final pageProvider = FutureProvider<TabPage?>((ref) async {
   return ref.watch(pageStoreProvider).pageFor(anchor);
 });
 
-/// Resolves and caches a single-line verse excerpt for a sidebar tab's
-/// current anchor. Keep-alive by default in Riverpod 3, so each distinct
-/// [StudyTab] value is fetched from [pageStoreProvider] once and cached.
-final tabExcerptProvider = FutureProvider.family<String?, StudyTab>((
-  ref,
-  anchor,
-) async {
-  final page = await ref.watch(pageStoreProvider).pageFor(anchor);
-  if (page == null || page.passages.isEmpty) return null;
-  final verse = anchor.location?.verse ?? 1;
-  final passage =
-      page.passages
-          .where((p) => p.start <= verse && verse <= p.end)
-          .firstOrNull ??
-      page.passages.first;
-  final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return text.isEmpty ? null : text;
-});
+/// Resolves a single-line verse excerpt for a sidebar tab's current anchor.
+/// AutoDispose, keyed by anchor: the wrapped db's LRU layer serves repeats,
+/// so entries need not outlive the tabs watching them.
+final tabExcerptProvider = FutureProvider.autoDispose.family<String?, StudyTab>(
+  (ref, anchor) async {
+    final page = await ref.watch(pageStoreProvider).pageFor(anchor);
+    if (page == null || page.passages.isEmpty) return null;
+    final verse = anchor.location?.verse ?? 1;
+    final passage =
+        page.passages
+            .where((p) => p.start <= verse && verse <= p.end)
+            .firstOrNull ??
+        page.passages.first;
+    final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return text.isEmpty ? null : text;
+  },
+);

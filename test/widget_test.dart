@@ -1222,6 +1222,96 @@ void main() {
     },
   );
 
+  testWidgets('Ctrl+Tab cycles tabs and Cmd/Ctrl+W closes the active one', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await _searchAndOpen(tester, 'john 1');
+    await _tapNewTab(tester);
+    await _searchAndOpen(tester, 'psalm 23');
+    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+
+    // Ctrl+Tab walks in opening order and wraps: Psalms 23 → John 1.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(find.text('John 1 KJV'), findsNWidgets(2));
+
+    // Still holding Ctrl, Shift+Tab walks back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+
+    // Cmd+W closes the active tab, focusing its left neighbor.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23 KJV'), findsNothing);
+    expect(find.text('John 1 KJV'), findsNWidgets(2));
+
+    // Ctrl+W closes the last tab, returning to the new-tab page; with no
+    // tab left the shortcut falls through (the browser's to handle).
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('John 1 KJV'), findsNothing);
+    expect(find.text('Go to a passage or search your books'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('arrows walk chapters sideways and verses up and down', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+
+    await _searchAndOpen(tester, 'psalm 23');
+    // The search field unmounts with the new-tab page, so the reading page
+    // owns the arrows.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 24 KJV'), findsNWidgets(2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+
+    // Up/down walk the tab's verse within the chapter, mirrored by the
+    // panel's verse view.
+    await tester.tap(find.byTooltip('Open panel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23:1'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23:2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23:1'), findsOneWidget);
+    // The bound is the greyed extreme: no wrap, no error.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23:1'), findsOneWidget);
+
+    // An open search overlay owns the arrows (the caret, the suggestion
+    // list) — the page underneath must not step.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('theme toggle cycles and study-space previews work', (
     tester,
   ) async {

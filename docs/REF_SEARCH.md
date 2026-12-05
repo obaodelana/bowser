@@ -13,7 +13,7 @@ raw text
   → PassageSearch (inline rows)        lib/ui/widgets/passage_search.dart
 ```
 
-Every step is asynchronous: the `BibleDB` seam is `Future`-based because the real implementations answer from a database, so the suggester and its provider chain await. Native builds answer through `DriftBibleDB` (sqlite in a background isolate); widget tests and the web get the in-memory `FakeBibleDB`.
+Every step is asynchronous: the `BibleDB` seam is `Future`-based because the real implementations answer from a database, so the suggester and its provider chain await. Native builds answer through the app-owned `LibraryBibleDB` (sqlite in a background isolate); widget tests and the web get the in-memory `FakeBibleDB`.
 
 ## Parsing: `PassageQuery.parse`
 
@@ -77,8 +77,8 @@ Note one known simplification: verse rows carry the translation's own `meta().ti
 `lib/state/shell_state.dart`, in dependency order:
 
 - `activeTranslationIdProvider`: the one translation search targets today (a static `'kjv'`; the toolbar selector will write here).
-- `translationStoreProvider`: installs the bundled canonical files (`assets/translations/kjv.sqlite`, `asv.sqlite`) into the app support directory, hash-stamped so a republished asset re-installs. `translations.dart` is a platform gateway like the drift one: the io arm does the file work, and the web arm is a stub that never runs.
-- `bibleDbForProvider`: a `FutureProvider.family<BibleDB, String>` keyed by `resourceId`. Keep-alive by default in Riverpod 3, so a database opens once per translation and stays open (`ref.onDispose(db.close)`). Native builds call `DriftBibleDB.open(store.pathFor(resourceId))` through the platform gateway `drift_bible_db.dart`; on the web the provider answers `FakeBibleDB` first, so `flutter run -d chrome` stays a working preview.
+- `translationStoreProvider`: carries the bundled-library copy into the support directory, and answers `installedTranslationsProvider` from it (`assets/library.sqlite` — the merged file the app reads).
+- `bibleDbForProvider`: a `FutureProvider.family<BibleDB, String>` keyed by `resourceId`. Native builds answer with `LibraryBibleDB(lib, resourceId)` — one shared connection — wrapped in `CachedBibleDB` so everything reads through the shared `BibleCache`; on the web the provider answers `FakeBibleDB` first, so `flutter run -d chrome` stays a working preview.
 - `activeBibleDbProvider` → `bookIndexProvider` → `suggesterProvider`: the trie and suggester for the active translation.
 - `searchSuggestionsProvider`: a `FutureProvider.autoDispose.family` keyed by the raw query text. Auto-dispose is deliberate, so stale keystrokes drop their in-flight rows instead of landing late.
 
@@ -91,7 +91,7 @@ Note one known simplification: verse rows carry the translation's own `meta().ti
 
 Behavior contract:
 
-- Enter opens the highlighted selectable row, and click opens the clicked row. Both call `studySessionProvider.notifier.openTab(anchor)` and then `searchHistoryProvider.notifier.record(anchor)` (fire-and-forget).
+- Enter opens the highlighted selectable row, and click opens the clicked row. Both call `studySessionProvider.notifier.openTab(anchor)`; the session records the recents itself (fire-and-forget), so opening a tab and recording where it came from cannot drift apart. The recents belong to the study space the search happened in.
 - A no-match Enter is a no-op: bad spellings never become tabs.
 - Escape just unfocuses; the rows stay, because the page owns them.
 - While rows are loading, nothing flashes: the widget watches the suggestion future with `.unwrapPrevious()` and only shows the page's `emptyHint` fallback once the query has resolved with nothing selectable.
@@ -109,11 +109,11 @@ Suggestion anchors are references only; the page they open resolves through `Bib
 - A known book whose chapter is missing (a partial file) becomes the honest placeholder page, never a throw.
 - Unknown books or resources yield `null`, which means the new-tab state.
 
-The real layer is drift (`lib/data/drift/`): published canonical sqlite files, one per translation. `drift_bible_db.dart` is the platform gateway, so import it and never the arms. The native arm (`drift_bible_db_io.dart`) opens files by path read-only (`PRAGMA query_only`) in a background isolate with migrations disabled: a schema change is a republish, never an on-device migration. The web arm (`drift_bible_db_stub.dart`) exists only so web builds type-check; it throws if ever called, and the provider layer answers the fake before that. `tool/publish_translation.dart` is the only component that knows source schemas; translations are added by publishing, not by teaching the app a format. The Matthew Henry commentary is still a fixture page, not a translation.
+The real layer is one app-owned file, `library.sqlite`, built by `tool/build_library.dart` from published per-translation files (`tool/publish_translation.dart`) and shipped in the app's asset bundle. The native arm reads it through `LibraryBibleDB` against one `Library` connection; the web arm answers the fake. `tool/publish_translation.dart` is the only component that knows source schemas — translations are added by publishing, not by teaching the app a format. The Matthew Henry commentary is still a fixture page, not a translation.
 
 ## What is not implemented
 
-- Split view, reading preferences, tab editing, and study-space creation.
+- Split view, reading preferences, and tab editing. Study-space creation, renaming and deletion are implemented; the per-space **history page** is not — the visit log behind it is recorded and persisted, the page is not built.
 
 ## What the tests pin
 
@@ -121,7 +121,7 @@ The real layer is drift (`lib/data/drift/`): published canonical sqlite files, o
 - `test/fts_query_test.dart`: token extraction, plain-mode prefix query compilation, and naive snippet formatting.
 - `test/verse_normalizer_test.dart`: the archaic-English normalizer's golden behavior (the irregular dictionary, the `-eth`/`-est` strip guards, the documented residue); the cross-form unification itself runs end-to-end against real Porter in `search_index_test.dart`.
 - `test/search_index_test.dart`: on-device SQLite FTS5 index lifecycle (reconciliation, stamp deltas, contentless deletes, tokenizer and normalizer identity switching, legacy-schema recreation), archaic unification (`'believe'` finds `believeth`), and the canonical ranking (`bm25`, then book order, chapter, verse).
-- `test/hive_persistence_test.dart`: Hive-backed storage for tabs, study spaces, search history, and favourites with custom compaction.
+- `test/hive_persistence_test.dart`: Hive-backed storage for tabs, study spaces, the per-space recents and visit logs, and favourites with custom compaction.
 - `test/search_suggestions_test.dart`: every stage, meaning recents, level-based book rows (`'gen'`, `'jo'` with the John-epistles reality), prefix caps (`hasLength(10)` on `'genesis 2'`, `'psalms 2'`, `'psalms 119:1'`), bound hints, misspellings, and history ranking with dedupe.
 - `test/widget_test.dart`: the UI contract, meaning Enter and click both open, short prefixes render every book, bad spellings open nothing, recents show with counts, live translation switching, and keyword verse searches.
 - `test/book_trie_test.dart`: the catalog completion rules (see `docs/TRIE.md`).

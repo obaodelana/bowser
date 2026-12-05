@@ -27,9 +27,22 @@ class StudySidebar extends ConsumerWidget {
     onAfterNavigate?.call();
   }
 
-  void _openSpace(WidgetRef ref, int index) {
-    final spaceId = ref.read(studySessionProvider).spaces[index].uuid;
+  void _openSpace(WidgetRef ref, String spaceId) {
     ref.read(studySessionProvider.notifier).selectSpace(spaceId);
+    onAfterNavigate?.call();
+  }
+
+  void _createSpace(WidgetRef ref, String name) {
+    ref.read(studySessionProvider.notifier).createSpace(name);
+    onAfterNavigate?.call();
+  }
+
+  void _renameSpace(WidgetRef ref, String spaceId, String name) {
+    ref.read(studySessionProvider.notifier).renameSpace(spaceId, name);
+  }
+
+  void _deleteSpace(WidgetRef ref, String spaceId) {
+    ref.read(studySessionProvider.notifier).deleteSpace(spaceId);
     onAfterNavigate?.call();
   }
 
@@ -38,9 +51,6 @@ class StudySidebar extends ConsumerWidget {
     final p = ShadTheme.of(context).colorScheme;
     final session = ref.watch(studySessionProvider);
     final space = session.space;
-    final selectedIndex = session.spaces.indexWhere(
-      (candidate) => candidate.uuid == session.activeSpaceId,
-    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.sidebar,
@@ -138,8 +148,11 @@ class StudySidebar extends ConsumerWidget {
               child: StudySpaceSwitcher(
                 compact: compact,
                 spaces: session.spaces,
-                selectedIndex: selectedIndex,
-                onSelected: (index) => _openSpace(ref, index),
+                selectedSpaceId: session.activeSpaceId,
+                onSelected: (spaceId) => _openSpace(ref, spaceId),
+                onCreate: (name) => _createSpace(ref, name),
+                onRename: (spaceId, name) => _renameSpace(ref, spaceId, name),
+                onDelete: (spaceId) => _deleteSpace(ref, spaceId),
               ),
             ),
           ],

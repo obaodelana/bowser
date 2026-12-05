@@ -2,6 +2,7 @@ import 'package:bowser/data/bible_page_store.dart';
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fixtures.dart';
 import 'package:bowser/models/search_history.dart';
+import 'package:bowser/models/space_history.dart';
 import 'package:bowser/models/study_library.dart';
 import 'package:bowser/models/study_space.dart';
 import 'package:bowser/models/tab.dart';
@@ -353,5 +354,106 @@ void main() {
       johnTab,
       commentaryTab,
     ]);
+  });
+
+  test('a space renames itself, but never to nothing', () {
+    final space = StudySpace(uuid: 'space', name: 'Study', tabs: []);
+    space.rename('  Plain name  ');
+    expect(space.name, 'Plain name', reason: 'the name is trimmed');
+
+    expect(() => space.rename('   '), throwsArgumentError);
+    expect(
+      () => space.rename('x' * (studySpaceNameLimit + 1)),
+      throwsArgumentError,
+    );
+    expect(
+      space.name,
+      'Plain name',
+      reason: 'a refused rename changes nothing',
+    );
+  });
+
+  test('a library adds and removes spaces', () {
+    final library = StudyLibrary(
+      spaces: [StudySpace(uuid: 'a', name: 'A', tabs: [])],
+      activeSpaceId: 'a',
+    );
+
+    library.addSpace(StudySpace(uuid: 'b', name: 'B', tabs: []));
+    expect(library.spaces.map((space) => space.uuid), ['a', 'b']);
+    expect(library.activeSpaceId, 'a', reason: 'adding does not switch');
+
+    expect(
+      () => library.addSpace(StudySpace(uuid: 'b', name: 'B', tabs: [])),
+      throwsArgumentError,
+      reason: 'a space id is unique in the library',
+    );
+
+    // Removing the active space hands the view to its right neighbor.
+    library.selectSpace('b');
+    library.removeSpace('b');
+    expect(library.spaces.map((space) => space.uuid), ['a']);
+    expect(library.activeSpaceId, 'a');
+
+    expect(
+      () => library.removeSpace('missing'),
+      throwsArgumentError,
+      reason: 'an unknown space cannot be removed',
+    );
+    expect(
+      () => library.removeSpace('a'),
+      throwsArgumentError,
+      reason: 'the library keeps at least one space',
+    );
+  });
+
+  test('a space history records visits, most recent first', () {
+    final first = DateTime(2026, 1, 1, 9);
+    final second = DateTime(2026, 1, 2, 9);
+    var history = SpaceHistory()
+        .record(johnTab, first)
+        .record(commentaryTab, second);
+
+    expect(history.entries.first.studyTab, commentaryTab);
+    expect(history.entries.first.lastVisited, second);
+    expect(history.entries.first.visits, 1);
+
+    // A repeat visit moves the anchor to the front and counts it.
+    history = history.record(johnTab, DateTime(2026, 1, 3, 9));
+    expect(history.entries.map((entry) => entry.studyTab), [
+      johnTab,
+      commentaryTab,
+    ]);
+    expect(history.entries.first.visits, 2);
+
+    expect(
+      () => SpaceHistory(
+        entries: [
+          SpaceHistoryEntry(studyTab: johnTab, lastVisited: first),
+          SpaceHistoryEntry(studyTab: johnTab, lastVisited: second),
+        ],
+      ),
+      throwsArgumentError,
+      reason: 'an anchor appears once',
+    );
+  });
+
+  test('a space history keeps only the most recent visits', () {
+    var history = SpaceHistory();
+    for (var i = 0; i < spaceHistoryLimit + 10; i++) {
+      history = history.record(
+        StudyTab(
+          title: 'Dream $i',
+          kind: StudyTabKind.notes,
+          resourceId: 'me/notes-$i',
+        ),
+        DateTime(2026, 1, 1, 9),
+      );
+    }
+    expect(history.entries, hasLength(spaceHistoryLimit));
+    expect(
+      history.entries.first.studyTab.title,
+      'Dream ${spaceHistoryLimit + 9}',
+    );
   });
 }

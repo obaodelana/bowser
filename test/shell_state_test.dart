@@ -72,6 +72,41 @@ void main() {
     expect(container.read(activeSpaceProvider).tabs, isEmpty);
   });
 
+  test(
+    'tab cycling wraps in opening order and starts from the new-tab state',
+    () {
+      final container = ProviderContainer.test(overrides: _fakeDbOverride);
+      addTearDown(container.dispose);
+      final session = container.read(studySessionProvider.notifier);
+      session
+        ..openTab(_johnAnchor)
+        ..openTab(_genesisAnchor);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+
+      session.cycleTab(TabCycleDirection.next);
+      expect(
+        container.read(activeTabProvider)?.uuid,
+        'sample-0',
+        reason: 'the end wraps to the first tab',
+      );
+      session.cycleTab(TabCycleDirection.previous);
+      expect(
+        container.read(activeTabProvider)?.uuid,
+        'sample-1',
+        reason: 'the start wraps back to the last tab',
+      );
+
+      // No active tab (the new-tab state): forward starts at the first tab,
+      // backward at the last.
+      session.selectTab(null);
+      session.cycleTab(TabCycleDirection.next);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-0');
+      session.selectTab(null);
+      session.cycleTab(TabCycleDirection.previous);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+    },
+  );
+
   test('switching spaces works within the default library', () {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
@@ -402,11 +437,11 @@ void main() {
     expect(space.tabs, hasLength(2));
   });
 
-  test('search history records at chapter granularity', () async {
+  test('search recents record at chapter granularity', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
-    final history = container.read(searchHistoryProvider.notifier);
-    await history.record(
+    final records = container.read(spaceRecordsProvider.notifier);
+    await records.recordSearch(
       const StudyTab(
         title: 'Genesis 2:7',
         kind: StudyTabKind.bible,
@@ -414,13 +449,13 @@ void main() {
         location: Location(bookId: 'gen', chapter: 2, verse: 7),
       ),
     );
-    final entries = container.read(searchHistoryProvider).entries;
+    final entries = container.read(activeSpaceRecentsProvider).entries;
     expect(entries.single.studyTab.title, 'Genesis 2 KJV');
     expect(entries.single.studyTab.location!.verse, 1);
     expect(entries.single.hits, 1);
 
     // The chapter-level twin merges into the same entry.
-    await history.record(
+    await records.recordSearch(
       const StudyTab(
         title: 'Genesis 2',
         kind: StudyTabKind.bible,
@@ -428,15 +463,15 @@ void main() {
         location: Location(bookId: 'gen', chapter: 2),
       ),
     );
-    expect(container.read(searchHistoryProvider).entries.single.hits, 2);
+    expect(container.read(activeSpaceRecentsProvider).entries.single.hits, 2);
   });
 
-  test('search suggestions rank with live history', () async {
+  test('search suggestions rank with live recents', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     await container
-        .read(searchHistoryProvider.notifier)
-        .record(
+        .read(spaceRecordsProvider.notifier)
+        .recordSearch(
           const StudyTab(
             title: 'Genesis 2',
             kind: StudyTabKind.bible,
