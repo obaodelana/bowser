@@ -789,40 +789,39 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
                         // full overlay height and breaks the upward
                         // (mobile) anchor.
                         child: SizedBox(
-                            width: _fieldWidth,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: p.popover,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: p.border),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.12),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxHeight: 420,
-                                  ),
-                                  child: SingleChildScrollView(
-                                    child: SuggestionList(
-                                      suggestions: suggestions,
-                                      highlight: _highlight,
-                                      compact: true,
-                                      onSelect: _choose,
-                                      onHover: (index) {
-                                        if (!_pointerMoved) return;
-                                        setState(() => _highlight = index);
-                                      },
-                                      emptyHint: _debouncedQuery.isEmpty
-                                          ? 'Try John 1:1   or   “in the beginning”'
-                                          : null,
-                                    ),
+                          width: _fieldWidth,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: p.popover,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: p.border),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.12),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxHeight: 420,
+                                ),
+                                child: SingleChildScrollView(
+                                  child: SuggestionList(
+                                    suggestions: suggestions,
+                                    highlight: _highlight,
+                                    compact: true,
+                                    onSelect: _choose,
+                                    onHover: (index) {
+                                      if (!_pointerMoved) return;
+                                      setState(() => _highlight = index);
+                                    },
+                                    emptyHint: _debouncedQuery.isEmpty
+                                        ? 'Try John 1:1   or   “in the beginning”'
+                                        : null,
                                   ),
                                 ),
                               ),
