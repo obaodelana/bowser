@@ -518,17 +518,23 @@ class _OverflowButton extends ConsumerWidget {
 
 /// The omnibox: the only typed field in the bar. Reference completions
 /// and keyword hits both land here (`searchSuggestionsProvider` already
-/// merges them). Results render in a [ShadPopover] anchored under the
+/// merges them). Results render in an overlay anchored under the
 /// field, exactly as wide as the field, with no scrim.
 ///
-/// Focus contract (Cmd/Ctrl+L): pre-fill the current book + chapter and
-/// select everything, so the next keystroke overwrites it. The popover
-/// is shown on focus gain and hidden on submit/Escape/outside tap —
-/// never bound to focus loss alone, or a row under the pointer could
-/// unmount mid-press.
+/// The field starts blank (the address dropdowns already name the
+/// current reference). Cmd/Ctrl+L focuses it; the menu shows on focus
+/// gain and hides on submit/Escape/outside tap — never bound to focus
+/// loss alone, or a row under the pointer could unmount mid-press.
 class ReadingSearchField extends ConsumerStatefulWidget {
-  const ReadingSearchField({super.key, required this.compact});
+  const ReadingSearchField({
+    super.key,
+    required this.compact,
+    this.opensAbove = false,
+  });
   final bool compact;
+
+  /// Mobile bottom bar: results open upward instead of downward.
+  final bool opensAbove;
 
   @override
   ConsumerState<ReadingSearchField> createState() => _ReadingSearchFieldState();
@@ -539,7 +545,18 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
 
   final _controller = TextEditingController();
   final _focus = FocusNode();
-  final _popover = ShadPopoverController();
+
+  // The results menu is an OverlayPortal anchored to the field, NOT a
+  // ShadPopover: ShadPopover requests focus for its internal node on
+  // open, stealing it from this input (typing, Escape and the reading
+  // page's arrow keys all broke — issue #12 review). The portal leaves
+  // focus entirely with the field.
+  final _layerLink = LayerLink();
+  final _overlayController = OverlayPortalController();
+  bool _menuOpen = false;
+
+  /// Assigned in initState: `ref` is unsafe to use inside dispose().
+  late final NavMenuOpenState _navMenu;
 
   Timer? _debounceTimer;
   String _debouncedQuery = '';
@@ -551,12 +568,13 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
   @override
   void initState() {
     super.initState();
+    _navMenu = ref.read(navMenuOpenProvider.notifier);
     _controller.addListener(_onText);
     _focus.addListener(_onFocus);
     // Cmd/Ctrl+L: whoever bumped the counter owns focus. Listen manually
     // so it works even while the field already has focus (re-select).
     ref.listenManual<int>(searchFocusRequestProvider, (prev, next) {
-      if (prev != next) _focusAndPrefill();
+      if (prev != next) _focusAndOpen();
     });
   }
 
@@ -565,9 +583,9 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
     _debounceTimer?.cancel();
     _controller.removeListener(_onText);
     _focus.removeListener(_onFocus);
+    if (_menuOpen) _navMenu.setOpen(false);
     _controller.dispose();
     _focus.dispose();
-    _popover.dispose();
     super.dispose();
   }
 
@@ -584,47 +602,44 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
 
   void _onFocus() {
     if (!_focus.hasFocus) return;
-    _focusAndPrefill(fromFocusGain: true);
+    _focusAndOpen();
   }
 
-  /// Focuses (if needed), pre-fills the current reference, selects it all,
-  /// and opens the results popover. Async only for the book name lookup;
-  /// failures fall back to the raw book id.
-  Future<void> _focusAndPrefill({bool fromFocusGain = false}) async {
+  /// Focuses (if needed) and opens the results menu. The field is left
+  /// blank on purpose (issue #12 review): the book/chapter dropdowns
+  /// already name the current reference, and this omnibox is for
+  /// searching for *new* things. Any existing text is selected so typing
+  /// overwrites it. Focus is requested synchronously, so Cmd/Ctrl+L
+  /// never feels swallowed.
+  void _focusAndOpen() {
     if (!_focus.hasFocus) _focus.requestFocus();
-    final anchor = ref.read(activeTabProvider)?.currentStudyTab;
-    final location = anchor?.location;
-    if (anchor != null &&
-        anchor.kind == StudyTabKind.bible &&
-        location != null) {
-      String bookName = location.bookId;
-      try {
-        final shelf = await ref.read(
-          bookshelfForProvider(anchor.resourceId).future,
-        );
-        bookName = shelf?.byId(location.bookId)?.name ?? bookName;
-      } catch (_) {
-        // Keep the id fallback; prefill must never throw.
-      }
-      if (!mounted) return;
-      _programmatic = true;
-      _controller.text = '${bookName} ${location.chapter}';
+    if (_controller.text.isNotEmpty) {
       _controller.selection = TextSelection(
         baseOffset: 0,
         extentOffset: _controller.text.length,
       );
-      _programmatic = false;
-      _debouncedQuery = _controller.text;
-      _highlight = 0;
-      _pointerMoved = false;
-      setState(() {});
     }
-    _popover.show();
+    _debouncedQuery = _controller.text;
+    _highlight = 0;
+    _pointerMoved = false;
+    if (mounted) setState(() {});
+    _showMenu();
+  }
+
+  /// Shows the results overlay and marks nav menus open (the reading
+  /// page's arrow handler stands down while this is true). Every close
+  /// path goes through [_closePopover], so the flag cannot stick —
+  /// sticking was what killed the arrow keys (issue #12 review).
+  void _showMenu() {
+    if (!mounted) return;
+    if (!_menuOpen) setState(() => _menuOpen = true);
+    if (!_overlayController.isShowing) _overlayController.show();
     ref.read(navMenuOpenProvider.notifier).setOpen(true);
   }
 
   void _closePopover() {
-    _popover.hide();
+    if (_overlayController.isShowing) _overlayController.hide();
+    if (mounted && _menuOpen) setState(() => _menuOpen = false);
     if (mounted) ref.read(navMenuOpenProvider.notifier).setOpen(false);
   }
 
@@ -740,79 +755,126 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
           onKeyEvent: _handleKey,
           child: Listener(
             onPointerMove: (_) => _pointerMoved = true,
-            child: ShadPopover(
-              controller: _popover,
-              padding: const EdgeInsets.all(6),
-              decoration: ShadDecoration(
-                color: p.popover,
-                border: ShadBorder.fromBorderSide(
-                  ShadBorderSide(color: p.border, width: 1),
-                  radius: BorderRadius.circular(10),
-                ),
-              ),
-              popover: (context) => SizedBox(
-                width: _fieldWidth,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 420),
-                  child: SingleChildScrollView(
-                    child: SuggestionList(
-                      suggestions: suggestions,
-                      highlight: _highlight,
-                      compact: true,
-                      onSelect: _choose,
-                      onHover: (index) {
-                        if (!_pointerMoved) return;
-                        setState(() => _highlight = index);
-                      },
-                      emptyHint: _debouncedQuery.isEmpty
-                          ? 'Try John 1:1   or   “in the beginning”'
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-              child: ShadInput(
-                key: const ValueKey('browser-search-field-input'),
-                controller: _controller,
-                focusNode: _focus,
-                onSubmitted: _onSubmitted,
-                style: TextStyle(
-                  fontSize: compact ? 10 : 12,
-                  height: 1.5,
-                  color: p.foreground,
-                ),
-                cursorColor: p.mutedForeground,
-                placeholder: Text(
-                  'Go to a passage or search your books',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            child: CompositedTransformTarget(
+              link: _layerLink,
+              child: OverlayPortal(
+                controller: _overlayController,
+                overlayChildBuilder: (overlayContext) {
+                  if (!_menuOpen) return const SizedBox.shrink();
+                  return Stack(
+                    children: [
+                      // Tap-outside barrier: closes the menu (and clears
+                      // navMenuOpen via _closePopover).
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _closePopover,
+                          child: const SizedBox.shrink(),
+                        ),
+                      ),
+                      CompositedTransformFollower(
+                        link: _layerLink,
+                        targetAnchor: widget.opensAbove
+                            ? Alignment.topLeft
+                            : Alignment.bottomLeft,
+                        followerAnchor: widget.opensAbove
+                            ? Alignment.bottomLeft
+                            : Alignment.topLeft,
+                        offset: widget.opensAbove
+                            ? const Offset(0, -4)
+                            : const Offset(0, 4),
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          // Exactly as wide as the field (issue #12
+                          // review): fixed-width box, padding inside it.
+                          child: SizedBox(
+                            width: _fieldWidth,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: p.popover,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: p.border),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.12),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 420,
+                                  ),
+                                  child: SingleChildScrollView(
+                                    child: SuggestionList(
+                                      suggestions: suggestions,
+                                      highlight: _highlight,
+                                      compact: true,
+                                      onSelect: _choose,
+                                      onHover: (index) {
+                                        if (!_pointerMoved) return;
+                                        setState(() => _highlight = index);
+                                      },
+                                      emptyHint: _debouncedQuery.isEmpty
+                                          ? 'Try John 1:1   or   “in the beginning”'
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+                child: ShadInput(
+                  key: const ValueKey('browser-search-field-input'),
+                  controller: _controller,
+                  focusNode: _focus,
+                  onSubmitted: _onSubmitted,
                   style: TextStyle(
                     fontSize: compact ? 10 : 12,
                     height: 1.5,
-                    color: p.mutedForeground,
+                    color: p.foreground,
                   ),
-                ),
-                leading: Icon(
-                  Icons.search,
-                  size: compact ? 15 : 18,
-                  color: focused ? p.foreground : p.mutedForeground,
-                ),
-                trailing: compact
-                    ? null
-                    : ShortcutHint(
-                        '${shortcutModifier(context)} L',
-                        bordered: true,
-                      ),
-                gap: compact ? 10 : 14,
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 12 : 16,
-                  vertical: compact ? 8 : 10,
-                ),
-                decoration: ShadDecoration(
-                  color: p.popover,
-                  border: border,
-                  focusedBorder: border,
-                  disableSecondaryBorder: true,
+                  cursorColor: p.mutedForeground,
+                  placeholder: Text(
+                    'Go to a passage or search your books',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 10 : 12,
+                      height: 1.5,
+                      color: p.mutedForeground,
+                    ),
+                  ),
+                  leading: Icon(
+                    Icons.search,
+                    size: compact ? 15 : 18,
+                    color: focused ? p.foreground : p.mutedForeground,
+                  ),
+                  trailing: compact
+                      ? null
+                      : ShortcutHint(
+                          '${shortcutModifier(context)} L',
+                          bordered: true,
+                        ),
+                  gap: compact ? 10 : 14,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 12 : 16,
+                    vertical: compact ? 8 : 10,
+                  ),
+                  decoration: ShadDecoration(
+                    color: p.popover,
+                    border: border,
+                    focusedBorder: border,
+                    disableSecondaryBorder: true,
+                  ),
                 ),
               ),
             ),

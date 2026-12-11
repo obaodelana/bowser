@@ -13,6 +13,7 @@ import 'package:bowser/ui/widgets/favourites_section.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
+import 'package:bowser/ui/widgets/suggestion_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -254,7 +255,8 @@ void main() {
     expect(find.byType(EditableText), findsOneWidget);
     await tester.tap(find.text('Go to a passage or search your books').last);
     await tester.pumpAndSettle();
-    // The footer trigger focuses the bar field, pre-filled + selected.
+    // The footer trigger focuses the bar field, left blank on purpose:
+    // the address dropdowns already name the current reference.
     expect(find.byType(EditableText), findsOneWidget);
     expect(
       tester
@@ -263,7 +265,7 @@ void main() {
           )
           .controller!
           .text,
-      'Psalms 23',
+      isEmpty,
     );
     expect(
       find.descendant(
@@ -838,6 +840,58 @@ void main() {
     },
   );
 
+  // Regression (issue #12 review): after the search popover has been
+  // opened and closed, the arrow keys must walk chapters/verses again.
+  // navMenuOpenProvider is synced from the popover's actual visibility,
+  // so dismissal paths (Escape here) cannot leave it stuck true.
+  testWidgets('arrow keys walk again after the search popover closes', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    // Focus the bar search (popover opens, arrows belong to the menu),
+    // then Escape: popover closes, field unfocuses.
+    await tester.tap(find.byKey(const ValueKey('browser-search-field-input')));
+    await tester.pumpAndSettle();
+    // The results menu is exactly as wide as the field (issue #12 review).
+    final fieldWidth = tester
+        .getSize(find.byKey(const ValueKey('browser-search-field-input')))
+        .width;
+    final menuWidth = tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.byType(SuggestionList),
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        )
+        .width;
+    expect(menuWidth, closeTo(fieldWidth, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    // Left/right step chapters again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('John 2 KJV'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('John 1 KJV'), findsWidgets);
+
+    // Up/down step verses within the chapter again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    // Verse 3 seated: the verse panel neighbourhood shows John 1:3 text.
+    expect(find.textContaining('was with God'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the panel steps verses and the toolbar retraces them', (
     tester,
   ) async {
@@ -963,8 +1017,7 @@ void main() {
       'shepherd',
     );
 
-    // The bar field never inherits the stored query: focusing it pre-fills
-    // the current reference instead.
+    // The bar field never inherits the stored query: it starts blank.
     await tester.tap(find.text('Psalms 23 KJV').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Go to a passage or search your books').last);
@@ -976,11 +1029,11 @@ void main() {
           )
           .controller!
           .text,
-      'Psalms 23',
+      isEmpty,
     );
 
     // Choosing a reference there overrides the tab and is not remembered
-    // as a stored query: reopening pre-fills the new current reference.
+    // as a stored query: reopening starts blank again.
     await _searchAndOpen(tester, 'genesis 1');
     await tester.pumpAndSettle();
     expect(find.textContaining('Let there be light'), findsOneWidget);
@@ -993,7 +1046,7 @@ void main() {
           )
           .controller!
           .text,
-      'Genesis 1',
+      isEmpty,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();

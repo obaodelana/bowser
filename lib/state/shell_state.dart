@@ -1362,8 +1362,8 @@ final activePanelProvider = Provider<RightPanelRequest?>((ref) {
 
 /// Monotonic counter bumped by Cmd/Ctrl+L (and by nothing else). Whichever
 /// search field is mounted — the browser bar's on reading pages, the inline
-/// field on the new-tab page — listens for an increase and focuses itself,
-/// pre-filling the current reference with the text selected. A counter
+/// field on the new-tab page — listens for an increase and focuses itself
+/// (selecting any existing text). A counter
 /// (not a bool) so repeated presses re-focus even if focus never left.
 final searchFocusRequestProvider =
     NotifierProvider<SearchFocusRequestState, int>(SearchFocusRequestState.new);

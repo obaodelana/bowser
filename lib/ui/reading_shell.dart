@@ -304,8 +304,21 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   bool get _textInputFocused {
     final context = FocusManager.instance.primaryFocus?.context;
     if (context == null) return false;
-    return context.widget is EditableText ||
-        context.findAncestorStateOfType<EditableTextState>() != null;
+    if (context.widget is EditableText ||
+        context.findAncestorStateOfType<EditableTextState>() != null) {
+      return true;
+    }
+    // ShadInput attaches its focus node *above* its EditableText, so the
+    // text field is a descendant of the focused node, not an ancestor.
+    var found = false;
+    context.visitChildElements((child) {
+      if (found) return;
+      child.visitChildElements((inner) {
+        if (inner.widget is EditableText) found = true;
+      });
+      if (child.widget is EditableText) found = true;
+    });
+    return found;
   }
 
   @override
