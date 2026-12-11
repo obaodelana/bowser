@@ -149,7 +149,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
               Expanded(
                 child: Column(
                   children: [
-                    if (hasActiveTab)
+                    if (hasActiveTab && !compact)
                       BrowserBar(
                         compact: compact,
                         sidebarVisible: !compact && _desktopSidebarVisible,
