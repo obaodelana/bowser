@@ -94,18 +94,18 @@ void main() {
     await tester.pumpAndSettle();
     // The workspace starts empty, so the shell opens on the new-tab page.
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
-    expect(find.byType(EditableText), findsNWidgets(2));
-    final sidebarIcon = tester.widget<AssetIcon>(
+    expect(find.byType(EditableText), findsOneWidget);
+    final sidebarIcon = tester.widget<Icon>(
       find.descendant(
         of: find.byTooltip('Hide sidebar'),
-        matching: find.byType(AssetIcon),
+        matching: find.byType(Icon),
       ),
     );
-    expect(sidebarIcon.asset, 'assets/icons/sidebar.svg');
+    expect(sidebarIcon.icon, Icons.view_sidebar_outlined);
     await tester.tap(find.byTooltip('Hide sidebar'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsNothing);
-    expect(find.byType(EditableText), findsNWidgets(2));
+    expect(find.byType(EditableText), findsOneWidget);
     expect(find.byTooltip('Show sidebar'), findsOneWidget);
 
     tester.view.physicalSize = const Size(390, 844);
@@ -122,7 +122,7 @@ void main() {
     await tester.tap(find.byTooltip('Show sidebar'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsOneWidget);
-    expect(find.byType(EditableText), findsNWidgets(2));
+    expect(find.byType(EditableText), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -135,8 +135,8 @@ void main() {
       // The New tab shortcut hint and the search field's enter hint.
       expect(
         find.byType(ShortcutHint),
-        findsNWidgets(3),
-      ); // sidebar ⌘T, bar ⌘L, inline ↵
+        findsNWidgets(2),
+      ); // sidebar ⌘T + inline ↵ (bar ⌘L is hidden on the new-tab page)
       // The selector rides on the reference address, so a page must be open.
       await _searchAndOpen(tester, 'john 1');
       final selector = find
@@ -452,7 +452,10 @@ void main() {
     // the toolbar names the chapter alone — the id already shows in the
     // selector beside it.
     expect(find.text('Genesis 1 KJV'), findsNWidgets(2));
-    expect(find.text('Genesis 1'), findsOneWidget);
+    expect(
+      find.text('Genesis 1'),
+      findsNWidgets(2),
+    ); // bottom chip + drawer header
 
     // Closing the active tab (Genesis 1) focuses the tab to its left.
     await tester.tap(find.byTooltip('Close tab').last);
@@ -465,7 +468,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
     await tester.pumpAndSettle();
-    expect(find.byType(EditableText), findsNWidgets(2));
+    expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
     // The stored new-tab query ('genesis 1') comes back with the page;
     // clearing the field reveals the recents. Both searches landed in
@@ -1382,7 +1385,7 @@ void main() {
       expect(find.text('New tab'), findsWidgets);
       expect(
         find.text('Go to a passage or search your books'),
-        findsNWidgets(2),
+        findsOneWidget,
       );
 
       // Open John 1 again.
@@ -1397,7 +1400,7 @@ void main() {
       expect(find.text('New tab'), findsWidgets);
       expect(
         find.text('Go to a passage or search your books'),
-        findsNWidgets(2),
+        findsOneWidget,
       );
 
       // Open John 1 again.
@@ -1441,7 +1444,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
-      expect(find.byType(EditableText), findsNWidgets(2));
+      expect(find.byType(EditableText), findsOneWidget);
     },
   );
 
@@ -1486,7 +1489,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(find.text('John 1 KJV'), findsNothing);
-    expect(find.text('Go to a passage or search your books'), findsNWidgets(2));
+    expect(find.text('Go to a passage or search your books'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1545,16 +1548,19 @@ void main() {
         tester.widget<ShadApp>(find.byType(ShadApp)).themeMode;
     expect(modeOf(), ThemeMode.light);
 
-    // One button cycles light → dark → auto → light; each stop names the
-    // next one in its tooltip.
-    await tester.tap(find.byTooltip('Switch to dark theme'));
-    await tester.pumpAndSettle();
+    // The three-dot menu's Theme row cycles light → dark → auto → light.
+    Future<void> cycleTheme() async {
+      await tester.tap(find.byTooltip('More controls'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
+    }
+
+    await cycleTheme();
     expect(modeOf(), ThemeMode.dark);
-    await tester.tap(find.byTooltip('Follow the system theme'));
-    await tester.pumpAndSettle();
+    await cycleTheme();
     expect(modeOf(), ThemeMode.system);
-    await tester.tap(find.byTooltip('Switch to light theme'));
-    await tester.pumpAndSettle();
+    await cycleTheme();
     expect(modeOf(), ThemeMode.light);
 
     // One empty space ships: the switcher lists only Default.
@@ -1591,7 +1597,7 @@ void main() {
       // The sidebar's New tab button keeps the new-tab state; from the
       // drawer it closes the panel on its way.
       await _tapNewTab(tester);
-      expect(find.byType(EditableText), findsNWidgets(2));
+      expect(find.byType(EditableText), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
