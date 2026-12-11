@@ -1317,6 +1317,38 @@ final activePanelProvider = Provider<RightPanelRequest?>((ref) {
   return entry != null && entry.open ? entry.request : null;
 });
 
+/// Monotonic counter bumped by Cmd/Ctrl+L (and by nothing else). Whichever
+/// search field is mounted — the browser bar's on reading pages, the inline
+/// field on the new-tab page — listens for an increase and focuses itself,
+/// pre-filling the current reference with the text selected. A counter
+/// (not a bool) so repeated presses re-focus even if focus never left.
+final searchFocusRequestProvider =
+    NotifierProvider<SearchFocusRequestState, int>(SearchFocusRequestState.new);
+
+class SearchFocusRequestState extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  /// Asks the mounted search field to take focus (see provider doc).
+  void request() => state = state + 1;
+}
+
+/// Whether any browser-bar menu (address pickers, search results, drop-up)
+/// is currently open. The reading page's global arrow-key handler checks
+/// this and stands down while a menu is up, because hardware key handlers
+/// all run and cannot rely on the focus tree to stop an event. The bar
+/// sets it true on open and false on close; menus also clear it on dispose.
+final navMenuOpenProvider = NotifierProvider<NavMenuOpenState, bool>(
+  NavMenuOpenState.new,
+);
+
+class NavMenuOpenState extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setOpen(bool open) => state = open;
+}
+
 /// How many verses the chapter of [key] — a (translation, book, chapter)
 /// triple — carries, in that translation. Zero when the translation
 /// answers nothing; the panel's verse arrows grey past the real bounds.

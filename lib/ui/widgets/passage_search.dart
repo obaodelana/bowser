@@ -9,8 +9,8 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
 import 'favourites_section.dart';
-import 'quiet_row_button.dart';
 import 'shortcut_hint.dart';
+import 'suggestion_list.dart';
 
 /// The passage search field with its results inline below it, where the
 /// new-tab page's recent-searches list used to be — an empty query shows
@@ -254,9 +254,18 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ..._buildResults(
-                      suggestions,
-                      selectable,
+                    SuggestionList(
+                      suggestions: suggestions,
+                      highlight: _highlight,
+                      compact: widget.compact,
+                      onSelect: _submit,
+                      onHover: (index) {
+                        // Hover arms only after deliberate pointer movement
+                        // (see _pointerMoved): a cursor resting over a
+                        // fresh row must not steal the keyboard highlight.
+                        if (!_pointerMoved) return;
+                        setState(() => _highlight = index);
+                      },
                       emptyHint: (!_isDebouncing && rows.hasValue)
                           ? widget.emptyHint
                           : null,
@@ -321,140 +330,6 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
         border: border,
         focusedBorder: border,
         disableSecondaryBorder: true,
-      ),
-    );
-  }
-
-  /// The rows under the field: suggestions and hint lines, plus the page's
-  /// fallback copy when the query resolved to nothing selectable. They stay
-  /// mounted whatever the field's focus does, so a row's pointer-down
-  /// cannot unmount it and cancel the press.
-  List<Widget> _buildResults(
-    List<SearchSuggestion> suggestions,
-    int selectable, {
-    String? emptyHint,
-  }) {
-    final rows = <Widget>[];
-    var selectableIndex = 0;
-    for (final suggestion in suggestions) {
-      if (suggestion.anchor == null) {
-        rows.add(_HintRow(suggestion: suggestion, compact: widget.compact));
-      } else {
-        rows.add(
-          _SuggestionRow(
-            suggestion: suggestion,
-            compact: widget.compact,
-            highlighted: selectableIndex == _highlight,
-            onSelect: () => _submit(suggestion),
-            onHover: (hovering) {
-              if (!hovering || !_pointerMoved) return;
-              setState(() => _highlight = selectableIndex);
-            },
-          ),
-        );
-        selectableIndex++;
-      }
-    }
-    if (selectable == 0 && emptyHint != null) {
-      rows.add(_EmptyHint(text: emptyHint, compact: widget.compact));
-    }
-    return rows;
-  }
-}
-
-class _SuggestionRow extends StatefulWidget {
-  const _SuggestionRow({
-    required this.suggestion,
-    required this.compact,
-    required this.highlighted,
-    required this.onSelect,
-    required this.onHover,
-  });
-
-  final SearchSuggestion suggestion;
-  final bool compact;
-  final bool highlighted;
-  final VoidCallback onSelect;
-  final ValueChanged<bool> onHover;
-
-  @override
-  State<_SuggestionRow> createState() => _SuggestionRowState();
-}
-
-class _SuggestionRowState extends State<_SuggestionRow> {
-  /// Keyboard navigation must stay usable past the page's scroll fold: a
-  /// newly highlighted row scrolls itself into view.
-  @override
-  void didUpdateWidget(_SuggestionRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.highlighted || oldWidget.highlighted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        Scrollable.ensureVisible(
-          context,
-          duration: const Duration(milliseconds: 80),
-        );
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return QuietRowButton(
-      title: widget.suggestion.label,
-      detail: widget.suggestion.detail,
-      compact: widget.compact,
-      highlighted: widget.highlighted,
-      onHover: widget.onHover,
-      onPressed: widget.onSelect,
-    );
-  }
-}
-
-/// A non-selectable line: out-of-range bounds and no-match notices. Enter
-/// never lands here — hint rows are skipped by the keyboard and clicks.
-class _HintRow extends StatelessWidget {
-  const _HintRow({required this.suggestion, required this.compact});
-
-  final SearchSuggestion suggestion;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 12 : 24,
-        vertical: compact ? 7 : 10,
-      ),
-      child: Text(
-        suggestion.detail,
-        style: TextStyle(
-          fontSize: compact ? 9 : 10,
-          fontStyle: FontStyle.italic,
-          color: p.mutedForeground,
-        ),
-      ),
-    );
-  }
-}
-
-/// The page's fallback line for a query with nothing selectable — the
-/// 'Try John 1:1' copy of the fresh new-tab state.
-class _EmptyHint extends StatelessWidget {
-  const _EmptyHint({required this.text, required this.compact});
-
-  final String text;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(compact ? 12 : 24, 4, compact ? 12 : 24, 0),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 10, height: 1.7, color: p.mutedForeground),
       ),
     );
   }
