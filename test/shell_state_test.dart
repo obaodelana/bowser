@@ -250,6 +250,48 @@ void main() {
     expect(() => session.stepChapter(2), throwsArgumentError);
   });
 
+  test('goToReference navigates in place without recording recents', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    StudyTab current() => container.read(activeTabProvider)!.currentStudyTab;
+
+    session.openTab(_johnAnchor);
+    final recentsBefore = container
+        .read(activeSpaceRecentsProvider)
+        .entries
+        .length;
+
+    await session.goToReference(bookId: 'ps', chapter: 23);
+    expect(current().title, 'Psalms 23 KJV');
+    expect(current().location, const Location(bookId: 'ps', chapter: 23));
+    expect(container.read(activeTabProvider)!.canBack, isTrue);
+    // (Recents are written asynchronously, so assert on content: the
+    // dropdown target must not appear, while the search-opened John 1 may.)
+    expect(recentsBefore, lessThanOrEqualTo(1));
+    expect(
+      container
+          .read(activeSpaceRecentsProvider)
+          .entries
+          .map(
+            (e) =>
+                '${e.studyTab.location?.bookId} ${e.studyTab.location?.chapter}',
+          ),
+      isNot(contains('ps 23')),
+      reason: 'address navigation is not a search: no recents recorded',
+    );
+
+    // Same target and unknown book/chapter are no-ops, never throws.
+    await session.goToReference(bookId: 'ps', chapter: 23);
+    await session.goToReference(bookId: 'nosuchbook', chapter: 1);
+    await session.goToReference(bookId: 'ps', chapter: 999);
+    expect(current().title, 'Psalms 23 KJV');
+
+    // Back retraces the dropdown choice on the tab's own history.
+    session.back();
+    expect(current().title, 'John 1');
+  });
+
   test('favourites toggle by chapter and keep their translation', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);

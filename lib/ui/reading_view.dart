@@ -199,7 +199,12 @@ class _ReadingViewState extends State<ReadingView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ChapterHeader(page: page, compact: compact),
+                      ChapterHeader(
+                        page: page,
+                        compact: compact,
+                        isFavourite: widget.isFavourite,
+                        onToggleFavourite: widget.onToggleFavourite,
+                      ),
                       const SizedBox(height: 40),
                       for (final (index, passage) in page.passages.indexed) ...[
                         if (passage.heading case final heading?) ...[
@@ -251,19 +256,6 @@ class _ReadingViewState extends State<ReadingView> {
                     label: 'Next chapter',
                     icon: const Icon(Icons.arrow_forward, size: 16),
                     onPressed: widget.onNextChapter,
-                  ),
-                  const SizedBox(width: 4),
-                  QuietIconButton(
-                    label: widget.isFavourite
-                        ? 'Remove this chapter from favourites'
-                        : 'Favourite this chapter',
-                    icon: Icon(
-                      widget.isFavourite
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      size: 16,
-                    ),
-                    onPressed: widget.onToggleFavourite,
                   ),
                   // Generous air between the chapter controls and the
                   // search field.

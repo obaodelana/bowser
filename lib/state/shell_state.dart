@@ -368,6 +368,49 @@ class StudySession extends Notifier<StudyLibrary> {
     _navigate();
   }
 
+  /// Navigates the active bible tab to an explicit reference — the address
+  /// bar's book/chapter dropdowns (issue #12). Unlike a search choice this
+  /// does NOT record recents: picking from the address is navigation in
+  /// place, like stepping chapters. It pushes onto the tab's own history
+  /// (so Back retraces it) and writes the visit log via [_navigate].
+  ///
+  /// No-ops (never throws) when there is no active bible tab, the book is
+  /// unknown to the tab's translation, the chapter is not carried, or the
+  /// target is the current anchor — a duplicate history top would only
+  /// waste a Back step. Verse defaults to 1; verse > 1 seating/panel
+  /// behaviour is the caller's/search's job, not the dropdown's.
+  Future<void> goToReference({
+    required String bookId,
+    required int chapter,
+    int verse = 1,
+  }) async {
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    if (tab == null ||
+        anchor == null ||
+        anchor.kind != StudyTabKind.bible ||
+        anchor.location == null) {
+      return;
+    }
+    final shelf = await ref.read(
+      bookshelfForProvider(anchor.resourceId).future,
+    );
+    if (shelf == null) return;
+    final book = shelf.byId(bookId);
+    if (book == null || !shelf.chapters(bookId).contains(chapter)) return;
+    final target = Location(bookId: bookId, chapter: chapter, verse: verse);
+    if (anchor.location == target) return;
+    tab.push(
+      StudyTab(
+        title: '${book.name} $chapter ${anchor.resourceId.toUpperCase()}',
+        kind: StudyTabKind.bible,
+        resourceId: anchor.resourceId,
+        location: target,
+      ),
+    );
+    _navigate();
+  }
+
   /// Walks the active tab one chapter along [delta] — minus one for the
   /// back arrow, plus one for the forward arrow — within its own
   /// translation. A book's first chapter steps into the previous book's
