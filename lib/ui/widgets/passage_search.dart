@@ -86,6 +86,17 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     if (seeded.isNotEmpty) _controller.text = seeded;
     _controller.addListener(_onText);
     _focus.addListener(_onFocus);
+    // Cmd/Ctrl+L (issue #12): when the bar is absent (new-tab page) this
+    // inline field is the mounted search, so it takes the focus request,
+    // selecting any existing text for overwrite.
+    ref.listenManual<int>(searchFocusRequestProvider, (prev, next) {
+      if (prev == next) return;
+      _focus.requestFocus();
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    });
   }
 
   @override
@@ -293,6 +304,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
       radius: BorderRadius.circular(5),
     );
     return ShadInput(
+      key: const ValueKey('new-tab-search-field'),
       controller: _controller,
       focusNode: _focus,
       autofocus: widget.autofocus,

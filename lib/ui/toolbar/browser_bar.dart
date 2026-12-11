@@ -1,0 +1,824 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart' hide Tab;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../../models/bible_db.dart';
+import '../../models/search_suggestion.dart';
+import '../../models/tab.dart';
+import '../../state/shell_state.dart';
+import '../config/layout.dart';
+import '../widgets/icons/asset_icon.dart';
+import '../widgets/quiet_icon_button.dart';
+import '../widgets/shortcut_hint.dart';
+import '../widgets/suggestion_list.dart';
+import '../widgets/tab_title.dart';
+import 'theme_toggle.dart';
+
+/// The unified browser bar (issue #12): one chrome surface replacing the
+/// old header toolbar + reading-page footer search.
+///
+/// Wide (>1100px main width): sidebar toggle, history arrows, segmented
+/// reference address (translation / book / chapter dropdowns), the omnibox
+/// search filling the remaining width, right-panel toggle, theme.
+///
+/// Narrow (701–1100): a compact reference chip (opens the pickers) and an
+/// overflow drop-up holding the panel/theme controls.
+///
+/// Mobile (≤700) reuses this bar at the top for now; Phase 6 moves it to a
+/// bottom row. The new-tab page drops the bar entirely in Phase 7.
+///
+/// The address is dropdowns, never typed into; the search field is the
+/// only editable field in the bar. Cmd/Ctrl+L focuses it (see
+/// [searchFocusRequestProvider]).
+class BrowserBar extends ConsumerStatefulWidget {
+  const BrowserBar({
+    super.key,
+    required this.compact,
+    required this.onToggleSidebar,
+    required this.sidebarVisible,
+  });
+
+  /// ≤700px layout (no history arrows).
+  final bool compact;
+  final VoidCallback onToggleSidebar;
+  final bool sidebarVisible;
+
+  @override
+  ConsumerState<BrowserBar> createState() => _BrowserBarState();
+}
+
+class _BrowserBarState extends ConsumerState<BrowserBar> {
+  final _chipPopover = ShadPopoverController();
+  final _overflowPopover = ShadPopoverController();
+
+  @override
+  void dispose() {
+    _chipPopover.dispose();
+    _overflowPopover.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth > 1100;
+        final p = ShadTheme.of(context).colorScheme;
+        final canBack = ref.watch(
+          studySessionProvider.select(
+            (library) => library.space.activeTab?.canBack ?? false,
+          ),
+        );
+        final canForward = ref.watch(
+          studySessionProvider.select(
+            (library) => library.space.activeTab?.canForward ?? false,
+          ),
+        );
+        final panelOpen = ref.watch(
+          activePanelProvider.select((request) => request != null),
+        );
+        final panelKey = ref.watch(
+          activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+        );
+
+        final leading = <Widget>[
+          QuietIconButton(
+            label: widget.compact
+                ? 'Open study panel'
+                : widget.sidebarVisible
+                ? 'Hide sidebar'
+                : 'Show sidebar',
+            onPressed: widget.onToggleSidebar,
+            icon: AssetIcon(
+              'assets/icons/sidebar.svg',
+              color: p.mutedForeground,
+              size: 18,
+            ),
+          ),
+          if (!widget.compact) ...[
+            QuietIconButton(
+              label: 'Back',
+              icon: const Icon(Icons.arrow_back, size: 16),
+              onPressed: canBack
+                  ? () => ref.read(studySessionProvider.notifier).back()
+                  : null,
+            ),
+            QuietIconButton(
+              label: 'Forward',
+              icon: const Icon(Icons.arrow_forward, size: 16),
+              onPressed: canForward
+                  ? () => ref.read(studySessionProvider.notifier).forward()
+                  : null,
+            ),
+          ],
+        ];
+
+        final trailingWide = <Widget>[
+          QuietIconButton(
+            label: panelOpen ? 'Close panel' : 'Open panel',
+            onPressed: () =>
+                ref.read(tabPanelProvider.notifier).toggle(panelKey),
+            icon: Transform(
+              transform: Matrix4.diagonal3Values(-1, 1, 1),
+              alignment: Alignment.center,
+              child: AssetIcon(
+                'assets/icons/sidebar.svg',
+                color: p.mutedForeground,
+                size: 18,
+              ),
+            ),
+          ),
+          const ThemeToggleButton(),
+        ];
+
+        return SizedBox(
+          height: ReadingLayout.toolbarHeight(widget.compact),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: widget.compact ? 6 : 24),
+            child: Row(
+              children: [
+                ...leading,
+                const SizedBox(width: 8),
+                if (wide)
+                  const AddressPill()
+                else
+                  _ReferenceChip(popover: _chipPopover),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ReadingSearchField(
+                    key: const ValueKey('browser-search-field'),
+                    compact: widget.compact,
+                  ),
+                ),
+                if (wide || widget.compact)
+                  ...trailingWide
+                else ...[
+                  _OverflowButton(popover: _overflowPopover),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The wide address pill: translation, book and chapter dropdowns in one
+/// bordered segment control. There is deliberately no verse segment —
+/// verse references are typed in the search omnibox (issue #12 review).
+/// While the shelf loads (or on commentary/new-tab) it degrades to a
+/// quiet label instead of throwing or showing stale options.
+class AddressPill extends ConsumerWidget {
+  const AddressPill({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ShadTheme.of(context).colorScheme;
+    final anchor = ref.watch(
+      studySessionProvider.select(
+        (library) => library.space.activeTab?.currentStudyTab,
+      ),
+    );
+    final location = anchor?.location;
+    final isBible =
+        anchor != null && anchor.kind == StudyTabKind.bible && location != null;
+
+    if (anchor == null) {
+      return _pillShell(
+        p,
+        Text(
+          'New tab',
+          style: TextStyle(fontSize: 11, color: p.mutedForeground),
+        ),
+      );
+    }
+    if (!isBible) {
+      return _pillShell(
+        p,
+        Text(
+          'Matthew Henry’s Commentary',
+          style: TextStyle(fontSize: 11, color: p.mutedForeground),
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    final shelf = ref.watch(bookshelfForProvider(anchor.resourceId)).value;
+    final bookId = location.bookId;
+    final chapter = location.chapter;
+    final chapters = shelf?.chapters(bookId) ?? [chapter];
+    final session = ref.read(studySessionProvider.notifier);
+
+    return _pillShell(
+      p,
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _TranslationSegment(),
+          _divider(p),
+          _segment<String>(
+            // Keyed by value so navigation (history, chevrons, another
+            // dropdown) re-seeds the trigger label immediately.
+            key: ValueKey('book-$bookId'),
+            value: bookId,
+            label: shelf?.byId(bookId)?.name ?? bookId,
+            options: [
+              for (final book in shelf?.books ?? const <Book>[])
+                if ((shelf?.chapters(book.id).isNotEmpty) ?? false)
+                  (value: book.id, label: book.name),
+            ],
+            enabled: shelf != null,
+            onChanged: (id) => session.goToReference(bookId: id, chapter: 1),
+          ),
+          _divider(p),
+          _segment<int>(
+            key: ValueKey('chapter-$bookId-$chapter'),
+            value: chapter,
+            label: '$chapter',
+            options: [for (final c in chapters) (value: c, label: '$c')],
+            enabled: shelf != null,
+            onChanged: (c) => session.goToReference(bookId: bookId, chapter: c),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pillShell(ShadColorScheme p, Widget child) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: p.popover,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: p.border),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _divider(ShadColorScheme p) => Container(
+    width: 1,
+    height: 16,
+    margin: const EdgeInsets.symmetric(horizontal: 2),
+    color: p.border,
+  );
+
+  /// One dropdown segment. [options] are (value, label) pairs; the trigger
+  /// is bare text + a centred chevron (the chevron alignment is the
+  /// `Address Segment` component's counter-axis centring).
+  Widget _segment<T>({
+    required Key key,
+    required T value,
+    required String label,
+    required List<({T value, String label})> options,
+    required bool enabled,
+    required ValueChanged<T> onChanged,
+  }) {
+    return Builder(
+      builder: (context) {
+        final p = ShadTheme.of(context).colorScheme;
+        const transparent = ShadDecoration(
+          border: ShadBorder.none,
+          focusedBorder: ShadBorder.none,
+          secondaryBorder: ShadBorder.none,
+          secondaryFocusedBorder: ShadBorder.none,
+        );
+        return ShadSelect<T>(
+          key: key,
+          initialValue: value,
+          enabled: enabled && options.length > 1,
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+          decoration: transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          selectedOptionBuilder: (context, v) =>
+              Text(label, style: TextStyle(fontSize: 11, color: p.foreground)),
+          trailing: Icon(
+            Icons.keyboard_arrow_down,
+            size: 13,
+            color: p.mutedForeground,
+          ),
+          options: [
+            for (final o in options)
+              ShadOption<T>(
+                value: o.value,
+                selectedIcon: Icon(
+                  Icons.check,
+                  size: 14,
+                  color: p.mutedForeground,
+                ),
+                child: Text(o.label, style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The translation segment of [AddressPill]. Mirrors the old
+/// TranslationSelector behaviour (installed ids, page's own translation,
+/// switch re-anchors the tab) with pill-appropriate padding.
+class _TranslationSegment extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ShadTheme.of(context).colorScheme;
+    final installed = ref.watch(installedTranslationsProvider);
+    final activeTabResource = ref.watch(
+      studySessionProvider.select(
+        (library) => library.space.activeTab?.currentStudyTab.resourceId,
+      ),
+    );
+    final current = activeTabResource ?? ref.watch(activeTranslationIdProvider);
+    const transparent = ShadDecoration(
+      border: ShadBorder.none,
+      focusedBorder: ShadBorder.none,
+      secondaryBorder: ShadBorder.none,
+      secondaryFocusedBorder: ShadBorder.none,
+    );
+    return ShadSelect<String>(
+      key: ValueKey('translation-$current'),
+      initialValue: current,
+      enabled: installed.length > 1,
+      onChanged: (id) {
+        if (id != null) {
+          ref.read(studySessionProvider.notifier).switchTranslation(id);
+        }
+      },
+      decoration: transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      selectedOptionBuilder: (context, value) => Text(
+        value.toUpperCase(),
+        style: TextStyle(fontSize: 11, color: p.mutedForeground),
+      ),
+      trailing: Icon(
+        Icons.keyboard_arrow_down,
+        size: 13,
+        color: p.mutedForeground,
+      ),
+      options: [
+        for (final id in installed)
+          ShadOption<String>(
+            value: id,
+            selectedIcon: Icon(Icons.check, size: 14, color: p.mutedForeground),
+            child: Text(id.toUpperCase(), style: const TextStyle(fontSize: 12)),
+          ),
+      ],
+    );
+  }
+}
+
+/// Narrow-bar reference chip: names the current chapter and opens the
+/// full [AddressPill] pickers in a popover below the bar.
+class _ReferenceChip extends ConsumerWidget {
+  const _ReferenceChip({required this.popover});
+  final ShadPopoverController popover;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ShadTheme.of(context).colorScheme;
+    final anchor = ref.watch(
+      studySessionProvider.select(
+        (library) => library.space.activeTab?.currentStudyTab,
+      ),
+    );
+    final label = anchor == null
+        ? 'New tab'
+        : chapterTitleOf(anchor.title, anchor.resourceId);
+    return ShadPopover(
+      controller: popover,
+      padding: EdgeInsets.zero,
+      decoration: ShadDecoration(
+        color: p.popover,
+        border: ShadBorder.fromBorderSide(
+          ShadBorderSide(color: p.border, width: 1),
+          radius: BorderRadius.circular(10),
+        ),
+      ),
+      popover: (context) =>
+          const Padding(padding: EdgeInsets.all(8), child: AddressPill()),
+      child: ShadButton.ghost(
+        onPressed: () => popover.toggle(),
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        foregroundColor: p.foreground,
+        decoration: ShadDecoration(
+          border: ShadBorder.fromBorderSide(
+            ShadBorderSide(color: p.border, width: 1),
+            radius: BorderRadius.circular(6),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.keyboard_arrow_down, size: 13, color: p.mutedForeground),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Narrow-bar overflow: right-panel toggle and theme in a drop-down card.
+class _OverflowButton extends ConsumerWidget {
+  const _OverflowButton({required this.popover});
+  final ShadPopoverController popover;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ShadTheme.of(context).colorScheme;
+    final panelOpen = ref.watch(
+      activePanelProvider.select((request) => request != null),
+    );
+    final panelKey = ref.watch(
+      activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+    );
+    return ShadPopover(
+      controller: popover,
+      padding: EdgeInsets.zero,
+      decoration: ShadDecoration(
+        color: p.popover,
+        border: ShadBorder.fromBorderSide(
+          ShadBorderSide(color: p.border, width: 1),
+          radius: BorderRadius.circular(10),
+        ),
+      ),
+      popover: (context) => SizedBox(
+        width: 220,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _menuRow(
+              context,
+              icon: Icons.view_sidebar_outlined,
+              label: panelOpen ? 'Close panel' : 'Open panel',
+              onTap: () {
+                popover.hide();
+                ref.read(tabPanelProvider.notifier).toggle(panelKey);
+              },
+            ),
+            _menuRow(
+              context,
+              icon: Icons.light_mode_outlined,
+              label: 'Theme',
+              onTap: () {
+                popover.hide();
+                ref.read(themeSettingProvider.notifier).cycle();
+              },
+            ),
+          ],
+        ),
+      ),
+      child: QuietIconButton(
+        label: 'More controls',
+        icon: const Icon(Icons.more_horiz, size: 18),
+        onPressed: () => popover.toggle(),
+      ),
+    );
+  }
+
+  Widget _menuRow(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final p = ShadTheme.of(context).colorScheme;
+    return ShadButton.ghost(
+      onPressed: onTap,
+      expands: true,
+      height: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      foregroundColor: p.foreground,
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: p.mutedForeground),
+          const SizedBox(width: 10),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The omnibox: the only typed field in the bar. Reference completions
+/// and keyword hits both land here (`searchSuggestionsProvider` already
+/// merges them). Results render in a [ShadPopover] anchored under the
+/// field, exactly as wide as the field, with no scrim.
+///
+/// Focus contract (Cmd/Ctrl+L): pre-fill the current book + chapter and
+/// select everything, so the next keystroke overwrites it. The popover
+/// is shown on focus gain and hidden on submit/Escape/outside tap —
+/// never bound to focus loss alone, or a row under the pointer could
+/// unmount mid-press.
+class ReadingSearchField extends ConsumerStatefulWidget {
+  const ReadingSearchField({super.key, required this.compact});
+  final bool compact;
+
+  @override
+  ConsumerState<ReadingSearchField> createState() => _ReadingSearchFieldState();
+}
+
+class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
+  static const _debounceDuration = Duration(milliseconds: 125);
+
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+  final _popover = ShadPopoverController();
+
+  Timer? _debounceTimer;
+  String _debouncedQuery = '';
+  int _highlight = 0;
+  bool _pointerMoved = false;
+  double _fieldWidth = 320;
+  bool _programmatic = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onText);
+    _focus.addListener(_onFocus);
+    // Cmd/Ctrl+L: whoever bumped the counter owns focus. Listen manually
+    // so it works even while the field already has focus (re-select).
+    ref.listenManual<int>(searchFocusRequestProvider, (prev, next) {
+      if (prev != next) _focusAndPrefill();
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    _controller.removeListener(_onText);
+    _focus.removeListener(_onFocus);
+    _controller.dispose();
+    _focus.dispose();
+    _popover.dispose();
+    super.dispose();
+  }
+
+  bool get _isDebouncing =>
+      _controller.text.isNotEmpty && _debouncedQuery != _controller.text;
+
+  List<SearchSuggestion> get _selectable {
+    if (_isDebouncing) return const <SearchSuggestion>[];
+    return (ref.read(searchSuggestionsProvider(_debouncedQuery)).value ??
+            const <SearchSuggestion>[])
+        .where((row) => row.anchor != null)
+        .toList();
+  }
+
+  void _onFocus() {
+    if (!_focus.hasFocus) return;
+    _focusAndPrefill(fromFocusGain: true);
+  }
+
+  /// Focuses (if needed), pre-fills the current reference, selects it all,
+  /// and opens the results popover. Async only for the book name lookup;
+  /// failures fall back to the raw book id.
+  Future<void> _focusAndPrefill({bool fromFocusGain = false}) async {
+    if (!_focus.hasFocus) _focus.requestFocus();
+    final anchor = ref.read(activeTabProvider)?.currentStudyTab;
+    final location = anchor?.location;
+    if (anchor != null &&
+        anchor.kind == StudyTabKind.bible &&
+        location != null) {
+      String bookName = location.bookId;
+      try {
+        final shelf = await ref.read(
+          bookshelfForProvider(anchor.resourceId).future,
+        );
+        bookName = shelf?.byId(location.bookId)?.name ?? bookName;
+      } catch (_) {
+        // Keep the id fallback; prefill must never throw.
+      }
+      if (!mounted) return;
+      _programmatic = true;
+      _controller.text = '${bookName} ${location.chapter}';
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+      _programmatic = false;
+      _debouncedQuery = _controller.text;
+      _highlight = 0;
+      _pointerMoved = false;
+      setState(() {});
+    }
+    _popover.show();
+    ref.read(navMenuOpenProvider.notifier).setOpen(true);
+  }
+
+  void _closePopover() {
+    _popover.hide();
+    if (mounted) ref.read(navMenuOpenProvider.notifier).setOpen(false);
+  }
+
+  void _onText() {
+    if (_programmatic) return;
+    _highlight = 0;
+    _pointerMoved = false;
+    final text = _controller.text;
+    if (text.isEmpty) {
+      _debounceTimer?.cancel();
+      _debouncedQuery = '';
+      setState(() {});
+      return;
+    }
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_debounceDuration, () {
+      if (!mounted) return;
+      setState(() {
+        _debouncedQuery = text;
+        _highlight = 0;
+        _pointerMoved = false;
+      });
+    });
+    setState(() {});
+  }
+
+  Future<void> _onSubmitted(String value) async {
+    _debounceTimer?.cancel();
+    if (_debouncedQuery != value) {
+      _debouncedQuery = value;
+      setState(() {});
+    }
+    try {
+      final rows = await ref.read(searchSuggestionsProvider(value).future);
+      final selectable = rows.where((row) => row.anchor != null).toList();
+      if (selectable.isNotEmpty) {
+        _choose(selectable[min(_highlight, selectable.length - 1)]);
+      }
+    } catch (_) {
+      // Nothing valid resolved; keep the popover up for correction.
+    }
+  }
+
+  /// The bar's choice semantics: take over the active tab (history push),
+  /// or open a new tab when there is none. Verse choices also open the
+  /// verse panel, mirroring the old overlay/inline behaviour.
+  void _choose(SearchSuggestion suggestion) {
+    final anchor = suggestion.anchor;
+    _closePopover();
+    if (anchor == null) return;
+    ref.read(studySessionProvider.notifier).overrideActiveTab(anchor);
+    _programmatic = true;
+    _controller.clear();
+    _programmatic = false;
+    _debouncedQuery = '';
+    _focus.unfocus();
+    if (mounted) setState(() {});
+    final verse = anchor.location?.verse;
+    if (verse != null && verse > 1) {
+      final tab = ref.read(activeTabProvider);
+      if (tab != null) {
+        ref.read(tabPanelProvider.notifier).open(tab.uuid, const VersePanel());
+      }
+    }
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      _closePopover();
+      _focus.unfocus();
+      return KeyEventResult.handled;
+    }
+    final count = _selectable.length;
+    if (count == 0) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      setState(() => _highlight = min(_highlight + 1, count - 1));
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      setState(() => _highlight = max(_highlight - 1, 0));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ShadTheme.of(context).colorScheme;
+    final compact = widget.compact;
+    final suggestions = _isDebouncing
+        ? const <SearchSuggestion>[]
+        : (ref
+                  .watch(searchSuggestionsProvider(_debouncedQuery))
+                  .unwrapPrevious()
+                  .value ??
+              const <SearchSuggestion>[]);
+    final selectable = suggestions.where((row) => row.anchor != null).length;
+    if (_highlight >= selectable) _highlight = 0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _fieldWidth = constraints.maxWidth;
+        final focused = _focus.hasFocus;
+        final border = ShadBorder.fromBorderSide(
+          ShadBorderSide(color: focused ? p.ring : p.border, width: 1),
+          radius: BorderRadius.circular(6),
+        );
+        return Focus(
+          canRequestFocus: false,
+          onKeyEvent: _handleKey,
+          child: Listener(
+            onPointerMove: (_) => _pointerMoved = true,
+            child: ShadPopover(
+              controller: _popover,
+              padding: const EdgeInsets.all(6),
+              decoration: ShadDecoration(
+                color: p.popover,
+                border: ShadBorder.fromBorderSide(
+                  ShadBorderSide(color: p.border, width: 1),
+                  radius: BorderRadius.circular(10),
+                ),
+              ),
+              popover: (context) => SizedBox(
+                width: _fieldWidth,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 420),
+                  child: SingleChildScrollView(
+                    child: SuggestionList(
+                      suggestions: suggestions,
+                      highlight: _highlight,
+                      compact: true,
+                      onSelect: _choose,
+                      onHover: (index) {
+                        if (!_pointerMoved) return;
+                        setState(() => _highlight = index);
+                      },
+                      emptyHint: _debouncedQuery.isEmpty
+                          ? 'Try John 1:1   or   “in the beginning”'
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+              child: ShadInput(
+                key: const ValueKey('browser-search-field-input'),
+                controller: _controller,
+                focusNode: _focus,
+                onSubmitted: _onSubmitted,
+                style: TextStyle(
+                  fontSize: compact ? 10 : 12,
+                  height: 1.5,
+                  color: p.foreground,
+                ),
+                cursorColor: p.mutedForeground,
+                placeholder: Text(
+                  'Go to a passage or search your books',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 10 : 12,
+                    height: 1.5,
+                    color: p.mutedForeground,
+                  ),
+                ),
+                leading: Icon(
+                  Icons.search,
+                  size: compact ? 15 : 18,
+                  color: focused ? p.foreground : p.mutedForeground,
+                ),
+                trailing: compact
+                    ? null
+                    : ShortcutHint(
+                        '${shortcutModifier(context)} L',
+                        bordered: true,
+                      ),
+                gap: compact ? 10 : 14,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 12 : 16,
+                  vertical: compact ? 8 : 10,
+                ),
+                decoration: ShadDecoration(
+                  color: p.popover,
+                  border: border,
+                  focusedBorder: border,
+                  disableSecondaryBorder: true,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
