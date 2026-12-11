@@ -589,7 +589,7 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byType(ReferenceAddress),
+        of: find.byType(AddressPill),
         matching: find.text('John 1:3'),
       ),
       findsNothing,
@@ -1388,10 +1388,7 @@ void main() {
 
       // New-tab view is mounted and reference address shows 'New tab'.
       expect(find.text('New tab'), findsWidgets);
-      expect(
-        find.text('Go to a passage or search your books'),
-        findsOneWidget,
-      );
+      expect(find.text('Go to a passage or search your books'), findsOneWidget);
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
@@ -1403,10 +1400,7 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(find.text('New tab'), findsWidgets);
-      expect(
-        find.text('Go to a passage or search your books'),
-        findsOneWidget,
-      );
+      expect(find.text('Go to a passage or search your books'), findsOneWidget);
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
