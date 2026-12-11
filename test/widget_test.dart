@@ -350,7 +350,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the footer trigger focuses the browser-bar search', (
+  testWidgets('Cmd+L focuses and pre-fills the browser-bar search', (
     tester,
   ) async {
     _desktop(tester);
@@ -359,10 +359,12 @@ void main() {
     await _searchAndOpen(tester, 'psalm 23');
     // The browser bar's search is the live field on the reading page.
     expect(find.byType(EditableText), findsOneWidget);
-    await tester.tap(find.text('Go to a passage or search your books').last);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
-    // The footer trigger focuses the bar field, left blank on purpose:
-    // the address dropdowns already name the current reference.
+    // Cmd+L focuses the bar field, left blank on purpose: the address
+    // dropdowns already name the current reference.
     expect(find.byType(EditableText), findsOneWidget);
     expect(
       tester
@@ -395,8 +397,10 @@ void main() {
       findsOneWidget,
     );
 
-    // Reopen the overlay before choosing.
-    await tester.tap(find.text('Go to a passage or search your books').last);
+    // Re-focus with Cmd+L before choosing.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.byType(EditableText), findsOneWidget);
 
@@ -1688,12 +1692,17 @@ void main() {
     // The sidebar's New tab row.
     expectStartAligned(find.text('New tab'), 'the New tab label');
 
-    // The reading page's inert search trigger: left-aligned hint, and a
-    // border that actually renders.
-    final hint = find.text('Go to a passage or search your books').last;
-    final trigger = find.ancestor(of: hint, matching: find.byType(ShadButton));
-    expectStartAligned(hint, 'the in-tab search hint');
-    final side = tester.widget<ShadButton>(trigger).decoration?.border?.top;
+    // The browser-bar search field: left-aligned hint, and a border that
+    // actually renders (the footer trigger it replaced is gone).
+    final hint = find.text('Go to a passage or search your books');
+    expectStartAligned(hint, 'the bar search hint');
+    final side = tester
+        .widget<ShadInput>(
+          find.byKey(const ValueKey('browser-search-field-input')),
+        )
+        .decoration
+        ?.border
+        ?.top;
     expect(side, isNotNull, reason: 'the trigger is configured with a border');
     expect(
       side!.toBorderSide(),
