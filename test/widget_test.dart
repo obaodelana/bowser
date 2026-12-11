@@ -93,21 +93,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     // The workspace starts empty, so the shell opens on the new-tab page.
+    // No FAB and no bar there: the sidebar simply stays visible.
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
     expect(find.byType(EditableText), findsOneWidget);
-    final sidebarIcon = tester.widget<Icon>(
+    expect(find.byTooltip('Hide sidebar'), findsNothing);
+
+    // The toggle lives in the browser bar on reading pages.
+    await _searchAndOpen(tester, 'john 1');
+    final sidebarIcon = tester.widget<AssetIcon>(
       find.descendant(
         of: find.byTooltip('Hide sidebar'),
-        matching: find.byType(Icon),
+        matching: find.byType(AssetIcon),
       ),
     );
-    expect(sidebarIcon.icon, Icons.view_sidebar_outlined);
+    expect(sidebarIcon.asset, 'assets/icons/sidebar.svg');
     await tester.tap(find.byTooltip('Hide sidebar'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsNothing);
-    expect(find.byType(EditableText), findsOneWidget);
     expect(find.byTooltip('Show sidebar'), findsOneWidget);
 
+    // Collapsed state survives a trip through the mobile panel.
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     await _openMobileTabs(tester);

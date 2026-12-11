@@ -119,30 +119,34 @@ class _NewTabControlsState extends ConsumerState<NewTabControls> {
             ],
           ),
         ),
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: p.popover,
-              border: Border.all(color: p.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: QuietIconButton(
-              label: fabLabel,
-              icon: const Icon(Icons.view_sidebar_outlined, size: 24),
-              size: 56,
-              onPressed: widget.onToggleTabs,
+        // The FAB is mobile-only (issue #12 review): desktop has the
+        // sidebar toggle in the browser bar on reading pages, and the
+        // sidebar simply stays visible on the desktop new-tab page.
+        if (widget.compact)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: p.popover,
+                border: Border.all(color: p.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: QuietIconButton(
+                label: fabLabel,
+                icon: const Icon(Icons.view_sidebar_outlined, size: 24),
+                size: 56,
+                onPressed: widget.onToggleTabs,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
