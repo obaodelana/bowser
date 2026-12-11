@@ -458,8 +458,8 @@ void main() {
     expect(find.text('Genesis 1 KJV'), findsNWidgets(2));
     expect(
       find.text('Genesis 1'),
-      findsNWidgets(2),
-    ); // bottom chip + drawer header
+      findsOneWidget,
+    ); // bottom chip only (no top bar on mobile)
 
     // Closing the active tab (Genesis 1) focuses the tab to its left.
     await tester.tap(find.byTooltip('Close tab').last);
