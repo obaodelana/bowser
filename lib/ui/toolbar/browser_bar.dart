@@ -783,11 +783,12 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
                         offset: widget.opensAbove
                             ? const Offset(0, -4)
                             : const Offset(0, 4),
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          // Exactly as wide as the field (issue #12
-                          // review): fixed-width box, padding inside it.
-                          child: SizedBox(
+                        // Exactly as wide as the field (issue #12
+                        // review): fixed-width box, padding inside it.
+                        // No Align here: it inflates the follower to
+                        // full overlay height and breaks the upward
+                        // (mobile) anchor.
+                        child: SizedBox(
                             width: _fieldWidth,
                             child: Container(
                               decoration: BoxDecoration(
