@@ -101,7 +101,7 @@ final class PassageSuggester {
         ]);
       }
     }
-    return _ranked(rows).take(_maxRows).toList();
+    return _ranked(rows, query, books.firstOrNull?.id).take(_maxRows).toList();
   }
 
   /// Book queries have no bare book row: every matched book surfaces
@@ -231,16 +231,37 @@ final class PassageSuggester {
       if ('$number'.startsWith('$typed')) number,
   ];
 
-  /// Rows the history knows come first by hits, then structural matches in
-  /// generated order. The index tiebreak keeps equal-hit rows in the order
-  /// they were generated (history recency), which Dart's sort would not
-  /// guarantee on its own.
-  List<SearchSuggestion> _ranked(List<SearchSuggestion> rows) {
+  /// Ranking tiers, highest first:
+  ///   1. the exact parsed reference (top-ranked book + typed chapter/verse),
+  ///   2. history rows by hit count,
+  ///   3. everything else in generated order.
+  ///
+  /// History alone must not bury the reference the reader actually typed:
+  /// searching `john 1` with `John 10` and `3 John 1` in history used to
+  /// surface `John 1` third (issue #12). The exact tier fixes that while
+  /// keeping history useful for ambiguous/book-only queries. The index
+  /// tiebreak keeps equal rows in generated order (Dart's sort is unstable).
+  List<SearchSuggestion> _ranked(
+    List<SearchSuggestion> rows,
+    PassageQuery query,
+    String? topBookId,
+  ) {
+    bool isExact(SearchSuggestion row) {
+      final loc = row.anchor?.location;
+      if (loc == null || query.chapter == null || topBookId == null) {
+        return false;
+      }
+      return loc.bookId == topBookId &&
+          loc.chapter == query.chapter &&
+          loc.verse == (query.verse ?? 1);
+    }
+
     final decorated =
         [
           for (final (index, row) in rows.indexed)
-            (hits: row.hits ?? -1, index: index, row: row),
+            (exact: isExact(row), hits: row.hits ?? -1, index: index, row: row),
         ]..sort((a, b) {
+          if (a.exact != b.exact) return a.exact ? -1 : 1;
           final byHits = b.hits.compareTo(a.hits);
           return byHits != 0 ? byHits : a.index.compareTo(b.index);
         });

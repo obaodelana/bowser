@@ -68,7 +68,15 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
   String _debouncedQuery = '';
 
   /// Keyboard position among the selectable rows; hint lines are skipped.
+  /// Always starts at the first selectable row when a query resolves, so
+  /// Enter/clickless keyboard use lands on the best match, not wherever
+  /// the pointer happened to rest (issue #12).
   int _highlight = 0;
+
+  /// Whether the pointer has actually moved since the current results
+  /// appeared. A row under a stationary cursor fires hover on mount and
+  /// would steal the keyboard highlight before the reader types.
+  bool _pointerMoved = false;
 
   @override
   void initState() {
@@ -107,6 +115,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
 
   void _onText() {
     _highlight = 0;
+    _pointerMoved = false;
     final text = _controller.text;
     widget.onQueryChanged?.call(text);
     if (text.isEmpty) {
@@ -122,6 +131,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
       setState(() {
         _debouncedQuery = text;
         _highlight = 0;
+        _pointerMoved = false;
       });
     });
     setState(() {});
@@ -191,12 +201,15 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     }
     final count = _selectable.length;
     if (count == 0) return KeyEventResult.ignored;
+    // Clamp, never wrap: arrow-up on the first row (or arrow-down on the
+    // last) stays put. Wrapping to the opposite end made keyboard-only
+    // navigation jump unexpectedly (issue #12).
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      setState(() => _highlight = (_highlight + 1) % count);
+      setState(() => _highlight = min(_highlight + 1, count - 1));
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      setState(() => _highlight = (_highlight - 1 + count) % count);
+      setState(() => _highlight = max(_highlight - 1, 0));
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -219,43 +232,50 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
         : (rows.value ?? const <SearchSuggestion>[]);
     final selectable = suggestions.where((row) => row.anchor != null).length;
     if (_highlight >= selectable) {
-      _highlight = selectable == 0 ? 0 : selectable - 1;
+      // A shrunk result set resets to the first row rather than landing
+      // on the last one.
+      _highlight = 0;
     }
 
     return Focus(
       canRequestFocus: false,
       onKeyEvent: _handleKey,
-      // The field stays pinned while everything under it — results,
-      // recents, favourites — scrolls in the window's remaining height, so
-      // the search bar is always in view.
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildField(context, p, _focus.hasFocus),
-          SizedBox(height: widget.compact ? 10 : 18),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ..._buildResults(
-                    suggestions,
-                    selectable,
-                    emptyHint: (!_isDebouncing && rows.hasValue)
-                        ? widget.emptyHint
-                        : null,
-                  ),
-                  // At rest (empty query) the page surfaces the user's
-                  // favourites below the recents; typing makes the search
-                  // results the page.
-                  if (_controller.text.isEmpty)
-                    FavouritesSection(compact: widget.compact),
-                  SizedBox(height: widget.compact ? 32 : 48),
-                ],
+      child: Listener(
+        // Deliberate pointer movement arms hover-to-highlight; a cursor
+        // merely resting over a freshly mounted row does not.
+        onPointerMove: (_) => _pointerMoved = true,
+        // The field stays pinned while everything under it — results,
+        // recents, favourites — scrolls in the window's remaining height, so
+        // the search bar is always in view.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildField(context, p, _focus.hasFocus),
+            SizedBox(height: widget.compact ? 10 : 18),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._buildResults(
+                      suggestions,
+                      selectable,
+                      emptyHint: (!_isDebouncing && rows.hasValue)
+                          ? widget.emptyHint
+                          : null,
+                    ),
+                    // At rest (empty query) the page surfaces the user's
+                    // favourites below the recents; typing makes the search
+                    // results the page.
+                    if (_controller.text.isEmpty)
+                      FavouritesSection(compact: widget.compact),
+                    SizedBox(height: widget.compact ? 32 : 48),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -330,7 +350,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
             highlighted: selectableIndex == _highlight,
             onSelect: () => _submit(suggestion),
             onHover: (hovering) {
-              if (!hovering) return;
+              if (!hovering || !_pointerMoved) return;
               setState(() => _highlight = selectableIndex);
             },
           ),

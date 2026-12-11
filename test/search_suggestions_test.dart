@@ -247,4 +247,24 @@ void main() {
     expect(rows.first.hits, 2);
     expect(rows.first.detail, '2 searches');
   });
+
+  // Regression for issue #12: history hits (`John 10`, `3 John 1`) used to
+  // bury the exact `John 1` row in third place. The exact parsed reference
+  // must outrank history; history still orders the remaining rows.
+  test('exact reference outranks history hits', () async {
+    StudyTab tabFor(String bookId, int chapter) => StudyTab(
+      title: '$bookId $chapter',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: bookId, chapter: chapter),
+    );
+    final history = SearchHistory()
+        .record(tabFor('john', 10), DateTime(2026))
+        .record(tabFor('john', 1), DateTime(2026, 1, 2))
+        .record(tabFor('3john', 1), DateTime(2026, 1, 3));
+    final rows = await suggester.suggest('john 1', history: history);
+    expect(rows.first.label, 'John 1');
+    expect(rows.first.anchor?.location?.bookId, 'john');
+    expect(rows.first.anchor?.location?.chapter, 1);
+  });
 }
