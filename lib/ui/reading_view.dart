@@ -184,6 +184,39 @@ class _ReadingViewState extends State<ReadingView> {
         final chevronTop = compact
             ? constraints.maxHeight - 60
             : constraints.maxHeight / 2 - 22;
+        // Mobile chevrons get a small circular backdrop so they stay
+        // visible over scripture text (review feedback); desktop keeps
+        // the quiet bare buttons.
+        final p = ShadTheme.of(context).colorScheme;
+        Widget chevronButton({
+          required String label,
+          required IconData icon,
+          required VoidCallback? onPressed,
+        }) {
+          final button = QuietIconButton(
+            label: label,
+            icon: Icon(icon, size: 18),
+            size: 44,
+            onPressed: onPressed,
+          );
+          if (!compact) return button;
+          return Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: p.popover,
+              border: Border.all(color: p.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: button,
+          );
+        }
+
         return Stack(
           children: [
             Column(
@@ -246,20 +279,18 @@ class _ReadingViewState extends State<ReadingView> {
             Positioned(
               left: 8,
               top: chevronTop,
-              child: QuietIconButton(
+              child: chevronButton(
                 label: 'Previous chapter',
-                icon: const Icon(Icons.chevron_left, size: 18),
-                size: 44,
+                icon: Icons.chevron_left,
                 onPressed: widget.onPreviousChapter,
               ),
             ),
             Positioned(
               right: 8,
               top: chevronTop,
-              child: QuietIconButton(
+              child: chevronButton(
                 label: 'Next chapter',
-                icon: const Icon(Icons.chevron_right, size: 18),
-                size: 44,
+                icon: Icons.chevron_right,
                 onPressed: widget.onNextChapter,
               ),
             ),
