@@ -9,7 +9,6 @@ import 'package:bowser/ui/reading_view.dart';
 import 'package:bowser/ui/sidebar/passage_tab.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
 import 'package:bowser/ui/toolbar/browser_bar.dart';
-import 'package:bowser/ui/toolbar/reference_address.dart';
 import 'package:bowser/ui/widgets/favourites_section.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
