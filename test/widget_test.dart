@@ -208,6 +208,22 @@ void main() {
     // Book segment is the second String select (translation is first).
     await tester.tap(find.byType(ShadSelect<String>).at(1));
     await tester.pumpAndSettle();
+    // The options menu is exactly as wide as the segment box
+    // (issue #12 review): it must not size to the widest option.
+    final bookBoxWidth = tester
+        .getSize(find.byType(ShadSelect<String>).at(1))
+        .width;
+    final optionWidth = tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.widgetWithText(ShadOption<String>, 'John').first,
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        )
+        .width;
+    expect(optionWidth, closeTo(bookBoxWidth, 2));
     await tester.ensureVisible(
       find.widgetWithText(ShadOption<String>, 'Genesis'),
     );
@@ -217,9 +233,7 @@ void main() {
     // Staged only: still on John 1, chapter menu now open.
     expect(find.text('John 1 KJV'), findsWidgets);
     expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
-    await tester.ensureVisible(
-      find.widgetWithText(ShadOption<int>, '2').first,
-    );
+    await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
     await tester.pumpAndSettle();

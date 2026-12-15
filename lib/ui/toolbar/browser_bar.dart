@@ -286,6 +286,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
           SizedBox(
             width: 122,
             child: _segment<String>(
+              width: 122,
               // Keyed by value so navigation (history, chevrons, another
               // dropdown) re-seeds the trigger label immediately.
               key: ValueKey('book-$effectiveBookId'),
@@ -315,6 +316,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
           SizedBox(
             width: 64,
             child: _segment<int>(
+              width: 64,
               key: ValueKey('chapter-$effectiveBookId-$effectiveChapter'),
               value: effectiveChapter,
               label: '$effectiveChapter',
@@ -366,6 +368,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
     required String label,
     required List<({T value, String label})> options,
     required bool enabled,
+    required double width,
     required ValueChanged<T> onChanged,
     ShadPopoverController? popoverController,
   }) {
@@ -381,6 +384,11 @@ class _AddressPillState extends ConsumerState<AddressPill> {
         return ShadSelect<T>(
           key: key,
           initialValue: value,
+          // The options menu is exactly as wide as this segment box
+          // (issue #12 review): without maxWidth it sizes to the
+          // widest option and overflows the trigger.
+          minWidth: width,
+          maxWidth: width,
           popoverController: popoverController,
           enabled: enabled && options.length > 1,
           onChanged: (v) {
@@ -459,6 +467,8 @@ class _TranslationSegment extends ConsumerWidget {
     );
     return ShadSelect<String>(
       key: ValueKey('translation-$current'),
+      minWidth: 76,
+      maxWidth: 76,
       initialValue: current,
       enabled: installed.length > 1,
       onChanged: (id) {
