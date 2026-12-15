@@ -143,8 +143,15 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
               children: [
                 ...leading,
                 const SizedBox(width: 8),
+                // Desktop (wide + narrow): translation gets its own
+                // inline control so it can change without opening the
+                // reference pickers (issue #12 review).
+                if (!widget.compact) ...[
+                  const TranslationControl(),
+                  const SizedBox(width: 8),
+                ],
                 if (wide)
-                  const AddressPill()
+                  const AddressPill(includeTranslation: false)
                 else
                   _ReferenceChip(popover: _chipPopover),
                 const SizedBox(width: 10),
@@ -168,16 +175,58 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
   }
 }
 
-/// The wide address pill: translation, book and chapter dropdowns in one
-/// bordered segment control. There is deliberately no verse segment —
-/// verse references are typed in the search omnibox (issue #12 review).
-/// While the shelf loads (or on commentary/new-tab) it degrades to a
-/// quiet label instead of throwing or showing stale options.
-class AddressPill extends ConsumerWidget {
-  const AddressPill({super.key});
+/// The wide address pill: translation (optionally), book and chapter
+/// dropdowns in one bordered segment control. There is deliberately no
+/// verse segment — verse references are typed in the search omnibox
+/// (issue #12 review).
+///
+/// Book-then-chapter flow (issue #12 review): picking a book does NOT
+/// navigate. It stages that book as pending and immediately opens the
+/// chapter selector; only choosing a chapter calls `goToReference`.
+/// Dismissing the chapter menu abandons the pending book.
+///
+/// On the desktop bar the translation lives in its own inline control
+/// ([TranslationControl]) so it can be changed without opening this
+/// pill; [includeTranslation] keeps it inside the pill for the narrow
+/// chip popover and the mobile picker sheet.
+class AddressPill extends ConsumerStatefulWidget {
+  const AddressPill({super.key, this.includeTranslation = true});
+  final bool includeTranslation;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AddressPill> createState() => _AddressPillState();
+}
+
+class _AddressPillState extends ConsumerState<AddressPill> {
+  final _chapterPopover = ShadPopoverController();
+
+  /// Book staged by the book dropdown, awaiting a chapter choice.
+  String? _pendingBookId;
+
+  @override
+  void initState() {
+    super.initState();
+    _chapterPopover.addListener(_onChapterPopoverToggle);
+  }
+
+  @override
+  void dispose() {
+    _chapterPopover.removeListener(_onChapterPopoverToggle);
+    _chapterPopover.dispose();
+    super.dispose();
+  }
+
+  /// Abandoning the chapter menu (tap outside / Escape — anything that
+  /// closes it without a selection clearing [_pendingBookId] first)
+  /// drops the staged book.
+  void _onChapterPopoverToggle() {
+    if (!_chapterPopover.isOpen && _pendingBookId != null && mounted) {
+      setState(() => _pendingBookId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
     final anchor = ref.watch(
       studySessionProvider.select(
@@ -211,38 +260,76 @@ class AddressPill extends ConsumerWidget {
     final shelf = ref.watch(bookshelfForProvider(anchor.resourceId)).value;
     final bookId = location.bookId;
     final chapter = location.chapter;
-    final chapters = shelf?.chapters(bookId) ?? [chapter];
     final session = ref.read(studySessionProvider.notifier);
+
+    // The staged book drives the chapter segment until a chapter is
+    // chosen (or the menu is dismissed, which clears it above).
+    final pending = _pendingBookId;
+    final effectiveBookId = (pending != null && shelf?.byId(pending) != null)
+        ? pending
+        : bookId;
+    final effectiveChapters = shelf?.chapters(effectiveBookId) ?? const <int>[];
+    final effectiveChapter = effectiveBookId == bookId
+        ? chapter
+        : (effectiveChapters.isNotEmpty ? effectiveChapters.first : chapter);
+    final chaptersLabelBook = shelf?.byId(effectiveBookId);
 
     return _pillShell(
       p,
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _TranslationSegment(),
-          _divider(p),
-          _segment<String>(
-            // Keyed by value so navigation (history, chevrons, another
-            // dropdown) re-seeds the trigger label immediately.
-            key: ValueKey('book-$bookId'),
-            value: bookId,
-            label: shelf?.byId(bookId)?.name ?? bookId,
-            options: [
-              for (final book in shelf?.books ?? const <Book>[])
-                if ((shelf?.chapters(book.id).isNotEmpty) ?? false)
-                  (value: book.id, label: book.name),
-            ],
-            enabled: shelf != null,
-            onChanged: (id) => session.goToReference(bookId: id, chapter: 1),
+          if (widget.includeTranslation) ...[
+            SizedBox(width: 76, child: _TranslationSegment()),
+            _divider(p),
+          ],
+          SizedBox(
+            width: 122,
+            child: _segment<String>(
+              // Keyed by value so navigation (history, chevrons, another
+              // dropdown) re-seeds the trigger label immediately.
+              key: ValueKey('book-$effectiveBookId'),
+              value: effectiveBookId,
+              label: chaptersLabelBook?.name ?? effectiveBookId,
+              options: [
+                for (final book in shelf?.books ?? const <Book>[])
+                  if ((shelf?.chapters(book.id).isNotEmpty) ?? false)
+                    (value: book.id, label: book.name),
+              ],
+              enabled: shelf != null,
+              onChanged: (id) {
+                if (id == bookId) {
+                  setState(() => _pendingBookId = null);
+                  return;
+                }
+                // Stage the book, then open the chapter selector. No
+                // navigation happens until a chapter is chosen.
+                setState(() => _pendingBookId = id);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _chapterPopover.show();
+                });
+              },
+            ),
           ),
           _divider(p),
-          _segment<int>(
-            key: ValueKey('chapter-$bookId-$chapter'),
-            value: chapter,
-            label: '$chapter',
-            options: [for (final c in chapters) (value: c, label: '$c')],
-            enabled: shelf != null,
-            onChanged: (c) => session.goToReference(bookId: bookId, chapter: c),
+          SizedBox(
+            width: 64,
+            child: _segment<int>(
+              key: ValueKey('chapter-$effectiveBookId-$effectiveChapter'),
+              value: effectiveChapter,
+              label: '$effectiveChapter',
+              options: [
+                for (final c in effectiveChapters) (value: c, label: '$c'),
+              ],
+              enabled: shelf != null,
+              popoverController: _chapterPopover,
+              onChanged: (c) {
+                // Clear pending *before* the popover-close listener runs
+                // so it does not fight the navigation.
+                setState(() => _pendingBookId = null);
+                session.goToReference(bookId: effectiveBookId, chapter: c);
+              },
+            ),
           ),
         ],
       ),
@@ -270,7 +357,9 @@ class AddressPill extends ConsumerWidget {
 
   /// One dropdown segment. [options] are (value, label) pairs; the trigger
   /// is bare text + a centred chevron (the chevron alignment is the
-  /// `Address Segment` component's counter-axis centring).
+  /// `Address Segment` component's counter-axis centring). Option text
+  /// carries an explicit foreground colour — uncoloured option text
+  /// rendered white-on-white in the light theme (issue #12 review).
   Widget _segment<T>({
     required Key key,
     required T value,
@@ -278,6 +367,7 @@ class AddressPill extends ConsumerWidget {
     required List<({T value, String label})> options,
     required bool enabled,
     required ValueChanged<T> onChanged,
+    ShadPopoverController? popoverController,
   }) {
     return Builder(
       builder: (context) {
@@ -291,6 +381,7 @@ class AddressPill extends ConsumerWidget {
         return ShadSelect<T>(
           key: key,
           initialValue: value,
+          popoverController: popoverController,
           enabled: enabled && options.length > 1,
           onChanged: (v) {
             if (v != null) onChanged(v);
@@ -313,11 +404,35 @@ class AddressPill extends ConsumerWidget {
                   size: 14,
                   color: p.mutedForeground,
                 ),
-                child: Text(o.label, style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  o.label,
+                  style: TextStyle(fontSize: 12, color: p.foreground),
+                ),
               ),
           ],
         );
       },
+    );
+  }
+}
+
+/// The standalone translation control sitting inline in the desktop bar
+/// (issue #12 review), so the translation can change without opening
+/// the reference pill. Same bordered segment styling as the pill.
+class TranslationControl extends StatelessWidget {
+  const TranslationControl({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ShadTheme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: p.popover,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: p.border),
+      ),
+      child: SizedBox(width: 76, child: _TranslationSegment()),
     );
   }
 }
@@ -367,7 +482,10 @@ class _TranslationSegment extends ConsumerWidget {
           ShadOption<String>(
             value: id,
             selectedIcon: Icon(Icons.check, size: 14, color: p.mutedForeground),
-            child: Text(id.toUpperCase(), style: const TextStyle(fontSize: 12)),
+            child: Text(
+              id.toUpperCase(),
+              style: TextStyle(fontSize: 12, color: p.foreground),
+            ),
           ),
       ],
     );
@@ -401,8 +519,10 @@ class _ReferenceChip extends ConsumerWidget {
           radius: BorderRadius.circular(10),
         ),
       ),
-      popover: (context) =>
-          const Padding(padding: EdgeInsets.all(8), child: AddressPill()),
+      popover: (context) => const Padding(
+        padding: EdgeInsets.all(8),
+        child: AddressPill(includeTranslation: false),
+      ),
       child: ShadButton.ghost(
         onPressed: () => popover.toggle(),
         height: 36,

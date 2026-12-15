@@ -8,6 +8,7 @@ import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
 import 'package:bowser/ui/sidebar/passage_tab.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
+import 'package:bowser/ui/toolbar/browser_bar.dart';
 import 'package:bowser/ui/toolbar/reference_address.dart';
 import 'package:bowser/ui/widgets/favourites_section.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
@@ -187,6 +188,42 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  // Issue #12 review: the translation selector sits inline in the bar
+  // (not inside the reference pill), and picking a book only stages it —
+  // navigation happens when a chapter is then chosen.
+  testWidgets('book pick stages, chapter pick navigates; translation inline', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    // Translation is its own inline control in the bar.
+    expect(find.byType(TranslationControl), findsOneWidget);
+
+    // Book segment is the second String select (translation is first).
+    await tester.tap(find.byType(ShadSelect<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(ShadOption<String>, 'Genesis'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+    await tester.pumpAndSettle();
+    // Staged only: still on John 1, chapter menu now open.
+    expect(find.text('John 1 KJV'), findsWidgets);
+    expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
+    await tester.ensureVisible(
+      find.widgetWithText(ShadOption<int>, '2').first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2 KJV'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
