@@ -74,6 +74,10 @@ class _ReadingViewState extends State<ReadingView> {
   /// across different rows would be a tree corruption.
   final Map<int, GlobalKey> _rowKeys = {};
 
+  /// Inclusive last verse of each rendered paragraph block, keyed by its
+  /// first verse; folded blocks cover several verse rows.
+  final Map<int, int> _rowEnds = {};
+
   @override
   void initState() {
     super.initState();
@@ -147,15 +151,9 @@ class _ReadingViewState extends State<ReadingView> {
     });
   }
 
-  /// The inclusive end verse of the row starting at [start]; spans render
-  /// one row covering several verses.
-  int _rowEnd(int start) {
-    int end = start;
-    for (final passage in widget.page.passages) {
-      if (passage.start == start) end = passage.end;
-    }
-    return end;
-  }
+  /// The inclusive end verse of the row starting at [start]; spans and
+  /// folded paragraph blocks render one row covering several verses.
+  int _rowEnd(int start) => _rowEnds[start] ?? start;
 
   final _scroll = ScrollController();
 
@@ -178,6 +176,10 @@ class _ReadingViewState extends State<ReadingView> {
     // reads like the dumb widget it was.
     final page = widget.page;
     final compact = widget.compact;
+    final blocks = groupScripturePassages(page.passages);
+    _rowEnds
+      ..clear()
+      ..addEntries(blocks.map((block) => MapEntry(block.start, block.end)));
     return Column(
       children: [
         Expanded(
@@ -201,17 +203,14 @@ class _ReadingViewState extends State<ReadingView> {
                     children: [
                       ChapterHeader(page: page, compact: compact),
                       const SizedBox(height: 40),
-                      for (final (index, passage) in page.passages.indexed) ...[
-                        if (passage.heading case final heading?) ...[
+                      for (final (index, block) in blocks.indexed) ...[
+                        if (block.heading case final heading?) ...[
                           if (index > 0) const SizedBox(height: 16),
                           ReadingSectionHeading(heading),
                         ],
                         ScriptureParagraph(
-                          key: _rowKey(passage.start),
-                          text: passage.text,
-                          verse: passage.start == passage.end
-                              ? '${passage.start}'
-                              : '${passage.start}–${passage.end}',
+                          key: _rowKey(block.start),
+                          passages: block.passages,
                           compact: compact,
                         ),
                       ],

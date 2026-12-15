@@ -28,6 +28,16 @@ void main() {
       containsAll(['gen', 'ps', 'song', 'matt', 'john', 'rev']),
     );
 
+    final john1 = await reader.verseRows('john', 1);
+    expect(john1[0].text, startsWith('<p/>'));
+    expect(
+      john1[1].text,
+      isNot(startsWith('<p/>')),
+      reason: 'verse 2 continues the paragraph opened by verse 1',
+    );
+    expect(john1[5].heading, 'The Witness of John');
+    expect(john1[5].text, startsWith('<p/>'));
+
     final john3 = await reader.verseRows('john', 3);
     final john316 = john3.firstWhere((passage) => passage.start == 16);
     expect(john316.text, contains('<J>'));

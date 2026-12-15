@@ -29,7 +29,9 @@ flutter run -d chrome
 - Real KJV, ASV, BSB and BAB (Berean Annotated Bible) text from published
   canonical sqlite files, and explicitly illustrative commentary from the HTML
   mockups. The BAB carries section headings, inline annotations, footnotes and
-  the words of Jesus in red, encoded as inline markup in the verse text.
+  the words of Jesus in red, encoded as inline markup in the verse text. Its
+  verses fold into continuous paragraphs and break only at BAB's paragraph and
+  poetry-line breaks, with attached footnotes gathered beneath the paragraph.
 - Full-text verse search: queries that do not match a reference complete against
   an on-device FTS5 index (prefix matching, bm25 ranking with a canonical
   book/chapter/verse tiebreak, archaic-KJV normalization so `believeth` answers

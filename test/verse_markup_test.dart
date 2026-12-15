@@ -54,6 +54,38 @@ void main() {
     expect(parseVerseMarkup(text), [VerseRun(text, const {})]);
   });
 
+  test('paragraph starts are structural and strip cleanly', () {
+    expect(verseStartsParagraph('<p/>Hello'), isTrue);
+    expect(verseStartsParagraph('Hello'), isFalse);
+    final runs = parseVerseMarkup('<p/>Hello<br/>world');
+    expect(runs.map((run) => run.text).join(), 'Hello\nworld');
+    expect(plainVerseText('<p/>Hello<br/>world'), 'Hello world');
+  });
+
+  test('splitting a verse moves attached notes out of the reading flow', () {
+    final parts = splitVerseMarkup(
+      '<J>For God so loved the world.</J><sup>e</sup><br/>'
+      '<note>e Or <i>only begotten</i>.</note>',
+    );
+    expect(
+      parts.body.map((run) => run.text).join(),
+      'For God so loved the world.e',
+    );
+    expect(parts.body.last.marks, {VerseMark.superscript});
+    expect(parts.notes.map((run) => run.text).join(), 'e Or only begotten.');
+    expect(
+      parts.notes.every((run) => run.marks.contains(VerseMark.note)),
+      isTrue,
+    );
+
+    // The break before the note may have merged into the preceding plain run.
+    final merged = splitVerseMarkup(
+      'I shall not want.<br/><note>a See Revelation 7:17.</note>',
+    );
+    expect(merged.body.single.text, 'I shall not want.');
+    expect(merged.notes.single.text, 'a See Revelation 7:17.');
+  });
+
   test('heading, bold and unclosed unknown brackets are tolerated', () {
     final runs = parseVerseMarkup(
       '<h>The Bride</h> <b>bold</b> 1 < 2 and <unknown>',

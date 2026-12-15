@@ -20,7 +20,10 @@ character-level formatting as inline tags in the verse text:
   <x>…</x>       cross-reference links inside footnotes
   <note>…</note> chapter footnotes attached to their verse
   <h>…</h>       speaker / section headings that occur mid-verse
-  <br/>          paragraph / line break within a verse
+  <p/>           a new paragraph begins with this verse (folded reading
+                 keeps the previous paragraph's verses continuous)
+  <br/>          a line break within the current paragraph (poetry lines,
+                 responses, and the break before attached footnotes)
 
 Section and psalm headings are stored per verse in the `heading` column;
 `tool/publish_translation.dart` carries them into the canonical file.
@@ -384,7 +387,7 @@ class ChapterParser:
     def __init__(self, book_id, chapter):
         self.book_id = book_id
         self.chapter = chapter
-        self.verses = []  # [{verse, lines, heading, notes}]
+        self.verses = []  # [{verse, lines, heading, notes, paragraph_start}]
         self.current = None
         self.expected = 1
         self.pending_headings = []
@@ -394,7 +397,7 @@ class ChapterParser:
 
     # -- verse bookkeeping -------------------------------------------------
 
-    def _new_verse(self, number):
+    def _new_verse(self, number, paragraph_start=False):
         self._flush_verse()
         heading = ""
         if self.pending_headings:
@@ -408,6 +411,7 @@ class ChapterParser:
             "lines": [],
             "heading": heading,
             "notes": [],
+            "paragraph_start": paragraph_start,
         }
         self.expected = number + 1
 
@@ -468,7 +472,7 @@ class ChapterParser:
                     f"{self.book_id} {self.chapter}: paragraph starts at verse "
                     f"{leading}, expected {self.expected}"
                 )
-            self._new_verse(leading)
+            self._new_verse(leading, paragraph_start=True)
             cursor = self._number_end(buf, 0)
             next_expected = self.expected
         else:
@@ -483,7 +487,7 @@ class ChapterParser:
                     f"{self.book_id} {self.chapter}: no verse number at "
                     "chapter start; implicit verse 1"
                 )
-                self._new_verse(1)
+                self._new_verse(1, paragraph_start=True)
             else:
                 # A heading followed by unnumbered text belongs inside the
                 # current verse (e.g. speaker labels in Song of Solomon).
@@ -514,7 +518,9 @@ class ChapterParser:
 
         for verse_number, start, end in spans:
             if verse_number is not None:
-                self._new_verse(verse_number)
+                # A boundary found inside the paragraph continues the same
+                # paragraph rather than starting a new one.
+                self._new_verse(verse_number, paragraph_start=False)
             self._append_span(buf, start, end, ranges)
 
     def _leading_verse_number(self, buf, flat, expected):
@@ -643,6 +649,8 @@ class ChapterParser:
             body = "<br/>".join(
                 emit_tagged(trim_items(line)) for line in verse["lines"]
             )
+            if verse["paragraph_start"] and body:
+                body = f"<p/>{body}"
             note_count = len(verse["notes"])
             if verse["notes"]:
                 note_body = "<br/>".join(

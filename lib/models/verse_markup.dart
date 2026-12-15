@@ -12,7 +12,10 @@
 /// * `<x>…</x>` — a cross-reference link inside a footnote
 /// * `<h>…</h>` — an inline heading (e.g. a speaker label inside a verse)
 /// * `<note>…</note>` — chapter footnotes attached to their verse
-/// * `<br/>` — a paragraph / poetry-line break
+/// * `<p/>` — a new paragraph begins with this verse (verses without it
+///   continue the paragraph the reading view is folding)
+/// * `<br/>` — a line break within the current paragraph (poetry lines,
+///   responses, and the break before attached footnotes)
 ///
 /// Only those exact tags are markup: literal angle-bracket references in
 /// annotations such as `<Mat 19:4>` stay text. This library is pure Dart so
@@ -31,7 +34,9 @@ enum VerseMark {
 }
 
 /// A run of text carrying the same set of [VerseMark]s. A `<br/>` arrives
-/// as a run whose text is `'\n'`.
+/// as a run whose text is `'\n'`. The paragraph-start marker `<p/>` is
+/// structural — callers group passages with [verseStartsParagraph] — so it
+/// produces no run.
 final class VerseRun {
   const VerseRun(this.text, this.marks);
 
@@ -51,6 +56,11 @@ final class VerseRun {
   @override
   String toString() => 'VerseRun(${text.replaceAll('\n', r'\n')}, $marks)';
 }
+
+/// Whether [source] opens a new paragraph (its stored body begins with the
+/// structural `<p/>` marker). Plain translations have no marker and keep
+/// their one-passage-per-block layout.
+bool verseStartsParagraph(String source) => source.startsWith('<p/>');
 
 const Map<String, VerseMark> _openTags = {
   'J': VerseMark.jesus,
@@ -94,6 +104,12 @@ List<VerseRun> parseVerseMarkup(String source) {
     final close = source.indexOf('>', open + 1);
     if (close == -1) break;
     final inner = source.substring(open + 1, close);
+    if (inner == 'p' || inner == 'p/' || inner == 'p /') {
+      flushPlain(open);
+      cursor = close + 1;
+      plainStart = cursor;
+      continue;
+    }
     if (inner == 'br' || inner == 'br/' || inner == 'br /') {
       flushPlain(open);
       emit('\n');
@@ -126,6 +142,38 @@ List<VerseRun> parseVerseMarkup(String source) {
   }
   flushPlain(source.length);
   return runs;
+}
+
+/// A verse split into its flowing body and the attached footnotes that
+/// follow it. The `<br/>` that introduced the first attached note is
+/// dropped from the body so folded paragraphs read continuously, and the
+/// callers place the note runs after the whole paragraph.
+final class VerseMarkupParts {
+  const VerseMarkupParts({required this.body, required this.notes});
+
+  final List<VerseRun> body;
+  final List<VerseRun> notes;
+}
+
+/// Splits [source] into reading text and attached footnotes.
+VerseMarkupParts splitVerseMarkup(String source) {
+  final runs = parseVerseMarkup(source);
+  final noteIndex = runs.indexWhere(
+    (run) => run.marks.contains(VerseMark.note),
+  );
+  if (noteIndex == -1) {
+    return VerseMarkupParts(body: runs, notes: const []);
+  }
+  var body = runs.sublist(0, noteIndex);
+  if (body.isNotEmpty && body.last.text.endsWith('\n')) {
+    final last = body.last;
+    final trimmed = last.text.substring(0, last.text.length - 1);
+    body = [
+      ...body.sublist(0, body.length - 1),
+      if (trimmed.isNotEmpty) VerseRun(trimmed, last.marks),
+    ];
+  }
+  return VerseMarkupParts(body: body, notes: runs.sublist(noteIndex));
 }
 
 /// The plain reading text of [source]: markup removed, footnote markers

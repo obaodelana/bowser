@@ -99,16 +99,30 @@ extension QuietScheme on ShadColorScheme {
 }
 
 /// The shadcn theme: the palette above, sized for the shell's chrome.
-ShadThemeData shadTheme(bool dark) => ShadThemeData(
-  brightness: dark ? Brightness.dark : Brightness.light,
-  colorScheme: quietColorScheme(dark),
-  radius: BorderRadius.circular(5),
-  textTheme: ShadTextTheme(family: 'Chrome'),
-  optionTheme: ShadOptionTheme(
-    textStyle: const TextStyle(fontFamily: 'Chrome', fontSize: 12),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-  ),
-);
+ShadThemeData shadTheme(bool dark) {
+  final scheme = quietColorScheme(dark);
+  return ShadThemeData(
+    brightness: dark ? Brightness.dark : Brightness.light,
+    colorScheme: scheme,
+    radius: BorderRadius.circular(5),
+    textTheme: ShadTextTheme(family: 'Chrome'),
+    optionTheme: ShadOptionTheme(
+      // ShadOption inherits its text style without recoloring it, so the
+      // option text must name the popover foreground explicitly.
+      textStyle: TextStyle(
+        fontFamily: 'Chrome',
+        fontSize: 12,
+        color: scheme.popoverForeground,
+      ),
+      selectedTextStyle: TextStyle(
+        fontFamily: 'Chrome',
+        fontSize: 12,
+        color: scheme.popoverForeground,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    ),
+  );
+}
 
 /// The Material side of the same palette. The shell still leans on Material
 /// scaffolding, so these pieces read from [quietColorScheme] rather than a

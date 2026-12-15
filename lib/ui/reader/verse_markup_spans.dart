@@ -12,10 +12,21 @@ List<InlineSpan> verseMarkupSpans({
   required String text,
   required TextStyle base,
   required ShadColorScheme scheme,
+}) => verseMarkupRunSpans(
+  runs: parseVerseMarkup(text),
+  base: base,
+  scheme: scheme,
+);
+
+/// The styled spans for an already-parsed list of [runs].
+List<InlineSpan> verseMarkupRunSpans({
+  required List<VerseRun> runs,
+  required TextStyle base,
+  required ShadColorScheme scheme,
 }) {
   final baseSize = base.fontSize ?? 16;
   final spans = <InlineSpan>[];
-  for (final run in parseVerseMarkup(text)) {
+  for (final run in runs) {
     var style = base;
     final marks = run.marks;
     if (marks.contains(VerseMark.jesus)) {
