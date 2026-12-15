@@ -456,11 +456,15 @@ void main() {
       findsOneWidget,
     );
     expect(
+      find.descendant(of: find.byType(RightPanel), matching: find.text('BAB')),
+      findsOneWidget,
+    );
+    expect(
       find.descendant(
         of: find.byType(RightPanel),
         matching: find.textContaining('All things were made by him'),
       ),
-      findsNWidgets(3),
+      findsNWidgets(4),
       reason: 'every installed translation answers the verse',
     );
     // The panel closes quietly when asked — via the toolbar's toggle, now

@@ -84,6 +84,10 @@ final class FakeBibleDB implements BibleDB {
       'Berean Standard Bible',
       'Public domain (joined with Berean Bible)',
     ),
+    'bab': (
+      'Berean Annotated Bible (BAB)',
+      'Public domain (dedicated by AnnotatedBible.com)',
+    ),
   };
 
   @override

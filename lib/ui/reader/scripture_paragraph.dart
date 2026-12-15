@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'verse_markup_spans.dart';
+
 class ScriptureParagraph extends StatelessWidget {
   const ScriptureParagraph({
     super.key,
@@ -18,17 +20,18 @@ class ScriptureParagraph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
+    final base = TextStyle(
+      fontFamily: 'Reading',
+      fontSize: compact ? 16 : 19,
+      height: 2,
+      letterSpacing: .02,
+      color: p.foreground,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Text.rich(
         TextSpan(
-          style: TextStyle(
-            fontFamily: 'Reading',
-            fontSize: compact ? 16 : 19,
-            height: 2,
-            letterSpacing: .02,
-            color: p.foreground,
-          ),
+          style: base,
           children: [
             if (verse != null)
               WidgetSpan(
@@ -46,7 +49,7 @@ class ScriptureParagraph extends StatelessWidget {
                   ),
                 ),
               ),
-            TextSpan(text: text),
+            ...verseMarkupSpans(text: text, base: base, scheme: p),
           ],
         ),
       ),

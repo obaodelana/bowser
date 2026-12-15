@@ -26,8 +26,10 @@ flutter run -d chrome
   the panel's bottom stepping through the chapter — each step lands on
   the tab's own back/forward history. Double-tap verse tools are still
   deferred.
-- Real KJV, ASV and BSB text from published canonical sqlite files, and
-  explicitly illustrative commentary from the HTML mockups.
+- Real KJV, ASV, BSB and BAB (Berean Annotated Bible) text from published
+  canonical sqlite files, and explicitly illustrative commentary from the HTML
+  mockups. The BAB carries section headings, inline annotations, footnotes and
+  the words of Jesus in red, encoded as inline markup in the verse text.
 - Full-text verse search: queries that do not match a reference complete against
   an on-device FTS5 index (prefix matching, bm25 ranking with a canonical
   book/chapter/verse tiebreak, archaic-KJV normalization so `believeth` answers
@@ -36,7 +38,7 @@ flutter run -d chrome
   tab's scroll position, so switching tabs away and back keeps your place.
 - Fixture tab navigation, per-tab back/forward history in the toolbar
   (retracing searches, chapter steps and verse steps, greyed at the ends),
-  study-space switching, translation switching (KJV/ASV/BSB from the
+  study-space switching, translation switching (KJV/ASV/BSB/BAB from the
   reference-address selector), and a settings theme toggle.
 - Study spaces are yours to make: the switcher at the foot of the sidebar
   lists them, names the one in view, and creates, renames and deletes them.

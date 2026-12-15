@@ -548,10 +548,10 @@ void main() {
     expect(rows.length, lessThanOrEqualTo(20));
     expect(
       rows.length,
-      7,
+      20,
       reason:
-          'the corpus answers more than 20 raw hits for this token, '
-          'deduplicated to 7 distinct references',
+          'duplicates across translations are removed while merging, so '
+          'the top-20 cap counts distinct references',
     );
     // One row per reference: no verse surfaces twice.
     final refs = rows

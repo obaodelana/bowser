@@ -70,16 +70,30 @@ void _publish(Database source, String id, String out) {
   // one row, one text, no per-verse duplication. The UI labels a span
   // '1–2'. Ranges never cross chapters in the source format; refuse them if
   // that ever changes.
+  // Section headings are optional in the source: only translations whose
+  // source carries a `heading` column (the BAB) have them; older sources
+  // publish an empty heading, which the reader shows as no heading.
+  final hasHeading = source
+      .select('PRAGMA table_info(verses)')
+      .any((row) => row['name'] == 'heading');
   final verses =
       <
-        (String bookId, int chapter, int verseStart, int verseEnd, String text)
+        (
+          String bookId,
+          int chapter,
+          int verseStart,
+          int verseEnd,
+          String text,
+          String heading,
+        )
       >[];
   final order = {
     for (final (bookId, bookOrder, _, _) in books) bookId: bookOrder,
   };
   for (final row in source.select(
     'SELECT book, chapter, verse_start, chapter_end, '
-    'verse_end, text FROM verses ORDER BY id',
+    'verse_end, text${hasHeading ? ', heading' : ", '' AS heading"} '
+    'FROM verses ORDER BY id',
   )) {
     final bookId = (row['book'] as String).toLowerCase();
     final chapter = row['chapter'] as int;
@@ -87,13 +101,14 @@ void _publish(Database source, String id, String out) {
     final verseStart = row['verse_start'] as int;
     final verseEnd = row['verse_end'] as int;
     final text = row['text'] as String;
+    final heading = (row['heading'] as String? ?? '').trim();
     if (chapter != chapterEnd) {
       throw StateError(
         'Cross-chapter range in source: ${row['book']} '
         '$chapter:$verseStart-$chapterEnd:$verseEnd',
       );
     }
-    verses.add((bookId, chapter, verseStart, verseEnd, text));
+    verses.add((bookId, chapter, verseStart, verseEnd, text, heading));
   }
   verses.sort((a, b) {
     final byBook = order[a.$1]!.compareTo(order[b.$1]!);
@@ -120,7 +135,7 @@ void _publish(Database source, String id, String out) {
       'CREATE TABLE verses ('
       'book_id TEXT NOT NULL, chapter INTEGER NOT NULL, '
       'verse_start INTEGER NOT NULL, verse_end INTEGER NOT NULL, '
-      'body TEXT NOT NULL, '
+      'body TEXT NOT NULL, heading TEXT NOT NULL DEFAULT \'\', '
       'PRIMARY KEY (book_id, chapter, verse_start))',
     );
     target.execute(
@@ -132,8 +147,9 @@ void _publish(Database source, String id, String out) {
       'INSERT INTO books (book_id, name, book_order, usfm) VALUES (?, ?, ?, ?)',
     );
     final insertVerse = target.prepare(
-      'INSERT INTO verses (book_id, chapter, verse_start, verse_end, body) '
-      'VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO verses '
+      '(book_id, chapter, verse_start, verse_end, body, heading) '
+      'VALUES (?, ?, ?, ?, ?, ?)',
     );
     // The canonical content hash: verse rows in final order, one line each
     // (a span is one line). Deterministic input → deterministic hash,
@@ -143,8 +159,23 @@ void _publish(Database source, String id, String out) {
       for (final (bookId, bookOrder, usfm, name) in books) {
         insertBook.execute([bookId, name, bookOrder, usfm]);
       }
-      for (final (bookId, chapter, verseStart, verseEnd, text) in verses) {
-        insertVerse.execute([bookId, chapter, verseStart, verseEnd, text]);
+      for (final (
+            bookId,
+            chapter,
+            verseStart,
+            verseEnd,
+            text,
+            heading,
+          )
+          in verses) {
+        insertVerse.execute([
+          bookId,
+          chapter,
+          verseStart,
+          verseEnd,
+          text,
+          heading,
+        ]);
         content.add(
           utf8.encode('$bookId|$chapter|$verseStart|$verseEnd|$text\n'),
         );
@@ -166,7 +197,7 @@ void _publish(Database source, String id, String out) {
       'versification': '${meta['versification'] ?? ''}',
       'license': _license(meta),
       'build_date': '${meta['build_date'] ?? ''}',
-      'schema_version': '3',
+      'schema_version': '4',
       'content_sha256': contentSha,
     };
     try {
@@ -180,7 +211,7 @@ void _publish(Database source, String id, String out) {
     target.execute('VACUUM');
     // Declare the schema version in the file itself, so the library can
     // recognize a source at a glance instead of after attempting to parse it.
-    target.execute('PRAGMA user_version = 3');
+    target.execute('PRAGMA user_version = 4');
   } finally {
     target.close();
   }

@@ -50,6 +50,7 @@ class Verses extends Table {
   IntColumn get verseStart => integer().named('verse_start')();
   IntColumn get verseEnd => integer().named('verse_end')();
   TextColumn get body => text()();
+  TextColumn get heading => text().withDefault(const Constant(''))();
 
   @override
   Set<Column> get primaryKey => {translationId, bookId, chapter, verseStart};
@@ -67,11 +68,17 @@ final class TranslationLibrary extends _$TranslationLibrary {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
-  MigrationStrategy get migration =>
-      MigrationStrategy(onCreate: (Migrator m) => m.createAll());
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator m) => m.createAll(),
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 5) {
+        await m.addColumn(verses, verses.heading);
+      }
+    },
+  );
 }
 
 /// Open or create the library at [path] and merge [sources] in.
@@ -152,8 +159,15 @@ Future<bool> mergeSource(TranslationLibrary db, String sourcePath) async {
             usfm: b['usfm'] as String,
           ),
       ]);
+      final hasHeading = src
+          .select('PRAGMA table_info(verses)')
+          .any((row) => row['name'] == 'heading');
+      final heading = hasHeading ? 'heading' : "'' AS heading";
       await db.verses.insertAll([
-        for (final v in src.select('SELECT * FROM verses'))
+        for (final v in src.select(
+          'SELECT book_id, chapter, verse_start, verse_end, body, $heading '
+          'FROM verses',
+        ))
           VersesCompanion.insert(
             translationId: id,
             bookId: v['book_id'] as String,
@@ -161,6 +175,7 @@ Future<bool> mergeSource(TranslationLibrary db, String sourcePath) async {
             verseStart: v['verse_start'] as int,
             verseEnd: v['verse_end'] as int,
             body: v['body'] as String,
+            heading: Value(v['heading'] as String? ?? ''),
           ),
       ]);
     });

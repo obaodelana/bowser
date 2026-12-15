@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../models/search_index.dart';
 import '../../models/verse_hit.dart';
+import '../../models/verse_markup.dart';
 import 'fts_query.dart';
 import 'verse_normalizer.dart';
 
@@ -194,6 +195,15 @@ void _entry(List<Object?> init) async {
     deterministic: true,
     function: (args) =>
         verseNormalizerFor('${args[1]}').normalizeText('${args[0]}'),
+  );
+  // Markup-bearing translations (the BAB) index their reading text without
+  // tags, footnote markers or attached notes — tag names stay out of the
+  // vocabulary.
+  db.createFunction(
+    functionName: 'plain_verse',
+    argumentCount: const AllowedArgumentCount(1),
+    deterministic: true,
+    function: (args) => plainVerseText('${args[0]}'),
   );
   final commands = ReceivePort();
   ready.send(commands.sendPort);
@@ -461,7 +471,7 @@ Future<List<Object?>> _install(
         ..execute(
           '''
           INSERT INTO verse_search (rowid, text)
-          SELECT d.id, normalize_verse(v.body, ?)
+          SELECT d.id, normalize_verse(plain_verse(v.body), ?)
           FROM documents d
           JOIN src.verses v
             ON v.book_id = d.book_id AND v.chapter = d.chapter

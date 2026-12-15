@@ -34,6 +34,7 @@ import '../models/study_space.dart';
 import '../models/tab.dart';
 import '../models/tab_page.dart';
 import '../models/user_prefs.dart';
+import '../models/verse_markup.dart';
 import '../models/verse_hit.dart';
 
 /// The persistence seam for user prefs (theme, last chosen translation).
@@ -1171,35 +1172,32 @@ final verseHitsProvider = FutureProvider.autoDispose
           // An unsearchable translation contributes nothing — never a crash.
         }
       }
-      final merged = <VerseHit>[];
-      for (var cursor = 0; merged.length < verseHitLimit; cursor++) {
-        var progressed = false;
-        for (final hits in perSource) {
-          if (cursor < hits.length) {
-            merged.add(hits[cursor]);
-            progressed = true;
-            if (merged.length >= verseHitLimit) break;
-          }
-        }
-        if (!progressed) break;
-      }
-      // Deduplicate by reference: the same verse surfaces once, in the
-      // user's current translation when it has a hit there, otherwise in
-      // the translation whose hit came first. Merged order is kept — the
-      // preferred reading only replaces the row that represents it.
+      // Deduplicate by reference while merging: the same verse surfaces
+      // once, in the user's current translation when it has a hit there,
+      // otherwise in the translation whose hit came first. Merged order is
+      // kept — the preferred reading only replaces the row that represents
+      // it — and duplicates never consume the top-20 budget.
       final preferred = ref.watch(activeTranslationIdProvider);
       final chosen = <(String, int, int), VerseHit>{};
       final order = <(String, int, int)>[];
-      for (final hit in merged) {
-        final key = (hit.bookId, hit.chapter, hit.verseStart);
-        final existing = chosen[key];
-        if (existing == null) {
-          chosen[key] = hit;
-          order.add(key);
-        } else if (hit.sourceId == preferred &&
-            existing.sourceId != preferred) {
-          chosen[key] = hit;
+      for (var cursor = 0; chosen.length < verseHitLimit; cursor++) {
+        var progressed = false;
+        for (final hits in perSource) {
+          if (cursor >= hits.length) continue;
+          progressed = true;
+          final hit = hits[cursor];
+          final key = (hit.bookId, hit.chapter, hit.verseStart);
+          final existing = chosen[key];
+          if (existing == null) {
+            chosen[key] = hit;
+            order.add(key);
+          } else if (hit.sourceId == preferred &&
+              existing.sourceId != preferred) {
+            chosen[key] = hit;
+          }
+          if (chosen.length >= verseHitLimit) break;
         }
+        if (!progressed) break;
       }
       final rows = <SearchSuggestion>[];
       for (final key in order) {
@@ -1226,7 +1224,7 @@ final verseHitsProvider = FutureProvider.autoDispose
               detail: passage == null
                   ? resourceId.toUpperCase()
                   : '${resourceId.toUpperCase()} · '
-                        '${verseSnippet(passage.text, tokens)}',
+                        '${verseSnippet(plainVerseText(passage.text), tokens)}',
               anchor: StudyTab(
                 title:
                     '${book.name} $chapter '

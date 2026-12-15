@@ -95,7 +95,12 @@ final class TranslationBibleDB implements BibleDB {
             .get();
     return [
       for (final row in rows)
-        Passage(start: row.verseStart, end: row.verseEnd, text: row.body),
+        Passage(
+          start: row.verseStart,
+          end: row.verseEnd,
+          text: row.body,
+          heading: row.heading.isEmpty ? null : row.heading,
+        ),
     ];
   }
 

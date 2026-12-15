@@ -58,6 +58,11 @@ ShadColorScheme quietColorScheme(bool dark) {
         const Color(0xff78604c),
         const Color(0xffb59b84),
       ),
+      // Scripture markup accents: red-letter words of Jesus, brown
+      // annotations, and the muted blue of footnote cross-references.
+      'jesus': pick(const Color(0xffa3231f), const Color(0xffe58a84)),
+      'annotation': pick(const Color(0xff9a4a1c), const Color(0xffdfa06f)),
+      'crossref': pick(const Color(0xff2f6d99), const Color(0xff8ab8dd)),
     },
   );
 }
@@ -82,6 +87,15 @@ extension QuietScheme on ShadColorScheme {
   Color get genreEpistles => custom['genreEpistles']!;
   Color get genreApocalyptic => custom['genreApocalyptic']!;
   Color get genreDeuterocanon => custom['genreDeuterocanon']!;
+
+  /// The red-letter accent for the words of Jesus.
+  Color get jesusWords => custom['jesus']!;
+
+  /// The accent for inline annotations (names, Hebrew/Greek, alternates).
+  Color get annotation => custom['annotation']!;
+
+  /// The accent for footnote cross-reference links.
+  Color get crossref => custom['crossref']!;
 }
 
 /// The shadcn theme: the palette above, sized for the shell's chrome.

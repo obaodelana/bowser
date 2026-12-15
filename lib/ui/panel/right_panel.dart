@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
+import '../reader/verse_markup_spans.dart';
 import '../widgets/quiet_icon_button.dart';
 import '../widgets/quiet_row_button.dart';
 import '../widgets/tab_title.dart';
@@ -298,17 +299,35 @@ class _VerseList extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  verse.text ?? 'Not carried in this translation.',
-                  style: TextStyle(
-                    fontFamily: verse.carried ? 'Reading' : 'Chrome',
-                    fontSize: compact ? 13 : 14,
-                    height: 1.7,
-                    fontStyle: verse.carried
-                        ? FontStyle.normal
-                        : FontStyle.italic,
-                    color: verse.carried ? p.foreground : p.mutedForeground,
-                  ),
+                Builder(
+                  builder: (context) {
+                    final base = TextStyle(
+                      fontFamily: verse.carried ? 'Reading' : 'Chrome',
+                      fontSize: compact ? 13 : 14,
+                      height: 1.7,
+                      fontStyle: verse.carried
+                          ? FontStyle.normal
+                          : FontStyle.italic,
+                      color: verse.carried ? p.foreground : p.mutedForeground,
+                    );
+                    final text = verse.text;
+                    if (text == null) {
+                      return Text(
+                        'Not carried in this translation.',
+                        style: base,
+                      );
+                    }
+                    return Text.rich(
+                      TextSpan(
+                        style: base,
+                        children: verseMarkupSpans(
+                          text: text,
+                          base: base,
+                          scheme: p,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
