@@ -539,19 +539,19 @@ void main() {
     },
   );
 
-  test('keyword verse hits are capped at the top 20', () async {
+  test('keyword verse hits are capped at verseHitLimit (50)', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     // A token that matches across the whole fixture corpus.
     final rows = await container.read(verseHitsProvider('the').future);
     expect(rows, isNotEmpty);
-    expect(rows.length, lessThanOrEqualTo(20));
+    expect(rows.length, lessThanOrEqualTo(verseHitLimit));
     expect(
       rows.length,
-      7,
+      17,
       reason:
-          'the corpus answers more than 20 raw hits for this token, '
-          'deduplicated to 7 distinct references',
+          'with a per-source limit of 50 the corpus deduplicates to '
+          '17 distinct references (under the merged cap)',
     );
     // One row per reference: no verse surfaces twice.
     final refs = rows

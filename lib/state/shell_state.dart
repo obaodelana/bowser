@@ -1139,8 +1139,10 @@ final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
 });
 
 /// How many keyword hits the merged cross-translation list keeps — the
-/// top-20 cap the search offers, shared across the translations.
-const verseHitLimit = 20;
+/// top-50 cap the keyword search offers, shared across the translations.
+/// (Reference completions keep their own tighter caps in the suggester;
+/// this cap is only for typed text that does not match a reference.)
+const verseHitLimit = 50;
 
 /// Keyword (full-text) hits for a query, hydrated into selectable rows —
 /// searched across **every installed translation**, one row per verse hit,
@@ -1165,7 +1167,11 @@ final verseHitsProvider = FutureProvider.autoDispose
       final perSource = <List<VerseHit>>[];
       for (final resourceId in installed) {
         try {
-          final hits = await index.search(query, sourceId: resourceId);
+          final hits = await index.search(
+            query,
+            sourceId: resourceId,
+            limit: verseHitLimit,
+          );
           if (hits.isNotEmpty) perSource.add(hits);
         } catch (_) {
           // An unsearchable translation contributes nothing — never a crash.
