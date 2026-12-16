@@ -1768,19 +1768,25 @@ void main() {
     expectStartAligned(find.text('New tab'), 'the New tab label');
 
     // The browser-bar search field: left-aligned hint, and a border that
-    // actually renders (the footer trigger it replaced is gone).
+    // actually renders on the shared bar-control container.
     final hint = find.text('Go to a passage or search your books');
     expectStartAligned(hint, 'the bar search hint');
-    final side = tester
-        .widget<ShadInput>(
-          find.byKey(const ValueKey('browser-search-field-input')),
-        )
-        .decoration
-        ?.border
-        ?.top;
-    expect(side, isNotNull, reason: 'the trigger is configured with a border');
+    final box = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('browser-search-field-input')),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final border = (box.decoration as BoxDecoration?)?.border as Border?;
     expect(
-      side!.toBorderSide(),
+      border,
+      isNotNull,
+      reason: 'the trigger is configured with a border',
+    );
+    expect(
+      border!.top,
       isNot(equals(BorderSide.none)),
       reason: 'a null width would render BorderSide.none — an invisible border',
     );
