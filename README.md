@@ -54,11 +54,13 @@ flutter run -d chrome
   (last chosen translation, theme) are persisted
   via Hive with tailored compaction strategies; reload restores your workspace.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
-- At 700px and below, the sidebar is hidden. A toolbar panel button opens it
-  full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
-  has a collapsible 240px sidebar, toggled with the same always-visible toolbar
-  icon. Its collapsed state survives window resizing (not reload). Shortcut hints
-  remain desktop-only.
+- At 700px and below, or on short landscape viewports (under 480px tall), the
+  sidebar is hidden. A toolbar panel button opens it as a sheet (full-width on
+  narrow portrait screens, drawer-width on short landscape ones); selecting a
+  tab/space, Close, Escape, or Back dismisses it. Desktop has a collapsible
+  240px sidebar, toggled with the same always-visible toolbar icon. Its
+  collapsed state survives window resizing (not reload). Shortcut hints remain
+  desktop-only.
 
 This is not a complete Bible reader. Passage lookup **is** wired: typing a book
 name or abbreviation (with optional chapter and verse) in the new-tab search

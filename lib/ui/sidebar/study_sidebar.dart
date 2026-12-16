@@ -51,22 +51,25 @@ class StudySidebar extends ConsumerWidget {
     final p = ShadTheme.of(context).colorScheme;
     final session = ref.watch(studySessionProvider);
     final space = session.space;
+    // Short landscape phones need the header and switcher to yield height
+    // to the tab list (and avoid overflowing the sheet's SafeArea).
+    final short = MediaQuery.sizeOf(context).height < 480;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.sidebar,
         border: Border(right: BorderSide(color: p.border)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 24, 0, 20),
+        padding: EdgeInsets.fromLTRB(0, short ? 8 : 24, 0, short ? 8 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
                 compact ? 22 : 24,
-                compact ? 16 : 28,
+                short ? 6 : (compact ? 16 : 28),
                 compact ? 18 : 20,
-                36,
+                short ? 12 : 36,
               ),
               child: Text.rich(
                 TextSpan(
@@ -91,9 +94,9 @@ class StudySidebar extends ConsumerWidget {
               height: 0,
               padding: EdgeInsets.fromLTRB(
                 ReadingLayout.sidebarRowInset(compact),
-                18,
+                short ? 10 : 18,
                 compact ? 20 : 22,
-                18,
+                short ? 10 : 18,
               ),
               foregroundColor: p.foreground,
               hoverBackgroundColor: p.accent,

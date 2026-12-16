@@ -1425,7 +1425,7 @@ final tabExcerptProvider = FutureProvider.autoDispose.family<String?, StudyTab>(
             .where((p) => p.start <= verse && verse <= p.end)
             .firstOrNull ??
         page.passages.first;
-    final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final text = plainVerseText(passage.text);
     return text.isEmpty ? null : text;
   },
 );

@@ -7,7 +7,8 @@ import '../widgets/icons/asset_icon.dart';
 import '../widgets/quiet_icon_button.dart';
 import 'study_sidebar.dart';
 
-/// Opens the full-screen study panel as a left sheet. The sheet is a modal
+/// Opens the study panel as a left sheet (full-width on narrow portrait
+/// viewports, drawer-width on short landscape ones). The sheet is a modal
 /// route, so it keeps focus, back and tap-outside dismissal like the drawer
 /// it replaced; Escape is handled explicitly inside [MobileStudyPanel].
 Future<void> showMobileStudyPanel(
@@ -24,8 +25,8 @@ Future<void> showMobileStudyPanel(
   ),
 );
 
-/// The compact study panel: the sidebar behind a titled header, sized to the
-/// window by the sheet that shows it.
+/// The compact study panel: the sidebar behind a titled header, sized by the
+/// width the sheet's host passes in.
 class MobileStudyPanel extends StatelessWidget {
   const MobileStudyPanel({
     super.key,
@@ -38,8 +39,10 @@ class MobileStudyPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
+    final short = MediaQuery.sizeOf(context).height < 480;
     return ShadSheet(
       constraints: BoxConstraints.tightFor(width: width),
+      expandCrossSide: false,
       backgroundColor: p.sidebar,
       radius: BorderRadius.zero,
       border: const Border(),
@@ -57,7 +60,7 @@ class MobileStudyPanel extends StatelessWidget {
             child: Column(
               children: [
                 SizedBox(
-                  height: 56,
+                  height: short ? 40 : 56,
                   child: Row(
                     children: [
                       const Spacer(),

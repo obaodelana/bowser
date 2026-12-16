@@ -1328,6 +1328,7 @@ void main() {
     const Size(320, 568),
     const Size(390, 844),
     const Size(700, 700),
+    const Size(844, 390),
     const Size(1024, 768),
   ]) {
     testWidgets('fits ${size.width} wide reading and new-tab states', (
@@ -1337,11 +1338,17 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      if (size.width <= 700) {
+      if (size.width <= 700 || size.height < 480) {
         expect(find.byType(ShortcutHint), findsNothing);
         await tester.tap(find.byTooltip('Open study panel'));
         await tester.pumpAndSettle();
         expect(tester.getSize(find.byType(ShadSheet)).width, size.width);
+        if (size.height < 480 && size.width > ReadingLayout.rightPanelWidth) {
+          expect(
+            tester.getSize(find.byType(StudySidebar)).width,
+            ReadingLayout.rightPanelWidth,
+          );
+        }
       } else {
         expect(find.byType(StudySidebar), findsOneWidget);
       }
@@ -1352,6 +1359,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a short landscape handset reads in the compact shell', (
+    tester,
+  ) async {
+    _desktop(tester, width: 844, height: 390);
+    // Simulate the status/navigation bars a handset landscape sheet gives up.
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'psalm 23');
+    expect(find.byType(StudySidebar), findsNothing);
+    expect(find.byTooltip('Open study panel'), findsOneWidget);
+    expect(find.byTooltip('Open panel'), findsOneWidget);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
+
+    // The study panel opens as a drawer-width sheet and fits vertically.
+    await tester.tap(find.byTooltip('Open study panel'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byType(StudySidebar)).width,
+      ReadingLayout.rightPanelWidth,
+    );
+    expect(find.byType(StudySidebar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Close study panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'mobile panel selects tabs and spaces, and supports close and Escape',

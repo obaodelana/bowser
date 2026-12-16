@@ -107,7 +107,11 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final compact = constraints.maxWidth <= 700;
+      // Narrow viewports and short landscape phones use the compact shell:
+      // a three-column desktop row on a handset-length viewport leaves the
+      // reading column too narrow for the chapter controls.
+      final compact =
+          constraints.maxWidth <= 700 || constraints.maxHeight < 480;
       // The panel belongs to a tab: the active tab's own request (or the
       // new-tab view's) decides both whether the panel is up and what it
       // shows, so switching tabs swaps panel states. The verse panel
@@ -151,7 +155,17 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                       sidebarVisible: !compact && _desktopSidebarVisible,
                       onToggleSidebar: () {
                         if (compact) {
-                          _openPanel(constraints.maxWidth);
+                          // Short landscape viewports get a drawer-width
+                          // sheet instead of stretching the sidebar across a
+                          // whole handset-width screen.
+                          _openPanel(
+                            constraints.maxHeight < 480
+                                ? (constraints.maxWidth >
+                                          ReadingLayout.rightPanelWidth
+                                      ? ReadingLayout.rightPanelWidth
+                                      : constraints.maxWidth)
+                                : constraints.maxWidth,
+                          );
                         } else {
                           setState(
                             () => _desktopSidebarVisible =
