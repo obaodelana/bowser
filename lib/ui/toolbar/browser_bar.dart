@@ -189,6 +189,10 @@ class _ReferenceChip extends ConsumerWidget {
         : chapterTitleOf(anchor.title, anchor.resourceId);
     return ShadPopover(
       controller: popover,
+      // Share this groupId with AddressPill's nested ShadSelects so tapping
+      // a book/chapter/translation option inside the overlay does not trip
+      // onTapOutside and dismiss the outer reference popover.
+      groupId: popover,
       padding: EdgeInsets.zero,
       decoration: ShadDecoration(
         color: p.popover,
@@ -197,9 +201,13 @@ class _ReferenceChip extends ConsumerWidget {
           radius: BorderRadius.circular(10),
         ),
       ),
-      popover: (context) => const Padding(
-        padding: EdgeInsets.all(8),
-        child: AddressPill(includeTranslation: true),
+      popover: (context) => Padding(
+        padding: const EdgeInsets.all(8),
+        child: AddressPill(
+          includeTranslation: true,
+          popoverGroupId: popover,
+          onNavigate: popover.hide,
+        ),
       ),
       child: BarControlContainer(
         child: ShadButton.ghost(

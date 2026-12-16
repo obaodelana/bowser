@@ -22,8 +22,24 @@ import 'bar_control_container.dart';
 /// pill; [includeTranslation] keeps it inside the pill for the narrow
 /// chip popover and the mobile picker sheet.
 class AddressPill extends ConsumerStatefulWidget {
-  const AddressPill({super.key, this.includeTranslation = true});
+  const AddressPill({
+    super.key,
+    this.includeTranslation = true,
+    this.popoverGroupId,
+    this.onNavigate,
+  });
+
   final bool includeTranslation;
+
+  /// Shared [TapRegion] groupId when this pill is hosted inside an outer
+  /// [ShadPopover] (e.g. the narrow reference chip), so tapping an option
+  /// in a nested dropdown does not dismiss the outer popover before the
+  /// chapter selector can open.
+  final Object? popoverGroupId;
+
+  /// Called after a chapter (or single-chapter book) navigation completes,
+  /// allowing an outer popover/sheet to close itself.
+  final VoidCallback? onNavigate;
 
   @override
   ConsumerState<AddressPill> createState() => _AddressPillState();
@@ -112,7 +128,10 @@ class _AddressPillState extends ConsumerState<AddressPill> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.includeTranslation) ...[
-            SizedBox(width: 76, child: _TranslationSegment()),
+            SizedBox(
+              width: 76,
+              child: _TranslationSegment(groupId: widget.popoverGroupId),
+            ),
             _divider(p),
           ],
           SizedBox(
@@ -130,9 +149,20 @@ class _AddressPillState extends ConsumerState<AddressPill> {
                     (value: book.id, label: book.name),
               ],
               enabled: shelf != null,
+              groupId: widget.popoverGroupId,
               onChanged: (id) {
                 if (id == bookId) {
                   setState(() => _pendingBookId = null);
+                  return;
+                }
+                final chapters = shelf?.chapters(id) ?? const <int>[];
+                if (chapters.length <= 1) {
+                  setState(() => _pendingBookId = null);
+                  session.goToReference(
+                    bookId: id,
+                    chapter: chapters.isNotEmpty ? chapters.first : 1,
+                  );
+                  widget.onNavigate?.call();
                   return;
                 }
                 // Stage the book, then open the chapter selector. No
@@ -149,7 +179,10 @@ class _AddressPillState extends ConsumerState<AddressPill> {
             width: 64,
             child: _segment<int>(
               width: 64,
-              key: ValueKey('chapter-$effectiveBookId-$effectiveChapter'),
+              // Keep a stable key so _chapterPopover stays attached when
+              // _pendingBookId stages a new book (ShadSelect.didUpdateWidget
+              // updates the selected value when initialValue changes).
+              key: const ValueKey('chapter-segment'),
               value: effectiveChapter,
               label: '$effectiveChapter',
               options: [
@@ -157,11 +190,13 @@ class _AddressPillState extends ConsumerState<AddressPill> {
               ],
               enabled: shelf != null,
               popoverController: _chapterPopover,
+              groupId: widget.popoverGroupId,
               onChanged: (c) {
                 // Clear pending *before* the popover-close listener runs
                 // so it does not fight the navigation.
                 setState(() => _pendingBookId = null);
                 session.goToReference(bookId: effectiveBookId, chapter: c);
+                widget.onNavigate?.call();
               },
             ),
           ),
@@ -198,6 +233,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
     required double width,
     required ValueChanged<T> onChanged,
     ShadPopoverController? popoverController,
+    Object? groupId,
   }) {
     return Builder(
       builder: (context) {
@@ -217,6 +253,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
           minWidth: width,
           maxWidth: width,
           popoverController: popoverController,
+          groupId: groupId,
           enabled: enabled && options.length > 1,
           onChanged: (v) {
             if (v != null) onChanged(v);
@@ -276,6 +313,10 @@ class TranslationControl extends StatelessWidget {
 /// TranslationSelector behaviour (installed ids, page's own translation,
 /// switch re-anchors the tab) with pill-appropriate padding.
 class _TranslationSegment extends ConsumerWidget {
+  const _TranslationSegment({this.groupId});
+
+  final Object? groupId;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
@@ -296,6 +337,7 @@ class _TranslationSegment extends ConsumerWidget {
       key: ValueKey('translation-$current'),
       minWidth: 76,
       maxWidth: 76,
+      groupId: groupId,
       initialValue: current,
       enabled: installed.length > 1,
       onChanged: (id) {

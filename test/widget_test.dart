@@ -275,6 +275,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AddressPill), findsOneWidget);
     expect(find.text('KJV'), findsWidgets);
+
+    // Selecting a book inside the narrow reference popover keeps the outer
+    // popover open and opens the chapter selector (issue #16 review).
+    await tester.tap(find.byType(ShadSelect<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(ShadOption<String>, 'Genesis'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddressPill), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
+    await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2 KJV'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
