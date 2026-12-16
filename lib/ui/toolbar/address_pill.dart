@@ -326,7 +326,10 @@ class _TranslationSegment extends ConsumerWidget {
         (library) => library.space.activeTab?.currentStudyTab.resourceId,
       ),
     );
-    final current = activeTabResource ?? ref.watch(activeTranslationIdProvider);
+    final active = activeTabResource ?? ref.watch(activeTranslationIdProvider);
+    final current = installed.contains(active)
+        ? active
+        : (installed.isNotEmpty ? installed.first : active);
     const transparent = ShadDecoration(
       border: ShadBorder.none,
       focusedBorder: ShadBorder.none,
@@ -339,7 +342,7 @@ class _TranslationSegment extends ConsumerWidget {
       maxWidth: 76,
       groupId: groupId,
       initialValue: current,
-      enabled: installed.length > 1,
+      enabled: installed.isNotEmpty,
       onChanged: (id) {
         if (id != null) {
           ref.read(studySessionProvider.notifier).switchTranslation(id);

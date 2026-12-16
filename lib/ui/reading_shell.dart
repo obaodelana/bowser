@@ -133,6 +133,25 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
               verseAnchor?.location != null
           ? verseAnchor
           : null;
+      // An open tab restored from older storage may still name a translation
+      // that is no longer bundled. Resolve it to an available one instead of
+      // letting the page fail to load behind a disabled selector.
+      final installed = ref.watch(installedTranslationsProvider);
+      if (verseAnchor != null &&
+          verseAnchor.kind == StudyTabKind.bible &&
+          installed.isNotEmpty &&
+          !installed.contains(verseAnchor.resourceId)) {
+        final preferred = ref.read(activeTranslationIdProvider);
+        final target = installed.contains(preferred)
+            ? preferred
+            : installed.first;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ref
+              .read(studySessionProvider.notifier)
+              .resolveUnavailableTranslation(target);
+        });
+      }
       if (!compact && _panelOpen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _closePanel();

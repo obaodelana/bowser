@@ -1,5 +1,8 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/models/study_library.dart';
+import 'package:bowser/models/study_space.dart';
+import 'package:bowser/models/tab.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/config/layout.dart';
@@ -14,7 +17,7 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/suggestion_list.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -126,27 +129,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'desktop hints show and the single-translation selector stays disabled',
-    (tester) async {
-      _desktop(tester);
-      await tester.pumpWidget(_scope());
-      await tester.pumpAndSettle();
-      // The New tab shortcut hint and the search field's enter hint.
-      expect(
-        find.byType(ShortcutHint),
-        findsNWidgets(2),
-      ); // sidebar ⌘T + inline ↵ (bar ⌘L is hidden on the new-tab page)
-      // The selector rides on the reference address, so a page must be open.
-      await _searchAndOpen(tester, 'john 1');
-      final selector = find.byType(ShadSelect<String>).first;
-      expect(tester.widget<ShadSelect<String>>(selector).enabled, isFalse);
-      await tester.tap(selector);
-      await tester.pumpAndSettle();
-      expect(find.byType(ShadOption<String>), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('desktop hints show and the single-translation selector opens', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    // The New tab shortcut hint and the search field's enter hint.
+    expect(
+      find.byType(ShortcutHint),
+      findsNWidgets(2),
+    ); // sidebar ⌘T + inline ↵ (bar ⌘L is hidden on the new-tab page)
+    // The selector rides on the reference address, so a page must be open.
+    await _searchAndOpen(tester, 'john 1');
+    final selector = find.byType(ShadSelect<String>).first;
+    expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadOption<String>), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<String>, 'BAB'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the translation selector offers only the bundled BAB', (
     tester,
@@ -156,8 +159,8 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
 
-    // BAB/ASV/BSB are not bundled for now: the selector names BAB alone and
-    // no menu opens to switch to another translation.
+    // BAB is the only bundled translation, but the selector remains usable:
+    // opening it offers that single option rather than greying out.
     expect(
       find.descendant(
         of: find.byType(TranslationControl),
@@ -166,10 +169,12 @@ void main() {
       findsOneWidget,
     );
     final selector = find.byType(ShadSelect<String>).first;
-    expect(tester.widget<ShadSelect<String>>(selector).enabled, isFalse);
+    expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
     await tester.tap(selector);
     await tester.pumpAndSettle();
-    expect(find.byType(ShadOption<String>), findsNothing);
+    expect(find.widgetWithText(ShadOption<String>, 'BAB'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'BAB'));
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(ReadingView),
@@ -184,6 +189,68 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a persisted tab in a dropped translation resolves to BAB', (
+    tester,
+  ) async {
+    _desktop(tester);
+    final legacyTab = Tab(
+      uuid: 'sample-0',
+      history: const [
+        StudyTab(
+          title: 'John 1 KJV',
+          kind: StudyTabKind.bible,
+          resourceId: 'kjv',
+          location: Location(bookId: 'john', chapter: 1),
+        ),
+      ],
+    );
+    final library = StudyLibrary(
+      activeSpaceId: 'space-legacy',
+      spaces: [
+        StudySpace(
+          uuid: 'space-legacy',
+          name: 'Default',
+          tabs: [legacyTab],
+          activeTabId: legacyTab.uuid,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          bibleDbForProvider.overrideWith(
+            (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+          ),
+          searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+          studyLibraryProvider.overrideWithValue(library),
+        ],
+        child: const BowserApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The unavailable anchor is re-anchored in place and loads immediately.
+    expect(find.text('John 1 BAB'), findsWidgets);
+    expect(find.text('John 1 KJV'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.text('Berean Annotated Bible (BAB)'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('was with God'),
+      ),
+      findsOneWidget,
+    );
+    final selector = find.byType(ShadSelect<String>).first;
+    expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
     expect(tester.takeException(), isNull);
   });
 

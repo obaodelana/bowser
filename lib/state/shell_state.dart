@@ -369,6 +369,34 @@ class StudySession extends Notifier<StudyLibrary> {
     _navigate();
   }
 
+  /// Replaces the active bible tab's current anchor with the same location
+  /// in [resourceId] when the anchor names a translation that is no longer
+  /// installed (for example a persisted tab from before that translation was
+  /// dropped). Unlike [switchTranslation] this is an in-place repair: an
+  /// unavailable anchor is not kept as a broken back/forward history step.
+  void resolveUnavailableTranslation(String resourceId) {
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    if (tab == null ||
+        anchor == null ||
+        anchor.kind != StudyTabKind.bible ||
+        anchor.resourceId == resourceId) {
+      return;
+    }
+    final oldSuffix = ' ${anchor.resourceId.toUpperCase()}';
+    final title = anchor.title.endsWith(oldSuffix)
+        ? '${anchor.title.substring(0, anchor.title.length - oldSuffix.length)} '
+              '${resourceId.toUpperCase()}'
+        : '${anchor.title} ${resourceId.toUpperCase()}';
+    tab.history[tab.historyIndex] = StudyTab(
+      title: title,
+      kind: anchor.kind,
+      resourceId: resourceId,
+      location: anchor.location,
+    );
+    _notify();
+  }
+
   /// Navigates the active bible tab to an explicit reference — the address
   /// bar's book/chapter dropdowns (issue #12). Unlike a search choice this
   /// does NOT record recents: picking from the address is navigation in

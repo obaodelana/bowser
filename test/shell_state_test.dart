@@ -356,6 +356,31 @@ void main() {
     expect(container.read(themeSettingProvider), ThemeSetting.light);
   });
 
+  test('an unavailable translation anchor resolves in place', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    const stale = StudyTab(
+      title: 'John 1 KJV',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'john', chapter: 1, verse: 3),
+    );
+    session.openTab(stale);
+    session.resolveUnavailableTranslation('bab');
+
+    final tab = container.read(activeSpaceProvider).activeTab!;
+    expect(tab.currentStudyTab.resourceId, 'bab');
+    expect(tab.currentStudyTab.title, 'John 1 BAB');
+    expect(tab.currentStudyTab.location, stale.location);
+    expect(
+      tab.history,
+      hasLength(1),
+      reason: 'the broken anchor is repaired, not added as a history step',
+    );
+    expect(tab.canBack, isFalse);
+  });
+
   test('theme persists and translation restores only bundled ids', () async {
     final prefsStore = MemoryUserPrefsStore();
     final overrides = [
