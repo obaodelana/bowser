@@ -8,11 +8,12 @@ import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
 import 'package:bowser/ui/sidebar/passage_tab.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
-import 'package:bowser/ui/toolbar/reference_address.dart';
+import 'package:bowser/ui/toolbar/browser_bar.dart';
 import 'package:bowser/ui/widgets/favourites_section.dart';
 import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
+import 'package:bowser/ui/widgets/suggestion_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -42,10 +43,32 @@ void _desktop(WidgetTester tester, {double width = 1440, double height = 900}) {
 }
 
 /// Types a query into the new-tab search and opens the highlighted row.
+/// The search field the current page offers: the new-tab inline field
+/// when mounted, otherwise the browser bar's field (reading pages).
+Finder _searchField(WidgetTester tester) {
+  final inline = find.byKey(const ValueKey('new-tab-search-field'));
+  if (inline.evaluate().isNotEmpty) return inline;
+  return find.byKey(const ValueKey('browser-search-field-input'));
+}
+
 Future<void> _searchAndOpen(WidgetTester tester, String query) async {
-  await tester.enterText(find.byType(EditableText), query);
+  await tester.enterText(_searchField(tester), query);
   await tester.pumpAndSettle();
   await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the mobile study panel: via the top bar's 'Open study panel'
+/// button when present (new-tab page), otherwise via the bottom bar's
+/// drop-up 'Tabs' row (reading pages, Phase 6).
+Future<void> _openMobileTabs(WidgetTester tester) async {
+  if (find.byTooltip('Open study panel').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('Open study panel'));
+  } else {
+    await tester.tap(find.byTooltip('More controls'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tabs'));
+  }
   await tester.pumpAndSettle();
 }
 
@@ -53,7 +76,9 @@ Future<void> _searchAndOpen(WidgetTester tester, String query) async {
 /// reads 'New tab' when nothing is open, so anchor on the button itself.
 Future<void> _tapNewTab(WidgetTester tester) async {
   await tester.tap(
-    find.ancestor(of: find.text('New tab'), matching: find.byType(ShadButton)),
+    find
+        .ancestor(of: find.text('New tab'), matching: find.byType(ShadButton))
+        .first,
   );
   await tester.pumpAndSettle();
 }
@@ -67,8 +92,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     // The workspace starts empty, so the shell opens on the new-tab page.
+    // No FAB and no bar there: the sidebar simply stays visible.
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
     expect(find.byType(EditableText), findsOneWidget);
+    expect(find.byTooltip('Hide sidebar'), findsNothing);
+
+    // The toggle lives in the browser bar on reading pages.
+    await _searchAndOpen(tester, 'john 1');
     final sidebarIcon = tester.widget<AssetIcon>(
       find.descendant(
         of: find.byTooltip('Hide sidebar'),
@@ -79,12 +109,12 @@ void main() {
     await tester.tap(find.byTooltip('Hide sidebar'));
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsNothing);
-    expect(find.byType(EditableText), findsOneWidget);
     expect(find.byTooltip('Show sidebar'), findsOneWidget);
 
+    // Collapsed state survives a trip through the mobile panel.
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(ShadSheet)).width, 390);
     await tester.tap(find.byTooltip('Close study panel'));
@@ -107,10 +137,15 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
       // The New tab shortcut hint and the search field's enter hint.
-      expect(find.byType(ShortcutHint), findsNWidgets(2));
+      expect(
+        find.byType(ShortcutHint),
+        findsNWidgets(2),
+      ); // sidebar ⌘T + inline ↵ (bar ⌘L is hidden on the new-tab page)
       // The selector rides on the reference address, so a page must be open.
       await _searchAndOpen(tester, 'john 1');
-      final selector = find.byType(ShadSelect<String>);
+      final selector = find
+          .byType(ShadSelect<String>)
+          .first; // translation segment
       final selectorBottom = tester.getBottomLeft(selector).dy;
       await tester.tap(selector);
       await tester.pumpAndSettle();
@@ -128,7 +163,9 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
 
-    final selector = find.byType(ShadSelect<String>);
+    final selector = find
+        .byType(ShadSelect<String>)
+        .first; // translation segment
     await tester.tap(selector);
     await tester.pumpAndSettle();
     // Every installed translation is offered, the current one checked.
@@ -169,6 +206,111 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  // Issue #12 review: the translation selector sits inline in the bar
+  // (not inside the reference pill), and picking a book only stages it —
+  // navigation happens when a chapter is then chosen.
+  testWidgets('book pick stages, chapter pick navigates; translation inline', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    // Translation is its own inline control in the bar, and every bar
+    // control shares the exact same container height (issue #12 review).
+    expect(find.byType(TranslationControl), findsOneWidget);
+    final translationHeight = tester
+        .getSize(find.byType(TranslationControl))
+        .height;
+    final addressHeight = tester.getSize(find.byType(AddressPill)).height;
+    final searchHeight = tester.getSize(find.byType(ReadingSearchField)).height;
+    expect(translationHeight, equals(searchHeight));
+    expect(addressHeight, equals(searchHeight));
+
+    // Book segment is the second String select (translation is first).
+    await tester.tap(find.byType(ShadSelect<String>).at(1));
+    await tester.pumpAndSettle();
+    // Book options ellipsize instead of wrapping onto multiple lines.
+    final johnOptionText = tester.widget<Text>(
+      find
+          .descendant(
+            of: find.widgetWithText(ShadOption<String>, 'John').first,
+            matching: find.byType(Text),
+          )
+          .first,
+    );
+    expect(johnOptionText.maxLines, equals(1));
+    expect(johnOptionText.overflow, equals(TextOverflow.ellipsis));
+    // The options menu is exactly as wide as the segment box
+    // (issue #12 review): it must not size to the widest option.
+    final bookBoxWidth = tester
+        .getSize(find.byType(ShadSelect<String>).at(1))
+        .width;
+    final optionWidth = tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.widgetWithText(ShadOption<String>, 'John').first,
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        )
+        .width;
+    expect(optionWidth, closeTo(bookBoxWidth, 2));
+    await tester.ensureVisible(
+      find.widgetWithText(ShadOption<String>, 'Genesis'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+    await tester.pumpAndSettle();
+    // Staged only: still on John 1, chapter menu now open.
+    expect(find.text('John 1 KJV'), findsWidgets);
+    expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
+    await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2 KJV'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('narrow bar folds translation dropdown into reference popover', (
+    tester,
+  ) async {
+    _desktop(tester, width: 900, height: 700);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    // TranslationControl is wide-only; on smaller screens it folds into
+    // the reference chip popover.
+    expect(find.byType(TranslationControl), findsNothing);
+    await tester.tap(find.text('John 1').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddressPill), findsOneWidget);
+    expect(find.text('KJV'), findsWidgets);
+
+    // Selecting a book inside the narrow reference popover keeps the outer
+    // popover open and opens the chapter selector (issue #16 review).
+    await tester.tap(find.byType(ShadSelect<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(ShadOption<String>, 'Genesis'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddressPill), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
+    await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2 KJV'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -226,35 +368,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the reading search field opens the search overlay', (
+  testWidgets('Cmd+L focuses and pre-fills the browser-bar search', (
     tester,
   ) async {
     _desktop(tester);
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'psalm 23');
-    // The reading page's bottom field is an inert trigger, not a live field.
-    expect(find.byType(EditableText), findsNothing);
-    await tester.tap(find.text('Go to a passage or search your books'));
-    await tester.pumpAndSettle();
-    // The trigger opens the popup overlay: a search field over the page.
+    // The browser bar's search is the live field on the reading page.
     expect(find.byType(EditableText), findsOneWidget);
-    // History is non-empty now, so the empty query shows the recents row
-    // rather than the fresh-state hint.
-    expect(find.text('1 search'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    // Cmd+L focuses the bar field, left blank on purpose: the address
+    // dropdowns already name the current reference.
+    expect(find.byType(EditableText), findsOneWidget);
+    expect(
+      tester
+          .widget<ShadInput>(
+            find.byKey(const ValueKey('browser-search-field-input')),
+          )
+          .controller!
+          .text,
+      isEmpty,
+    );
     expect(
       find.descendant(
         of: find.byType(ReadingView),
         matching: find.textContaining('my shepherd'),
       ),
       findsOneWidget,
-      reason: 'the reading page stays mounted under the overlay',
+      reason: 'the reading page stays mounted under the bar popover',
     );
 
-    // Escape closes the overlay without leaving the reading page.
+    // Escape closes the results popover without leaving the reading page;
+    // the bar field itself stays mounted.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(EditableText), findsNothing);
+    expect(find.byType(EditableText), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ReadingView),
@@ -263,8 +415,10 @@ void main() {
       findsOneWidget,
     );
 
-    // Reopen the overlay before choosing.
-    await tester.tap(find.text('Go to a passage or search your books'));
+    // Re-focus with Cmd+L before choosing.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.byType(EditableText), findsOneWidget);
 
@@ -274,8 +428,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byType(EditableText),
-      findsNothing,
-      reason: 'the overlay closed on the choice',
+      findsOneWidget,
+      reason: 'the bar field stays; only its popover closed on choice',
     );
     expect(find.textContaining('Let there be light'), findsOneWidget);
     expect(find.textContaining('my shepherd'), findsNothing);
@@ -291,18 +445,21 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await _tapNewTab(tester);
     await _searchAndOpen(tester, 'genesis 1');
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     expect(find.text('John 1 KJV'), findsOneWidget);
     // Sidebar row + the page header behind the drawer carry the full title;
     // the toolbar names the chapter alone — the id already shows in the
     // selector beside it.
     expect(find.text('Genesis 1 KJV'), findsNWidgets(2));
-    expect(find.text('Genesis 1'), findsOneWidget);
+    expect(
+      find.text('Genesis 1'),
+      findsOneWidget,
+    ); // bottom chip only (no top bar on mobile)
 
     // Closing the active tab (Genesis 1) focuses the tab to its left.
     await tester.tap(find.byTooltip('Close tab').last);
@@ -311,7 +468,7 @@ void main() {
     expect(find.textContaining('Let there be light'), findsNothing);
 
     // Closing the last tab leaves the space empty: the new-tab page returns.
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
     await tester.pumpAndSettle();
@@ -325,7 +482,7 @@ void main() {
       findsOneWidget,
       reason: 'the stored query restores its results',
     );
-    await tester.enterText(find.byType(EditableText), '');
+    await tester.enterText(_searchField(tester), '');
     await tester.pumpAndSettle();
     expect(find.text('1 search'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
@@ -340,7 +497,7 @@ void main() {
 
     // Chapter completions appear inline below the field, number prefixes
     // included.
-    await tester.enterText(find.byType(EditableText), 'genesis 2');
+    await tester.enterText(_searchField(tester), 'genesis 2');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
@@ -372,7 +529,7 @@ void main() {
     expect(find.text('Genesis 2'), findsOneWidget);
 
     // A verse-level repeat folds into the same chapter entry.
-    await tester.enterText(find.byType(EditableText), 'genesis 2:3');
+    await tester.enterText(_searchField(tester), 'genesis 2:3');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2:3'), findsOneWidget);
@@ -431,7 +588,7 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byType(ReferenceAddress),
+        of: find.byType(AddressPill),
         matching: find.text('John 1:3'),
       ),
       findsNothing,
@@ -643,7 +800,7 @@ void main() {
     // The stored query ('psalm 23') returns with its results first; the
     // rest state shows once the field is cleared.
     await _tapNewTab(tester);
-    await tester.enterText(find.byType(EditableText), '');
+    await tester.enterText(_searchField(tester), '');
     await tester.pumpAndSettle();
     expect(find.text('Favourites'), findsOneWidget);
     // The sidebar tab and the favourites row carry the translation id;
@@ -814,6 +971,58 @@ void main() {
     },
   );
 
+  // Regression (issue #12 review): after the search popover has been
+  // opened and closed, the arrow keys must walk chapters/verses again.
+  // navMenuOpenProvider is synced from the popover's actual visibility,
+  // so dismissal paths (Escape here) cannot leave it stuck true.
+  testWidgets('arrow keys walk again after the search popover closes', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    // Focus the bar search (popover opens, arrows belong to the menu),
+    // then Escape: popover closes, field unfocuses.
+    await tester.tap(find.byKey(const ValueKey('browser-search-field-input')));
+    await tester.pumpAndSettle();
+    // The results menu is exactly as wide as the field (issue #12 review).
+    final fieldWidth = tester
+        .getSize(find.byKey(const ValueKey('browser-search-field-input')))
+        .width;
+    final menuWidth = tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.byType(SuggestionList),
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        )
+        .width;
+    expect(menuWidth, closeTo(fieldWidth, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    // Left/right step chapters again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('John 2 KJV'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('John 1 KJV'), findsWidgets);
+
+    // Up/down step verses within the chapter again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    // Verse 3 seated: the verse panel neighbourhood shows John 1:3 text.
+    expect(find.textContaining('was with God'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the panel steps verses and the toolbar retraces them', (
     tester,
   ) async {
@@ -919,7 +1128,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the in-tab search overlay starts empty and stores nothing', (
+  testWidgets('the in-tab bar search pre-fills and stores nothing', (
     tester,
   ) async {
     _desktop(tester);
@@ -932,39 +1141,55 @@ void main() {
     await _tapNewTab(tester);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
+      tester
+          .widget<ShadInput>(find.byKey(const ValueKey('new-tab-search-field')))
+          .controller!
+          .text,
       'shepherd',
     );
 
-    // The overlay never inherits it: a tab's search starts empty.
+    // The bar field never inherits the stored query: it starts blank.
     await tester.tap(find.text('Psalms 23 KJV').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Go to a passage or search your books'));
+    await tester.tap(find.text('Go to a passage or search your books').last);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
+      tester
+          .widget<ShadInput>(
+            find.byKey(const ValueKey('browser-search-field-input')),
+          )
+          .controller!
+          .text,
       isEmpty,
     );
 
-    // Choosing a reference there overrides the tab and is not remembered:
-    // reopening the overlay is empty again.
+    // Choosing a reference there overrides the tab and is not remembered
+    // as a stored query: reopening starts blank again.
     await _searchAndOpen(tester, 'genesis 1');
     await tester.pumpAndSettle();
     expect(find.textContaining('Let there be light'), findsOneWidget);
-    await tester.tap(find.text('Go to a passage or search your books'));
+    await tester.tap(find.text('Go to a passage or search your books').last);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
+      tester
+          .widget<ShadInput>(
+            find.byKey(const ValueKey('browser-search-field-input')),
+          )
+          .controller!
+          .text,
       isEmpty,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    // And the overlay never wrote the page's stored query either.
+    // And the bar search never wrote the page's stored query either.
     await _tapNewTab(tester);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<ShadInput>(find.byType(ShadInput)).controller!.text,
+      tester
+          .widget<ShadInput>(find.byKey(const ValueKey('new-tab-search-field')))
+          .controller!
+          .text,
       'shepherd',
     );
     expect(find.text('Psalms 23:1'), findsOneWidget);
@@ -980,13 +1205,13 @@ void main() {
 
     // Enough rows to overflow the window; scrolling the results must not
     // carry the field away.
-    await tester.enterText(find.byType(EditableText), 'the');
+    await tester.enterText(_searchField(tester), 'the');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    final fieldTop = tester.getTopLeft(find.byType(EditableText)).dy;
+    final fieldTop = tester.getTopLeft(_searchField(tester)).dy;
     await tester.drag(find.byType(Scrollable).last, const Offset(0, -200));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.byType(EditableText)).dy, fieldTop);
+    expect(tester.getTopLeft(_searchField(tester)).dy, fieldTop);
     expect(tester.takeException(), isNull);
   });
 
@@ -997,7 +1222,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText), 'jo');
+    await tester.enterText(_searchField(tester), 'jo');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     // No bare book rows: every match surfaces through its chapter rows.
@@ -1015,7 +1240,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText), 'gen 1');
+    await tester.enterText(_searchField(tester), 'gen 1');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 10'), findsOneWidget);
@@ -1038,7 +1263,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText), 'generis');
+    await tester.enterText(_searchField(tester), 'generis');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('No matching book'), findsOneWidget);
@@ -1048,7 +1273,7 @@ void main() {
     expect(find.textContaining('Try John 1:1'), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
 
-    await tester.enterText(find.byType(EditableText), 'genesis 51');
+    await tester.enterText(_searchField(tester), 'genesis 51');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Genesis has 50 chapters'), findsOneWidget);
@@ -1064,7 +1289,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText), 'shepherd');
+    await tester.enterText(_searchField(tester), 'shepherd');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
@@ -1096,7 +1321,7 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(EditableText), 'john');
+      await tester.enterText(_searchField(tester), 'john');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
@@ -1115,7 +1340,7 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText), 'shepherd');
+    await tester.enterText(_searchField(tester), 'shepherd');
     // Pump 50ms — debouncer has not fired yet, no suggestions shown yet.
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Verses'), findsNothing);
@@ -1135,7 +1360,7 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(EditableText), 'shepherd');
+      await tester.enterText(_searchField(tester), 'shepherd');
       // Immediate Enter without waiting for the debounce timer:
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -1144,7 +1369,7 @@ void main() {
   );
 
   testWidgets(
-    'Cmd+T and Ctrl+T open a new tab; Cmd+K opens the in-tab search',
+    'Cmd+T and Ctrl+T open a new tab; Cmd+L focuses the in-tab search',
     (tester) async {
       _desktop(tester);
       await tester.pumpWidget(_scope());
@@ -1180,10 +1405,10 @@ void main() {
       await _searchAndOpen(tester, 'john 1');
       expect(find.text('John 1 KJV'), findsNWidgets(2));
 
-      // Press Cmd+K to open the in-tab search overlay: the field pops over
-      // the reading page — the tab keeps its place, no redirect.
+      // Press Cmd+L to focus the browser-bar search: it pre-fills the
+      // current reference on the reading page — no redirect.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
       expect(find.byType(EditableText), findsOneWidget);
@@ -1199,10 +1424,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Escape closes the overlay without leaving the tab.
+      // Escape closes the results popover without leaving the tab.
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(EditableText), findsNothing);
+      expect(find.byType(EditableText), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(ReadingView),
@@ -1211,11 +1436,10 @@ void main() {
         findsOneWidget,
       );
 
-      // On the new-tab state there is no tab to search within — Cmd+K is
-      // a no-op: the page's own field already serves, no overlay on top.
+      // On the new-tab state Cmd+L focuses the page's own inline field.
       await _tapNewTab(tester);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
       expect(find.byType(EditableText), findsOneWidget);
@@ -1303,7 +1527,7 @@ void main() {
     // An open search overlay owns the arrows (the caret, the suggestion
     // list) — the page underneath must not step.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -1315,22 +1539,26 @@ void main() {
   testWidgets('theme toggle cycles and study-space previews work', (
     tester,
   ) async {
+    _desktop(tester);
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
     ThemeMode? modeOf() =>
         tester.widget<ShadApp>(find.byType(ShadApp)).themeMode;
     expect(modeOf(), ThemeMode.light);
 
-    // One button cycles light → dark → auto → light; each stop names the
-    // next one in its tooltip.
-    await tester.tap(find.byTooltip('Switch to dark theme'));
-    await tester.pumpAndSettle();
+    // The three-dot menu's Theme row cycles light → dark → auto → light.
+    Future<void> cycleTheme() async {
+      await tester.tap(find.byTooltip('More controls'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
+    }
+
+    await cycleTheme();
     expect(modeOf(), ThemeMode.dark);
-    await tester.tap(find.byTooltip('Follow the system theme'));
-    await tester.pumpAndSettle();
+    await cycleTheme();
     expect(modeOf(), ThemeMode.system);
-    await tester.tap(find.byTooltip('Switch to light theme'));
-    await tester.pumpAndSettle();
+    await cycleTheme();
     expect(modeOf(), ThemeMode.light);
 
     // One empty space ships: the switcher lists only Default.
@@ -1358,7 +1586,7 @@ void main() {
       expect(tester.takeException(), isNull);
       if (size.width <= 700) {
         expect(find.byType(ShortcutHint), findsNothing);
-        await tester.tap(find.byTooltip('Open study panel'));
+        await _openMobileTabs(tester);
         await tester.pumpAndSettle();
         expect(tester.getSize(find.byType(ShadSheet)).width, size.width);
       } else {
@@ -1384,7 +1612,7 @@ void main() {
       // title comes from the book pack, so Psalms — not the fixture's
       // hand-written 'Psalm 23'.
       await _searchAndOpen(tester, 'psalm 23');
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       expect(find.byType(StudySidebar), findsOneWidget);
       // The tab row and the page header behind the drawer carry the full
@@ -1396,7 +1624,7 @@ void main() {
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
       // Only Default exists to switch to; selecting it changes nothing.
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch study space'));
       await tester.pumpAndSettle();
@@ -1405,23 +1633,80 @@ void main() {
       expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close study panel'));
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);
 
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);
 
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  // Issue #18 review: the floating reference card above the 72px mobile
+  // bottom bar used to overflow a Stack and was completely unclickable.
+  testWidgets(
+    'mobile bottom bar reference picker is clickable (close and dropdowns)',
+    (tester) async {
+      _desktop(tester, width: 390, height: 844);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
+
+      // Open the reference picker from the mobile bottom bar's chip.
+      final chip = find.descendant(
+        of: find.byType(MobileBrowserBar),
+        matching: find.text('John 1'),
+      );
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddressPill), findsOneWidget);
+
+      // Close button must actually hit-test and dismiss the picker.
+      await tester.tap(find.byTooltip('Close reference pickers'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddressPill), findsNothing);
+
+      // Reopen, pick a book, then pick a chapter — navigates and closes.
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddressPill), findsOneWidget);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AddressPill),
+              matching: find.byType(ShadSelect<String>),
+            )
+            .at(1),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<String>, 'Genesis'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+      await tester.pumpAndSettle();
+      // Chapter selector opens immediately after book pick.
+      expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<int>, '2').first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Genesis 2 KJV'), findsWidgets);
+      expect(find.byType(AddressPill), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1432,7 +1717,7 @@ void main() {
     _desktop(tester, width: 390, height: 844);
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(1100, 844);
     await tester.pumpAndSettle();
@@ -1441,7 +1726,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsNothing);
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1482,15 +1767,26 @@ void main() {
     // The sidebar's New tab row.
     expectStartAligned(find.text('New tab'), 'the New tab label');
 
-    // The reading page's inert search trigger: left-aligned hint, and a
-    // border that actually renders.
-    final hint = find.text('Go to a passage or search your books').last;
-    final trigger = find.ancestor(of: hint, matching: find.byType(ShadButton));
-    expectStartAligned(hint, 'the in-tab search hint');
-    final side = tester.widget<ShadButton>(trigger).decoration?.border?.top;
-    expect(side, isNotNull, reason: 'the trigger is configured with a border');
+    // The browser-bar search field: left-aligned hint, and a border that
+    // actually renders on the shared bar-control container.
+    final hint = find.text('Go to a passage or search your books');
+    expectStartAligned(hint, 'the bar search hint');
+    final box = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('browser-search-field-input')),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final border = (box.decoration as BoxDecoration?)?.border as Border?;
     expect(
-      side!.toBorderSide(),
+      border,
+      isNotNull,
+      reason: 'the trigger is configured with a border',
+    );
+    expect(
+      border!.top,
       isNot(equals(BorderSide.none)),
       reason: 'a null width would render BorderSide.none — an invisible border',
     );

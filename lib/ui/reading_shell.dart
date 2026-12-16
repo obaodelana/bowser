@@ -5,11 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../models/search_suggestion.dart';
 import 'new_tab_view.dart';
 import 'config/layout.dart';
-import 'config/theme.dart';
 import '../models/favourites.dart';
+import 'new_tab_controls.dart';
 import 'panel/right_panel.dart';
 import 'reading_view.dart';
 import '../models/tab.dart';
@@ -17,7 +16,7 @@ import '../models/tab_page.dart';
 import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
-import 'toolbar/reading_toolbar.dart';
+import 'toolbar/browser_bar.dart';
 
 /// Owns responsive layout and the transient study-panel sheet, not workspace
 /// data.
@@ -133,6 +132,10 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
           if (mounted) _closePanel();
         });
       }
+      // Mobile reading pages carry the bar at the bottom (issue #12);
+      // desktop/narrow keep it at the top, and the new-tab page keeps the
+      // top bar until Phase 7 removes it there.
+      final hasActiveTab = ref.watch(activeTabProvider) != null;
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
@@ -146,63 +149,98 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
               Expanded(
                 child: Column(
                   children: [
-                    ReadingToolbar(
-                      compact: compact,
-                      sidebarVisible: !compact && _desktopSidebarVisible,
-                      onToggleSidebar: () {
-                        if (compact) {
-                          _openPanel(constraints.maxWidth);
-                        } else {
-                          setState(
-                            () => _desktopSidebarVisible =
-                                !_desktopSidebarVisible,
-                          );
-                        }
-                      },
-                    ),
+                    if (hasActiveTab && !compact)
+                      BrowserBar(
+                        compact: compact,
+                        sidebarVisible: !compact && _desktopSidebarVisible,
+                        onToggleSidebar: () {
+                          if (compact) {
+                            _openPanel(constraints.maxWidth);
+                          } else {
+                            setState(
+                              () => _desktopSidebarVisible =
+                                  !_desktopSidebarVisible,
+                            );
+                          }
+                        },
+                      ),
                     Expanded(
-                      child: compact
-                          ? Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: _ReadingArea(
-                                    key: ValueKey(_newTabCounter),
-                                    compact: compact,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: compact
+                                ? Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: _ReadingArea(
+                                          key: ValueKey(_newTabCounter),
+                                          compact: compact,
+                                        ),
+                                      ),
+                                      if (panelRequest != null)
+                                        Positioned.fill(
+                                          child: RightPanel(
+                                            request: panelRequest,
+                                            verseAnchor: panelVerseAnchor,
+                                            compact: true,
+                                            onAfterNavigate: () => ref
+                                                .read(tabPanelProvider.notifier)
+                                                .close(panelKey),
+                                          ),
+                                        ),
+                                    ],
+                                  )
+                                : Row(
+                                    children: [
+                                      Expanded(
+                                        child: _ReadingArea(
+                                          key: ValueKey(_newTabCounter),
+                                          compact: compact,
+                                        ),
+                                      ),
+                                      if (panelRequest != null)
+                                        SizedBox(
+                                          width: ReadingLayout.rightPanelWidth,
+                                          child: RightPanel(
+                                            request: panelRequest,
+                                            verseAnchor: panelVerseAnchor,
+                                            compact: false,
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                ),
-                                if (panelRequest != null)
-                                  Positioned.fill(
-                                    child: RightPanel(
-                                      request: panelRequest,
-                                      verseAnchor: panelVerseAnchor,
-                                      compact: true,
-                                      onAfterNavigate: () => ref
-                                          .read(tabPanelProvider.notifier)
-                                          .close(panelKey),
-                                    ),
-                                  ),
-                              ],
-                            )
-                          : Row(
-                              children: [
-                                Expanded(
-                                  child: _ReadingArea(
-                                    key: ValueKey(_newTabCounter),
-                                    compact: compact,
-                                  ),
-                                ),
-                                if (panelRequest != null)
-                                  SizedBox(
-                                    width: ReadingLayout.rightPanelWidth,
-                                    child: RightPanel(
-                                      request: panelRequest,
-                                      verseAnchor: panelVerseAnchor,
-                                      compact: false,
-                                    ),
-                                  ),
-                              ],
+                          ),
+                          if (!hasActiveTab)
+                            Positioned.fill(
+                              child: NewTabControls(
+                                compact: compact,
+                                sidebarVisible:
+                                    !compact && _desktopSidebarVisible,
+                                onToggleTabs: () {
+                                  if (compact) {
+                                    _openPanel(constraints.maxWidth);
+                                  } else {
+                                    setState(
+                                      () => _desktopSidebarVisible =
+                                          !_desktopSidebarVisible,
+                                    );
+                                  }
+                                },
+                              ),
                             ),
+                        ],
+                      ),
                     ),
+                    if (compact && hasActiveTab)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.viewInsetsOf(context).bottom,
+                        ),
+                        child: MobileBrowserBar(
+                          onToggleSidebar: () =>
+                              _openPanel(constraints.maxWidth),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -230,9 +268,6 @@ class _ReadingArea extends ConsumerStatefulWidget {
 }
 
 class _ReadingAreaState extends ConsumerState<_ReadingArea> {
-  /// Whether the search overlay is up over the reading page.
-  bool _searchOpen = false;
-
   /// The last resolved page and the tab it belongs to, so a recomputation
   /// for the same tab never blanks the screen.
   String? _loadedTabUuid;
@@ -250,17 +285,16 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
     super.dispose();
   }
 
-  /// Cmd/Ctrl+K opens this tab's search overlay — the hint under the
-  /// reading page's search field. On the new-tab state there is no tab to
-  /// search within and the field is already on screen, so the key falls
-  /// through.
+  /// Cmd/Ctrl+L focuses the mounted search field (browser bar on reading
+  /// pages, inline field on the new-tab page) — the browser's address-bar
+  /// shortcut, issue #12. There is always such a field mounted, so the
+  /// key never falls through.
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     final keyboard = HardwareKeyboard.instance;
     final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
-    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyK) {
-      if (ref.read(activeTabProvider) == null) return false;
-      if (!_searchOpen) setState(() => _searchOpen = true);
+    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyL) {
+      ref.read(searchFocusRequestProvider.notifier).request();
       return true;
     }
     return _handleArrowStep(event);
@@ -274,7 +308,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   /// nothing to step and let the keys fall through.
   bool _handleArrowStep(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    if (_searchOpen ||
+    if (ref.read(navMenuOpenProvider) ||
         keyboard.isMetaPressed ||
         keyboard.isControlPressed ||
         keyboard.isAltPressed ||
@@ -310,8 +344,21 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   bool get _textInputFocused {
     final context = FocusManager.instance.primaryFocus?.context;
     if (context == null) return false;
-    return context.widget is EditableText ||
-        context.findAncestorStateOfType<EditableTextState>() != null;
+    if (context.widget is EditableText ||
+        context.findAncestorStateOfType<EditableTextState>() != null) {
+      return true;
+    }
+    // ShadInput attaches its focus node *above* its EditableText, so the
+    // text field is a descendant of the focused node, not an ancestor.
+    var found = false;
+    context.visitChildElements((child) {
+      if (found) return;
+      child.visitChildElements((inner) {
+        if (inner.widget is EditableText) found = true;
+      });
+      if (child.widget is EditableText) found = true;
+    });
+    return found;
   }
 
   @override
@@ -320,12 +367,6 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
     // unwrapPrevious: during a reload Riverpod hands back the old value —
     // only fresh data may claim the screen for its tab.
     final page = ref.watch(pageProvider).unwrapPrevious();
-
-    ref.listen(activeTabProvider, (previous, next) {
-      if (_searchOpen && next?.uuid != previous?.uuid) {
-        setState(() => _searchOpen = false);
-      }
-    });
 
     Widget content;
     if (page case AsyncData(:final value) when tab != null) {
@@ -354,39 +395,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
           ? NewTabView(compact: widget.compact)
           : _PageStatus(compact: widget.compact, message: 'Loading…');
     }
-    if (!_searchOpen) return content;
-    return Stack(
-      children: [
-        Positioned.fill(child: content),
-        _SearchOverlay(
-          compact: widget.compact,
-          onSelect: _overrideWithSuggestion,
-          onClose: () => setState(() => _searchOpen = false),
-        ),
-      ],
-    );
-  }
-
-  /// The overlay's choice: the anchor takes over the active tab (pushed
-  /// onto its history), the search is recorded, and a verse choice also
-  /// opens the tab's verse panel — the same double duty the new-tab
-  /// page's choice performs. The panel request carries no anchor: it
-  /// mirrors the tab's current anchor, which is this choice.
-  void _overrideWithSuggestion(SearchSuggestion suggestion) {
-    final anchor = suggestion.anchor;
-    if (anchor != null) {
-      ref.read(studySessionProvider.notifier).overrideActiveTab(anchor);
-      final verse = anchor.location?.verse;
-      if (verse != null && verse > 1) {
-        final tab = ref.read(activeTabProvider);
-        if (tab != null) {
-          ref
-              .read(tabPanelProvider.notifier)
-              .open(tab.uuid, const VersePanel());
-        }
-      }
-    }
-    setState(() => _searchOpen = false);
+    return content;
   }
 
   Widget _pageView(TabPage page, Tab tab) {
@@ -434,7 +443,6 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
         onToggleFavourite: isBibleChapter
             ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
             : null,
-        onSearchTap: () => setState(() => _searchOpen = true),
       ),
     );
   }
@@ -459,83 +467,6 @@ class _PageStatus extends StatelessWidget {
           color: p.mutedForeground,
         ),
       ),
-    );
-  }
-}
-
-/// The popup the reading page's search field opens: a scrim over the
-/// reading page with a panel that mirrors the new-tab page — same search
-/// field, same stored query and results — sized to keep the page it
-/// covers visible around it. Choosing a row hands it to the host (the
-/// anchor overrides the tab); the scrim, Escape and a resolved page all
-/// close it.
-class _SearchOverlay extends StatelessWidget {
-  const _SearchOverlay({
-    required this.compact,
-    required this.onSelect,
-    required this.onClose,
-  });
-
-  final bool compact;
-  final void Function(SearchSuggestion suggestion) onSelect;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onClose,
-            child: ColoredBox(
-              color: ShadTheme.of(context).brightness == Brightness.dark
-                  ? Colors.black.withValues(alpha: .45)
-                  : Colors.black.withValues(alpha: .25),
-            ),
-          ),
-        ),
-        Align(
-          alignment: compact ? Alignment.bottomCenter : Alignment.topCenter,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              compact ? 16 : 48,
-              compact ? 16 : 56,
-              compact ? 16 : 48,
-              compact ? 16 : 56,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Material(
-                color: p.canvas,
-                borderRadius: BorderRadius.circular(10),
-                clipBehavior: Clip.antiAlias,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: p.border),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight:
-                          MediaQuery.sizeOf(context).height *
-                          (compact ? 0.8 : 0.7),
-                    ),
-                    child: NewTabView(
-                      compact: true,
-                      autofocus: true,
-                      storeQuery: false,
-                      onSelect: onSelect,
-                      onEscape: onClose,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

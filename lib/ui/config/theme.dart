@@ -90,8 +90,14 @@ ShadThemeData shadTheme(bool dark) => ShadThemeData(
   colorScheme: quietColorScheme(dark),
   radius: BorderRadius.circular(5),
   textTheme: ShadTextTheme(family: 'Chrome'),
+  // Explicit foreground colour: an uncoloured option style rendered
+  // white-on-white in the light theme (issue #12 review).
   optionTheme: ShadOptionTheme(
-    textStyle: const TextStyle(fontFamily: 'Chrome', fontSize: 12),
+    textStyle: TextStyle(
+      fontFamily: 'Chrome',
+      fontSize: 12,
+      color: quietColorScheme(dark).foreground,
+    ),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
   ),
 );

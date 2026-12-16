@@ -6,11 +6,11 @@ import '../models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'widgets/quiet_icon_button.dart';
-import 'widgets/shortcut_hint.dart';
 import 'config/layout.dart';
 
 /// The reading page. Dumb: it renders a [TabPage] plus the commands the
-/// shell wires (search trigger). The current [location] decides where the
+/// shell wires (chapter chevrons). Search lives in the browser bar, not
+/// on the page (issue #12). The current [location] decides where the
 /// view opens: a verse anchor scrolls its passage row to the top of the
 /// viewport instead of seating the chapter's first verses. A remembered
 /// [restoreOffset] (same anchor the view was left scrolled under) wins
@@ -21,7 +21,6 @@ class ReadingView extends StatefulWidget {
     required this.page,
     required this.isCommentary,
     required this.compact,
-    required this.onSearchTap,
     this.location,
     this.restoreOffset,
     this.onPreviousChapter,
@@ -34,10 +33,6 @@ class ReadingView extends StatefulWidget {
   /// Rendering policy supplied by the active tab's kind, not by the page.
   final bool isCommentary;
   final bool compact;
-
-  /// The reading page's search field is an inert trigger: tapping it opens
-  /// the new-tab page, where the live search lives.
-  final VoidCallback onSearchTap;
 
   /// Steps one chapter back; null greys the arrow (chapter 1 of the first
   /// book, or a tab without a chapter ring such as the commentary).
@@ -178,108 +173,130 @@ class _ReadingViewState extends State<ReadingView> {
     // reads like the dumb widget it was.
     final page = widget.page;
     final compact = widget.compact;
-    return Column(
-      children: [
-        Expanded(
-          child: SelectionArea(
-            child: SingleChildScrollView(
-              primary: false,
-              controller: _scroll,
-              padding: EdgeInsets.fromLTRB(
-                ReadingLayout.pageGutter(compact),
-                compact ? 44 : 48,
-                ReadingLayout.pageGutter(compact),
-                60,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: ReadingLayout.readingMeasure,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ChapterHeader(page: page, compact: compact),
-                      const SizedBox(height: 40),
-                      for (final (index, passage) in page.passages.indexed) ...[
-                        if (passage.heading case final heading?) ...[
-                          if (index > 0) const SizedBox(height: 16),
-                          ReadingSectionHeading(heading),
-                        ],
-                        ScriptureParagraph(
-                          key: _rowKey(passage.start),
-                          text: passage.text,
-                          verse: passage.start == passage.end
-                              ? '${passage.start}'
-                              : '${passage.start}–${passage.end}',
-                          compact: compact,
-                        ),
-                      ],
-                      const SizedBox(height: 28),
-                      _SourceNote(
-                        page: page,
-                        isCommentary: widget.isCommentary,
+    // Chapter chevrons float at the page's far corners (issue #12):
+    // vertically centred on desktop, just above the bottom nav on
+    // mobile (the shell's bottom bar sits below this area).
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Desktop: exact vertical middle of the reading area (button is
+        // 44px tall, so offset by half). Mobile: just above the bottom
+        // nav (anchored to this area's bottom edge, above the bar).
+        final chevronTop = compact
+            ? constraints.maxHeight - 60
+            : constraints.maxHeight / 2 - 22;
+        // Mobile chevrons get a small circular backdrop so they stay
+        // visible over scripture text (review feedback); desktop keeps
+        // the quiet bare buttons.
+        final p = ShadTheme.of(context).colorScheme;
+        Widget chevronButton({
+          required String label,
+          required IconData icon,
+          required VoidCallback? onPressed,
+        }) {
+          final button = QuietIconButton(
+            label: label,
+            icon: Icon(icon, size: 18),
+            size: 44,
+            onPressed: onPressed,
+          );
+          if (!compact) return button;
+          return Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: p.popover,
+              border: Border.all(color: p.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: button,
+          );
+        }
+
+        return Stack(
+          children: [
+            Column(
+              children: [
+                Expanded(
+                  child: SelectionArea(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      controller: _scroll,
+                      padding: EdgeInsets.fromLTRB(
+                        ReadingLayout.pageGutter(compact),
+                        compact ? 44 : 48,
+                        ReadingLayout.pageGutter(compact),
+                        60,
                       ),
-                    ],
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: ReadingLayout.readingMeasure,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ChapterHeader(
+                                page: page,
+                                compact: compact,
+                                isFavourite: widget.isFavourite,
+                                onToggleFavourite: widget.onToggleFavourite,
+                              ),
+                              const SizedBox(height: 40),
+                              for (final (index, passage)
+                                  in page.passages.indexed) ...[
+                                if (passage.heading case final heading?) ...[
+                                  if (index > 0) const SizedBox(height: 16),
+                                  ReadingSectionHeading(heading),
+                                ],
+                                ScriptureParagraph(
+                                  key: _rowKey(passage.start),
+                                  text: passage.text,
+                                  verse: passage.start == passage.end
+                                      ? '${passage.start}'
+                                      : '${passage.start}–${passage.end}',
+                                  compact: compact,
+                                ),
+                              ],
+                              const SizedBox(height: 28),
+                              _SourceNote(
+                                page: page,
+                                isCommentary: widget.isCommentary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
+              ],
+            ),
+            Positioned(
+              left: 8,
+              top: chevronTop,
+              child: chevronButton(
+                label: 'Previous chapter',
+                icon: Icons.chevron_left,
+                onPressed: widget.onPreviousChapter,
               ),
             ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            ReadingLayout.pageGutter(compact),
-            20,
-            ReadingLayout.pageGutter(compact),
-            compact ? 24 : 32,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: ReadingLayout.readingMeasure,
-              ),
-              child: Row(
-                children: [
-                  QuietIconButton(
-                    label: 'Previous chapter',
-                    icon: const Icon(Icons.arrow_back, size: 16),
-                    onPressed: widget.onPreviousChapter,
-                  ),
-                  const SizedBox(width: 4),
-                  QuietIconButton(
-                    label: 'Next chapter',
-                    icon: const Icon(Icons.arrow_forward, size: 16),
-                    onPressed: widget.onNextChapter,
-                  ),
-                  const SizedBox(width: 4),
-                  QuietIconButton(
-                    label: widget.isFavourite
-                        ? 'Remove this chapter from favourites'
-                        : 'Favourite this chapter',
-                    icon: Icon(
-                      widget.isFavourite
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      size: 16,
-                    ),
-                    onPressed: widget.onToggleFavourite,
-                  ),
-                  // Generous air between the chapter controls and the
-                  // search field.
-                  SizedBox(width: compact ? 14 : 28),
-                  Expanded(
-                    child: _SearchTrigger(
-                      compact: compact,
-                      onTap: widget.onSearchTap,
-                    ),
-                  ),
-                ],
+            Positioned(
+              right: 8,
+              top: chevronTop,
+              child: chevronButton(
+                label: 'Next chapter',
+                icon: Icons.chevron_right,
+                onPressed: widget.onNextChapter,
               ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -324,68 +341,6 @@ class _SourceNote extends StatelessWidget {
             child: Text(license, style: style),
           ),
       ],
-    );
-  }
-}
-
-/// An inert field that looks like the new-tab page's search and opens that
-/// page instead of completing a query.
-class _SearchTrigger extends StatelessWidget {
-  const _SearchTrigger({required this.compact, required this.onTap});
-
-  final bool compact;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: ShadButton.ghost(
-        onPressed: onTap,
-        expands: true,
-        height: 0,
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 16,
-          vertical: compact ? 10 : 13,
-        ),
-        foregroundColor: p.mutedForeground,
-        hoverBackgroundColor: p.accent,
-        decoration: ShadDecoration(
-          border: ShadBorder.fromBorderSide(
-            // width must be explicit: a null width paints BorderSide.none.
-            ShadBorderSide(color: p.border, width: 1),
-            radius: BorderRadius.circular(5),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.search,
-              size: compact ? 15 : 18,
-              color: p.mutedForeground,
-            ),
-            SizedBox(width: compact ? 10 : 14),
-            Expanded(
-              child: Text(
-                'Go to a passage or search your books',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: compact ? 10 : 12,
-                  height: 1.5,
-                  color: p.mutedForeground,
-                ),
-              ),
-            ),
-            if (!compact) ...[
-              const SizedBox(width: 12),
-              ShortcutHint('${shortcutModifier(context)} K', bordered: true),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

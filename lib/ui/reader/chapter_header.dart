@@ -5,9 +5,24 @@ import '../../models/tab_page.dart';
 import '../widgets/quiet_icon_button.dart';
 
 class ChapterHeader extends StatelessWidget {
-  const ChapterHeader({super.key, required this.page, required this.compact});
+  const ChapterHeader({
+    super.key,
+    required this.page,
+    required this.compact,
+    this.isFavourite = false,
+    this.onToggleFavourite,
+  });
   final TabPage page;
   final bool compact;
+
+  /// Whether the current chapter is already a favourite. The heart lives
+  /// here, next to the typography control (issue #12 review), not in the
+  /// address pill or the reading footer.
+  final bool isFavourite;
+
+  /// Toggles the current chapter's favourite; null greys the heart
+  /// (commentary pages have no chapter to save).
+  final VoidCallback? onToggleFavourite;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +49,16 @@ class ChapterHeader extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+            QuietIconButton(
+              label: isFavourite
+                  ? 'Remove this chapter from favourites'
+                  : 'Favourite this chapter',
+              icon: Icon(
+                isFavourite ? Icons.favorite : Icons.favorite_border,
+                size: 16,
+              ),
+              onPressed: onToggleFavourite,
             ),
             if (!compact)
               const QuietIconButton(
