@@ -213,7 +213,7 @@ The create-space form is real HTML used only for the in-memory demo. It has a vi
 
 ### Bible Reading & New-Tab States
 
-Reading pages center the chapter, section headings, small superscript verse numbers, and generous serif text inside a controlled measure. The content scrolls independently of the toolbar. Since the Browser UI Refresh (#12), header and footer are one chrome surface: the address is dropdowns and the search omnibox lives in the bar (top on desktop, bottom on mobile); chapter chevrons float at the page corners, and the mobile sidebar button floats at the reading page's top-left, opening the sidebar as a drawer-width overlay.
+Reading pages center the chapter, section headings, small superscript verse numbers, and generous serif text inside a controlled measure. The content scrolls independently of the toolbar. Since the Browser UI Refresh (#12), header and footer are one chrome surface: the address is dropdowns and the search omnibox lives in the bar (top on desktop, bottom on mobile); chapter chevrons float at the page corners, and a rounded tab-count button before the mobile bar's overflow menu opens the sidebar as a drawer-width overlay.
 
 The new-tab state centers a small search composition, not a homepage: search, short example queries, and understated reference/full-text sample result groups. **No large title or subtitle.** The new-tab state has no bar at all: Favourites and Theme sit top-right and a Tabs FAB floats bottom-right.
 

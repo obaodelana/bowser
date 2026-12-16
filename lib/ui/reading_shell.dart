@@ -17,8 +17,6 @@ import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
 import 'toolbar/browser_bar.dart';
-import 'widgets/icons/asset_icon.dart';
-import 'widgets/quiet_icon_button.dart';
 
 /// Owns responsive layout and the transient study-panel sheet, not workspace
 /// data.
@@ -258,16 +256,6 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                 },
                               ),
                             ),
-                          // Phones keep the sidebar button at the top-left
-                          // instead of hiding it in the bottom overflow menu.
-                          if (compact && hasActiveTab && panelRequest == null)
-                            Positioned(
-                              top: 4,
-                              left: 8,
-                              child: _MobileSidebarButton(
-                                onPressed: () => _openPanel(studyPanelWidth),
-                              ),
-                            ),
                         ],
                       ),
                     ),
@@ -276,7 +264,9 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                         padding: EdgeInsets.only(
                           bottom: MediaQuery.viewInsetsOf(context).bottom,
                         ),
-                        child: const MobileBrowserBar(),
+                        child: MobileBrowserBar(
+                          onToggleSidebar: () => _openPanel(studyPanelWidth),
+                        ),
                       ),
                   ],
                 ),
@@ -504,28 +494,6 @@ class _PageStatus extends StatelessWidget {
           color: p.mutedForeground,
         ),
       ),
-    );
-  }
-}
-
-/// The compact reading page's top-left sidebar button: mirrors the desktop
-/// browser bar control and opens the study-panel overlay, flat on the page
-/// background.
-class _MobileSidebarButton extends StatelessWidget {
-  const _MobileSidebarButton({required this.onPressed});
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    return QuietIconButton(
-      label: 'Open study panel',
-      icon: AssetIcon(
-        'assets/icons/sidebar.svg',
-        color: p.mutedForeground,
-        size: 18,
-      ),
-      onPressed: onPressed,
     );
   }
 }

@@ -1673,50 +1673,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('phones keep the sidebar button at the top and overlay it', (
-    tester,
-  ) async {
-    _desktop(tester, width: 390, height: 844);
-    await tester.pumpWidget(_scope());
-    await tester.pumpAndSettle();
-    await _searchAndOpen(tester, 'john 1');
+  testWidgets(
+    'phones show a tab count before the overflow menu and overlay the sidebar',
+    (tester) async {
+      _desktop(tester, width: 390, height: 844);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
 
-    // The reading page has no top bar, but the sidebar button sits top-left
-    // rather than hiding in the bottom overflow menu.
-    expect(find.byType(BrowserBar), findsNothing);
-    expect(find.byType(MobileBrowserBar), findsOneWidget);
-    final sidebarButton = find.byTooltip('Open study panel');
-    expect(sidebarButton, findsOneWidget);
-    final topLeft = tester.getTopLeft(sidebarButton);
-    expect(topLeft.dy, lessThan(80));
-    expect(topLeft.dx, lessThan(80));
+      // The reading page's bottom bar carries a rounded tab-count box just
+      // before the overflow menu instead of a top-left sidebar button.
+      expect(find.byType(BrowserBar), findsNothing);
+      expect(find.byType(MobileBrowserBar), findsOneWidget);
+      final tabsButton = find.descendant(
+        of: find.byType(MobileBrowserBar),
+        matching: find.byTooltip('Open study panel'),
+      );
+      expect(tabsButton, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MobileBrowserBar),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+        reason: 'one open tab is shown inside the tab-count box',
+      );
+      final tabsCenter = tester.getCenter(tabsButton);
+      final moreCenter = tester.getCenter(find.byTooltip('More controls'));
+      expect(tabsCenter.dx, lessThan(moreCenter.dx));
+      expect(tabsCenter.dy, moreCenter.dy);
 
-    // It opens a partial-width overlay, leaving the reading surface beside it.
-    await tester.tap(sidebarButton);
-    await tester.pumpAndSettle();
-    expect(find.byType(StudySidebar), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(StudySidebar)).width,
-      ReadingLayout.sidebarOverlayWidth(390),
-    );
-    expect(
-      ReadingLayout.sidebarOverlayWidth(390),
-      lessThan(390),
-      reason: 'the phone study panel overlays rather than filling the screen',
-    );
-    await tester.tap(find.byTooltip('Close study panel'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ShadSheet), findsNothing);
+      // It opens a partial-width overlay, leaving the reading surface beside it.
+      await tester.tap(tabsButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(StudySidebar), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(StudySidebar)).width,
+        ReadingLayout.sidebarOverlayWidth(390),
+      );
+      expect(
+        ReadingLayout.sidebarOverlayWidth(390),
+        lessThan(390),
+        reason: 'the phone study panel overlays rather than filling the screen',
+      );
+      await tester.tap(find.byTooltip('Close study panel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsNothing);
 
-    // The bottom overflow menu no longer carries a Tabs row.
-    await tester.tap(find.byTooltip('More controls'));
-    await tester.pumpAndSettle();
-    expect(find.text('Theme'), findsOneWidget);
-    expect(find.text('Tabs'), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      // The bottom overflow menu no longer carries a Tabs row.
+      await tester.tap(find.byTooltip('More controls'));
+      await tester.pumpAndSettle();
+      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Tabs'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'mobile panel selects tabs and spaces, and supports close and Escape',
