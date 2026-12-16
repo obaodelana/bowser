@@ -490,8 +490,8 @@ class _PageStatus extends StatelessWidget {
 }
 
 /// The compact reading page's top-left sidebar button: mirrors the desktop
-/// browser bar control and opens the study-panel overlay. The circular
-/// backdrop keeps it legible as scripture scrolls beneath it.
+/// browser bar control and opens the study-panel overlay, flat on the page
+/// background.
 class _MobileSidebarButton extends StatelessWidget {
   const _MobileSidebarButton({required this.onPressed});
   final VoidCallback onPressed;
@@ -499,28 +499,14 @@ class _MobileSidebarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: p.popover,
-        border: Border.all(color: p.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+    return QuietIconButton(
+      label: 'Open study panel',
+      icon: AssetIcon(
+        'assets/icons/sidebar.svg',
+        color: p.mutedForeground,
+        size: 18,
       ),
-      child: QuietIconButton(
-        label: 'Open study panel',
-        icon: AssetIcon(
-          'assets/icons/sidebar.svg',
-          color: p.mutedForeground,
-          size: 18,
-        ),
-        onPressed: onPressed,
-      ),
+      onPressed: onPressed,
     );
   }
 }
