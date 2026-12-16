@@ -260,6 +260,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('narrow bar folds translation dropdown into reference popover', (
+    tester,
+  ) async {
+    _desktop(tester, width: 900, height: 700);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'john 1');
+
+    // TranslationControl is wide-only; on smaller screens it folds into
+    // the reference chip popover.
+    expect(find.byType(TranslationControl), findsNothing);
+    await tester.tap(find.text('John 1').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddressPill), findsOneWidget);
+    expect(find.text('KJV'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('opens on the new-tab page and opens passages through search', (
     tester,
   ) async {

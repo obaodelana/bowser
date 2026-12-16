@@ -140,16 +140,14 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
               children: [
                 ...leading,
                 const SizedBox(width: 8),
-                // Desktop (wide + narrow): translation gets its own
-                // inline control so it can change without opening the
-                // reference pickers (issue #12 review).
-                if (!widget.compact) ...[
+                // Wide desktop: translation gets its own inline control
+                // beside the book/chapter pill. On smaller screens it
+                // folds into the reference chip's popover (issue #12 review).
+                if (wide) ...[
                   const TranslationControl(),
                   const SizedBox(width: 8),
-                ],
-                if (wide)
-                  const AddressPill(includeTranslation: false)
-                else
+                  const AddressPill(includeTranslation: false),
+                ] else
                   _ReferenceChip(popover: _chipPopover),
                 const SizedBox(width: 10),
                 Expanded(
@@ -201,7 +199,7 @@ class _ReferenceChip extends ConsumerWidget {
       ),
       popover: (context) => const Padding(
         padding: EdgeInsets.all(8),
-        child: AddressPill(includeTranslation: false),
+        child: AddressPill(includeTranslation: true),
       ),
       child: BarControlContainer(
         child: ShadButton.ghost(
