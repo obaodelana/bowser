@@ -13,6 +13,7 @@ import 'reading_search_field.dart';
 import 'theme_toggle.dart';
 
 export 'address_pill.dart';
+export 'mobile_browser_bar.dart';
 export 'reading_search_field.dart';
 
 /// The unified browser bar (issue #12): one chrome surface replacing the

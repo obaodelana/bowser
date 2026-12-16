@@ -59,6 +59,20 @@ Future<void> _searchAndOpen(WidgetTester tester, String query) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens the mobile study panel: via the top bar's 'Open study panel'
+/// button when present (new-tab page), otherwise via the bottom bar's
+/// drop-up 'Tabs' row (reading pages, Phase 6).
+Future<void> _openMobileTabs(WidgetTester tester) async {
+  if (find.byTooltip('Open study panel').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('Open study panel'));
+  } else {
+    await tester.tap(find.byTooltip('More controls'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tabs'));
+  }
+  await tester.pumpAndSettle();
+}
+
 /// Taps the sidebar's New tab button. The toolbar's reference address also
 /// reads 'New tab' when nothing is open, so anchor on the button itself.
 Future<void> _tapNewTab(WidgetTester tester) async {
@@ -96,7 +110,7 @@ void main() {
 
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(ShadSheet)).width, 390);
     await tester.tap(find.byTooltip('Close study panel'));
@@ -427,11 +441,11 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await _tapNewTab(tester);
     await _searchAndOpen(tester, 'genesis 1');
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     expect(find.text('John 1 KJV'), findsOneWidget);
     // Sidebar row + the page header behind the drawer carry the full title;
@@ -447,7 +461,7 @@ void main() {
     expect(find.textContaining('Let there be light'), findsNothing);
 
     // Closing the last tab leaves the space empty: the new-tab page returns.
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
     await tester.pumpAndSettle();
@@ -1568,7 +1582,7 @@ void main() {
       expect(tester.takeException(), isNull);
       if (size.width <= 700) {
         expect(find.byType(ShortcutHint), findsNothing);
-        await tester.tap(find.byTooltip('Open study panel'));
+        await _openMobileTabs(tester);
         await tester.pumpAndSettle();
         expect(tester.getSize(find.byType(ShadSheet)).width, size.width);
       } else {
@@ -1594,7 +1608,7 @@ void main() {
       // title comes from the book pack, so Psalms — not the fixture's
       // hand-written 'Psalm 23'.
       await _searchAndOpen(tester, 'psalm 23');
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       expect(find.byType(StudySidebar), findsOneWidget);
       // The tab row and the page header behind the drawer carry the full
@@ -1606,7 +1620,7 @@ void main() {
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
       // Only Default exists to switch to; selecting it changes nothing.
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch study space'));
       await tester.pumpAndSettle();
@@ -1615,19 +1629,19 @@ void main() {
       expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close study panel'));
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);
 
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);
 
-      await tester.tap(find.byTooltip('Open study panel'));
+      await _openMobileTabs(tester);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -1642,7 +1656,7 @@ void main() {
     _desktop(tester, width: 390, height: 844);
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(1100, 844);
     await tester.pumpAndSettle();
@@ -1651,7 +1665,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsNothing);
-    await tester.tap(find.byTooltip('Open study panel'));
+    await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     expect(find.byType(StudySidebar), findsOneWidget);
     expect(tester.takeException(), isNull);

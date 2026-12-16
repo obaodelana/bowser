@@ -6,7 +6,6 @@ import '../models/tab_page.dart';
 import 'reader/chapter_header.dart';
 import 'reader/scripture_paragraph.dart';
 import 'widgets/quiet_icon_button.dart';
-import 'widgets/shortcut_hint.dart';
 import 'config/layout.dart';
 
 /// The reading page. Dumb: it renders a [TabPage] plus the commands the
@@ -179,9 +178,12 @@ class _ReadingViewState extends State<ReadingView> {
     // mobile (the shell's bottom bar sits below this area).
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Desktop: exact vertical middle of the reading area (button is
+        // 44px tall, so offset by half). Mobile: just above the bottom
+        // nav (anchored to this area's bottom edge, above the bar).
         final chevronTop = compact
             ? constraints.maxHeight - 60
-            : constraints.maxHeight / 2 - 18;
+            : constraints.maxHeight / 2 - 22;
         return Stack(
           children: [
             Column(
@@ -246,7 +248,8 @@ class _ReadingViewState extends State<ReadingView> {
               top: chevronTop,
               child: QuietIconButton(
                 label: 'Previous chapter',
-                icon: const Icon(Icons.chevron_left, size: 16),
+                icon: const Icon(Icons.chevron_left, size: 18),
+                size: 44,
                 onPressed: widget.onPreviousChapter,
               ),
             ),
@@ -255,7 +258,8 @@ class _ReadingViewState extends State<ReadingView> {
               top: chevronTop,
               child: QuietIconButton(
                 label: 'Next chapter',
-                icon: const Icon(Icons.chevron_right, size: 16),
+                icon: const Icon(Icons.chevron_right, size: 18),
+                size: 44,
                 onPressed: widget.onNextChapter,
               ),
             ),

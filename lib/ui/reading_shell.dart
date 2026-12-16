@@ -131,6 +131,10 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
           if (mounted) _closePanel();
         });
       }
+      // Mobile reading pages carry the bar at the bottom (issue #12);
+      // desktop/narrow keep it at the top, and the new-tab page keeps the
+      // top bar until Phase 7 removes it there.
+      final hasActiveTab = ref.watch(activeTabProvider) != null;
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
@@ -144,20 +148,21 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
               Expanded(
                 child: Column(
                   children: [
-                    BrowserBar(
-                      compact: compact,
-                      sidebarVisible: !compact && _desktopSidebarVisible,
-                      onToggleSidebar: () {
-                        if (compact) {
-                          _openPanel(constraints.maxWidth);
-                        } else {
-                          setState(
-                            () => _desktopSidebarVisible =
-                                !_desktopSidebarVisible,
-                          );
-                        }
-                      },
-                    ),
+                    if (!(compact && hasActiveTab))
+                      BrowserBar(
+                        compact: compact,
+                        sidebarVisible: !compact && _desktopSidebarVisible,
+                        onToggleSidebar: () {
+                          if (compact) {
+                            _openPanel(constraints.maxWidth);
+                          } else {
+                            setState(
+                              () => _desktopSidebarVisible =
+                                  !_desktopSidebarVisible,
+                            );
+                          }
+                        },
+                      ),
                     Expanded(
                       child: compact
                           ? Stack(
@@ -201,6 +206,16 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                               ],
                             ),
                     ),
+                    if (compact && hasActiveTab)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.viewInsetsOf(context).bottom,
+                        ),
+                        child: MobileBrowserBar(
+                          onToggleSidebar: () =>
+                              _openPanel(constraints.maxWidth),
+                        ),
+                      ),
                   ],
                 ),
               ),
