@@ -201,15 +201,12 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
     }
     final count = _selectable.length;
     if (count == 0) return KeyEventResult.ignored;
-    // Clamp, never wrap: arrow-up on the first row (or arrow-down on the
-    // last) stays put. Wrapping to the opposite end made keyboard-only
-    // navigation jump unexpectedly (issue #12).
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      setState(() => _highlight = min(_highlight + 1, count - 1));
+      setState(() => _highlight = (_highlight + 1) % count);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      setState(() => _highlight = max(_highlight - 1, 0));
+      setState(() => _highlight = (_highlight - 1 + count) % count);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
