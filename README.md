@@ -73,11 +73,14 @@ results render inline in the page — an empty query shows the recent searches
 there — and the search field stays pinned while the results scroll. Keyword
 (non-reference) searches are the only ones the new-tab page remembers:
 returning restores the query and its results until the field is cleared; a
-successful reference query clears it instead. The reading view's bottom search
-field opens a popup overlay that mirrors the new-tab page (Cmd/Ctrl+K opens it
-directly on a tab); the overlay starts empty each time, stores nothing, and a
-choice made there overrides the active tab (pushed onto its history) instead
-of opening a second one. Keyboard shortcuts: Cmd/Ctrl+T opens the new-tab
+successful reference query clears it instead. Reading pages use the unified
+browser bar (top on desktop, bottom on mobile): the address is
+translation/book/chapter dropdowns and the search field is the omnibox —
+Cmd/Ctrl+L focuses it (blank — the address dropdowns name the current
+reference; any existing text is selected for overwrite); results open in an anchored popover and a choice there overrides
+the active tab (pushed onto its history) instead of opening a second one.
+The new-tab page itself carries no bar (Favourites + Theme top-right, Tabs
+FAB bottom-right). Keyboard shortcuts: Cmd/Ctrl+T opens the new-tab
 page, Cmd/Ctrl+W closes the active tab, Ctrl+Tab and Ctrl+Shift+Tab cycle the
 open tabs, and the arrow keys walk the reading page — left/right step chapters,
 up/down step verses within the chapter. Keyword search offers the top 20 verse

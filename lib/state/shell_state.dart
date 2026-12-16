@@ -369,6 +369,49 @@ class StudySession extends Notifier<StudyLibrary> {
     _navigate();
   }
 
+  /// Navigates the active bible tab to an explicit reference — the address
+  /// bar's book/chapter dropdowns (issue #12). Unlike a search choice this
+  /// does NOT record recents: picking from the address is navigation in
+  /// place, like stepping chapters. It pushes onto the tab's own history
+  /// (so Back retraces it) and writes the visit log via [_navigate].
+  ///
+  /// No-ops (never throws) when there is no active bible tab, the book is
+  /// unknown to the tab's translation, the chapter is not carried, or the
+  /// target is the current anchor — a duplicate history top would only
+  /// waste a Back step. Verse defaults to 1; verse > 1 seating/panel
+  /// behaviour is the caller's/search's job, not the dropdown's.
+  Future<void> goToReference({
+    required String bookId,
+    required int chapter,
+    int verse = 1,
+  }) async {
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    if (tab == null ||
+        anchor == null ||
+        anchor.kind != StudyTabKind.bible ||
+        anchor.location == null) {
+      return;
+    }
+    final shelf = await ref.read(
+      bookshelfForProvider(anchor.resourceId).future,
+    );
+    if (shelf == null) return;
+    final book = shelf.byId(bookId);
+    if (book == null || !shelf.chapters(bookId).contains(chapter)) return;
+    final target = Location(bookId: bookId, chapter: chapter, verse: verse);
+    if (anchor.location == target) return;
+    tab.push(
+      StudyTab(
+        title: '${book.name} $chapter ${anchor.resourceId.toUpperCase()}',
+        kind: StudyTabKind.bible,
+        resourceId: anchor.resourceId,
+        location: target,
+      ),
+    );
+    _navigate();
+  }
+
   /// Walks the active tab one chapter along [delta] — minus one for the
   /// back arrow, plus one for the forward arrow — within its own
   /// translation. A book's first chapter steps into the previous book's
@@ -1140,8 +1183,10 @@ final searchIndexProvider = FutureProvider<SearchIndex?>((ref) async {
 });
 
 /// How many keyword hits the merged cross-translation list keeps — the
-/// top-20 cap the search offers, shared across the translations.
-const verseHitLimit = 20;
+/// top-50 cap the keyword search offers, shared across the translations.
+/// (Reference completions keep their own tighter caps in the suggester;
+/// this cap is only for typed text that does not match a reference.)
+const verseHitLimit = 50;
 
 /// Keyword (full-text) hits for a query, hydrated into selectable rows —
 /// searched across **every installed translation**, one row per verse hit,
@@ -1166,7 +1211,11 @@ final verseHitsProvider = FutureProvider.autoDispose
       final perSource = <List<VerseHit>>[];
       for (final resourceId in installed) {
         try {
-          final hits = await index.search(query, sourceId: resourceId);
+          final hits = await index.search(
+            query,
+            sourceId: resourceId,
+            limit: verseHitLimit,
+          );
           if (hits.isNotEmpty) perSource.add(hits);
         } catch (_) {
           // An unsearchable translation contributes nothing — never a crash.
@@ -1308,6 +1357,38 @@ final activePanelProvider = Provider<RightPanelRequest?>((ref) {
   final entry = ref.watch(tabPanelProvider.select((panels) => panels[key]));
   return entry != null && entry.open ? entry.request : null;
 });
+
+/// Monotonic counter bumped by Cmd/Ctrl+L (and by nothing else). Whichever
+/// search field is mounted — the browser bar's on reading pages, the inline
+/// field on the new-tab page — listens for an increase and focuses itself
+/// (selecting any existing text). A counter
+/// (not a bool) so repeated presses re-focus even if focus never left.
+final searchFocusRequestProvider =
+    NotifierProvider<SearchFocusRequestState, int>(SearchFocusRequestState.new);
+
+class SearchFocusRequestState extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  /// Asks the mounted search field to take focus (see provider doc).
+  void request() => state = state + 1;
+}
+
+/// Whether any browser-bar menu (address pickers, search results, drop-up)
+/// is currently open. The reading page's global arrow-key handler checks
+/// this and stands down while a menu is up, because hardware key handlers
+/// all run and cannot rely on the focus tree to stop an event. The bar
+/// sets it true on open and false on close; menus also clear it on dispose.
+final navMenuOpenProvider = NotifierProvider<NavMenuOpenState, bool>(
+  NavMenuOpenState.new,
+);
+
+class NavMenuOpenState extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setOpen(bool open) => state = open;
+}
 
 /// How many verses the chapter of [key] — a (translation, book, chapter)
 /// triple — carries, in that translation. Zero when the translation

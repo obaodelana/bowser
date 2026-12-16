@@ -213,9 +213,9 @@ The create-space form is real HTML used only for the in-memory demo. It has a vi
 
 ### Bible Reading & New-Tab States
 
-Reading pages center the chapter, section headings, small superscript verse numbers, and generous serif text inside a controlled measure. The content scrolls independently of the toolbar and bottom search area. Bottom search is alone: **no reference/status line or “Take your time” caption beneath it**.
+Reading pages center the chapter, section headings, small superscript verse numbers, and generous serif text inside a controlled measure. The content scrolls independently of the toolbar. Since the Browser UI Refresh (#12), header and footer are one chrome surface: the address is dropdowns and the search omnibox lives in the bar (top on desktop, bottom on mobile); chapter chevrons float at the page corners.
 
-The new-tab state centers a small search composition, not a homepage: search, short example queries, and understated reference/full-text sample result groups. **No large title or subtitle.** The reading-page bottom search disappears in this state. The address reads “New tab” at reduced opacity.
+The new-tab state centers a small search composition, not a homepage: search, short example queries, and understated reference/full-text sample result groups. **No large title or subtitle.** The new-tab state has no bar at all: Favourites and Theme sit top-right and a Tabs FAB floats bottom-right.
 
 Inline SVG icons share a 24-unit viewbox, no fill, 1.5-unit stroke, and rounded caps/joins. Default display size is 17px; toolbar icons are 15px, reading tools 14px, and minor indicators 10–13px. There is no image-based product art or embedded reference screenshot.
 
