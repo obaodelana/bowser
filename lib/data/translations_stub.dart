@@ -3,7 +3,7 @@
 /// location the read path never reaches (the shell answers FakeBibleDB on
 /// the web).
 final class TranslationStore {
-  static const bundled = ['kjv', 'asv', 'bsb', 'bab'];
+  static const bundled = ['bab'];
 
   Future<String> libraryPath() async =>
       throw UnsupportedError('the library is not available on web');

@@ -366,7 +366,6 @@ void main() {
         addTearDown(container.dispose);
 
         container.read(themeSettingProvider.notifier).cycle();
-        container.read(activeTranslationIdProvider.notifier).select('asv');
 
         // Wait a microtask tick for async saves to land.
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -376,11 +375,12 @@ void main() {
           persisted,
           const UserPrefs(
             themeSetting: ThemeSetting.dark,
-            translationId: 'asv',
+            translationId: 'bab',
           ),
         );
 
-        // A fresh container over the same store restores both choices.
+        // A fresh container over the same store restores both the theme and
+        // the bundled BAB translation.
         final restored = ProviderContainer(
           overrides: [userPrefsStoreProvider.overrideWithValue(prefsStore)],
         );
@@ -388,10 +388,10 @@ void main() {
         // Reading first triggers the lazy build; the Hive load lands on a
         // later turn of the event loop.
         expect(restored.read(themeSettingProvider), ThemeSetting.light);
-        expect(restored.read(activeTranslationIdProvider), 'kjv');
+        expect(restored.read(activeTranslationIdProvider), 'bab');
         await Future<void>.delayed(const Duration(milliseconds: 10));
         expect(restored.read(themeSettingProvider), ThemeSetting.dark);
-        expect(restored.read(activeTranslationIdProvider), 'asv');
+        expect(restored.read(activeTranslationIdProvider), 'bab');
 
         await prefsStore.close();
       },

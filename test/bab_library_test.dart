@@ -16,7 +16,10 @@ void main() {
     final db = TranslationLibrary(copy);
     addTearDown(db.close);
     final translations = await db.select(db.translations).get();
-    final bab = translations.where((t) => t.translationId == 'bab').single;
+    expect(translations.map((t) => t.translationId), [
+      'bab',
+    ], reason: 'BAB is the only bundled translation for now');
+    final bab = translations.single;
     expect(bab.title, contains('Berean Annotated Bible'));
     expect(bab.verseCount, 31086);
 
