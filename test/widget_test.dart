@@ -202,12 +202,31 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
 
-    // Translation is its own inline control in the bar.
+    // Translation is its own inline control in the bar, and every bar
+    // control shares the exact same container height (issue #12 review).
     expect(find.byType(TranslationControl), findsOneWidget);
+    final translationHeight = tester
+        .getSize(find.byType(TranslationControl))
+        .height;
+    final addressHeight = tester.getSize(find.byType(AddressPill)).height;
+    final searchHeight = tester.getSize(find.byType(ReadingSearchField)).height;
+    expect(translationHeight, equals(searchHeight));
+    expect(addressHeight, equals(searchHeight));
 
     // Book segment is the second String select (translation is first).
     await tester.tap(find.byType(ShadSelect<String>).at(1));
     await tester.pumpAndSettle();
+    // Book options ellipsize instead of wrapping onto multiple lines.
+    final johnOptionText = tester.widget<Text>(
+      find
+          .descendant(
+            of: find.widgetWithText(ShadOption<String>, 'John').first,
+            matching: find.byType(Text),
+          )
+          .first,
+    );
+    expect(johnOptionText.maxLines, equals(1));
+    expect(johnOptionText.overflow, equals(TextOverflow.ellipsis));
     // The options menu is exactly as wide as the segment box
     // (issue #12 review): it must not size to the widest option.
     final bookBoxWidth = tester

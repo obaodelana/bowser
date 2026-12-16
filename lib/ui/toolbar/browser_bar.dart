@@ -18,6 +18,48 @@ import '../widgets/suggestion_list.dart';
 import '../widgets/tab_title.dart';
 import 'theme_toggle.dart';
 
+/// Shared height for all bordered controls in the browser bar
+/// (translation dropdown, address pill, narrow reference chip, and
+/// search field) so every control aligns to one crisp horizontal band
+/// (issue #12 review).
+const double _barControlHeight = 38;
+
+/// Shared bordered container for every bar control (translation dropdown,
+/// address pill, narrow reference chip, and search field), guaranteeing
+/// identical height, fill, border, and corner radius.
+class _BarControlContainer extends StatelessWidget {
+  const _BarControlContainer({
+    required this.child,
+    this.padding = EdgeInsets.zero,
+    this.focused = false,
+    this.expand = false,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool focused;
+
+  /// True for controls that fill their parent width (search field); false
+  /// hugs the child horizontally so popovers do not stretch to screen width.
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ShadTheme.of(context).colorScheme;
+    return Container(
+      height: _barControlHeight,
+      alignment: expand ? Alignment.center : null,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: p.popover,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: focused ? p.ring : p.border),
+      ),
+      child: expand ? child : Center(widthFactor: 1, child: child),
+    );
+  }
+}
+
 /// The unified browser bar (issue #12): one chrome surface replacing the
 /// old header toolbar + reading-page footer search.
 ///
@@ -339,13 +381,8 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   }
 
   Widget _pillShell(ShadColorScheme p, Widget child) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: p.popover,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: p.border),
-      ),
+    return _BarControlContainer(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: child,
     );
   }
@@ -396,8 +433,12 @@ class _AddressPillState extends ConsumerState<AddressPill> {
           },
           decoration: transparent,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          selectedOptionBuilder: (context, v) =>
-              Text(label, style: TextStyle(fontSize: 11, color: p.foreground)),
+          selectedOptionBuilder: (context, v) => Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: p.foreground),
+          ),
           trailing: Icon(
             Icons.keyboard_arrow_down,
             size: 13,
@@ -414,6 +455,8 @@ class _AddressPillState extends ConsumerState<AddressPill> {
                 ),
                 child: Text(
                   o.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: p.foreground),
                 ),
               ),
@@ -432,14 +475,8 @@ class TranslationControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: p.popover,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: p.border),
-      ),
+    return _BarControlContainer(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: SizedBox(width: 76, child: _TranslationSegment()),
     );
   }
@@ -480,6 +517,8 @@ class _TranslationSegment extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       selectedOptionBuilder: (context, value) => Text(
         value.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 11, color: p.mutedForeground),
       ),
       trailing: Icon(
@@ -494,6 +533,8 @@ class _TranslationSegment extends ConsumerWidget {
             selectedIcon: Icon(Icons.check, size: 14, color: p.mutedForeground),
             child: Text(
               id.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12, color: p.foreground),
             ),
           ),
@@ -533,31 +574,37 @@ class _ReferenceChip extends ConsumerWidget {
         padding: EdgeInsets.all(8),
         child: AddressPill(includeTranslation: false),
       ),
-      child: ShadButton.ghost(
-        onPressed: () => popover.toggle(),
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        foregroundColor: p.foreground,
-        decoration: ShadDecoration(
-          border: ShadBorder.fromBorderSide(
-            ShadBorderSide(color: p.border, width: 1),
-            radius: BorderRadius.circular(6),
+      child: _BarControlContainer(
+        child: ShadButton.ghost(
+          onPressed: () => popover.toggle(),
+          height: _barControlHeight - 2,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: p.foreground,
+          decoration: const ShadDecoration(
+            border: ShadBorder.none,
+            focusedBorder: ShadBorder.none,
+            secondaryBorder: ShadBorder.none,
+            secondaryFocusedBorder: ShadBorder.none,
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.keyboard_arrow_down, size: 13, color: p.mutedForeground),
-          ],
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down,
+                size: 13,
+                color: p.mutedForeground,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -876,9 +923,12 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
       builder: (context, constraints) {
         _fieldWidth = constraints.maxWidth;
         final focused = _focus.hasFocus;
-        final border = ShadBorder.fromBorderSide(
-          ShadBorderSide(color: focused ? p.ring : p.border, width: 1),
-          radius: BorderRadius.circular(6),
+        const transparentInput = ShadDecoration(
+          border: ShadBorder.none,
+          focusedBorder: ShadBorder.none,
+          secondaryBorder: ShadBorder.none,
+          secondaryFocusedBorder: ShadBorder.none,
+          disableSecondaryBorder: true,
         );
         return Focus(
           canRequestFocus: false,
@@ -962,48 +1012,47 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
                     ],
                   );
                 },
-                child: ShadInput(
-                  key: const ValueKey('browser-search-field-input'),
-                  controller: _controller,
-                  focusNode: _focus,
-                  onSubmitted: _onSubmitted,
-                  style: TextStyle(
-                    fontSize: compact ? 10 : 12,
-                    height: 1.5,
-                    color: p.foreground,
-                  ),
-                  cursorColor: p.mutedForeground,
-                  placeholder: Text(
-                    'Go to a passage or search your books',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                child: _BarControlContainer(
+                  focused: focused,
+                  expand: true,
+                  child: ShadInput(
+                    key: const ValueKey('browser-search-field-input'),
+                    controller: _controller,
+                    focusNode: _focus,
+                    onSubmitted: _onSubmitted,
                     style: TextStyle(
                       fontSize: compact ? 10 : 12,
                       height: 1.5,
-                      color: p.mutedForeground,
+                      color: p.foreground,
                     ),
-                  ),
-                  leading: Icon(
-                    Icons.search,
-                    size: compact ? 15 : 18,
-                    color: focused ? p.foreground : p.mutedForeground,
-                  ),
-                  trailing: compact
-                      ? null
-                      : ShortcutHint(
-                          '${shortcutModifier(context)} L',
-                          bordered: true,
-                        ),
-                  gap: compact ? 10 : 14,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 12 : 16,
-                    vertical: compact ? 8 : 10,
-                  ),
-                  decoration: ShadDecoration(
-                    color: p.popover,
-                    border: border,
-                    focusedBorder: border,
-                    disableSecondaryBorder: true,
+                    cursorColor: p.mutedForeground,
+                    placeholder: Text(
+                      'Go to a passage or search your books',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 10 : 12,
+                        height: 1.5,
+                        color: p.mutedForeground,
+                      ),
+                    ),
+                    leading: Icon(
+                      Icons.search,
+                      size: compact ? 15 : 18,
+                      color: focused ? p.foreground : p.mutedForeground,
+                    ),
+                    trailing: compact
+                        ? null
+                        : ShortcutHint(
+                            '${shortcutModifier(context)} L',
+                            bordered: true,
+                          ),
+                    gap: compact ? 10 : 14,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 12 : 16,
+                      vertical: 6,
+                    ),
+                    decoration: transparentInput,
                   ),
                 ),
               ),
