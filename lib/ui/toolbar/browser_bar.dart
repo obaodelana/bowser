@@ -895,11 +895,11 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
     final count = _selectable.length;
     if (count == 0) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      setState(() => _highlight = min(_highlight + 1, count - 1));
+      setState(() => _highlight = (_highlight + 1) % count);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      setState(() => _highlight = max(_highlight - 1, 0));
+      setState(() => _highlight = (_highlight - 1 + count) % count);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
