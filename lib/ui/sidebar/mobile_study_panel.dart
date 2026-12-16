@@ -7,10 +7,9 @@ import '../widgets/icons/asset_icon.dart';
 import '../widgets/quiet_icon_button.dart';
 import 'study_sidebar.dart';
 
-/// Opens the study panel as a left sheet (full-width on narrow portrait
-/// viewports, drawer-width on short landscape ones). The sheet is a modal
-/// route, so it keeps focus, back and tap-outside dismissal like the drawer
-/// it replaced; Escape is handled explicitly inside [MobileStudyPanel].
+/// Opens the study panel as a drawer-width left overlay sheet. The sheet is
+/// a modal route, so it keeps focus, back and tap-outside dismissal like the
+/// drawer it replaced; Escape is handled explicitly inside [MobileStudyPanel].
 Future<void> showMobileStudyPanel(
   BuildContext context, {
   required double width,

@@ -11,18 +11,17 @@ import 'reading_search_field.dart';
 
 /// The mobile bottom bar (issue #12, ≤700px reading pages): one row —
 /// reference chip, filling search, overflow drop-up. Secondary controls
-/// collapse into the drop-up with **Tabs last** (closest to the thumb
-/// when the menu opens upward). The reference chip opens the picker
-/// sheet (translation/book/chapter) as a card floating above the bar;
-/// there is deliberately no Right-panel control on mobile.
+/// collapse into the drop-up (Back/Forward/Theme). The reference chip opens
+/// the picker sheet (translation/book/chapter) as a card floating above the
+/// bar; there is deliberately no Right-panel control on mobile, and the
+/// study-panel button lives at the top-left of the reading page.
 ///
 /// The bar sits in the shell's column (not floating), so the reading
 /// area above it keeps its height and the chevrons anchored to its
 /// bottom stay just above this bar. It lifts with the keyboard via
 /// [MediaQuery.viewInsets] padding in the shell.
 class MobileBrowserBar extends ConsumerStatefulWidget {
-  const MobileBrowserBar({super.key, required this.onToggleSidebar});
-  final VoidCallback onToggleSidebar;
+  const MobileBrowserBar({super.key});
 
   @override
   ConsumerState<MobileBrowserBar> createState() => _MobileBrowserBarState();
@@ -280,12 +279,6 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
                             'Theme',
                             () =>
                                 ref.read(themeSettingProvider.notifier).cycle(),
-                          ),
-                          // Tabs last: closest to the thumb in the upward menu.
-                          menuRow(
-                            Icons.view_sidebar_outlined,
-                            'Tabs',
-                            widget.onToggleSidebar,
                           ),
                         ],
                       ),

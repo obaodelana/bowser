@@ -17,6 +17,8 @@ import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
 import 'toolbar/browser_bar.dart';
+import 'widgets/icons/asset_icon.dart';
+import 'widgets/quiet_icon_button.dart';
 
 /// Owns responsive layout and the transient study-panel sheet, not workspace
 /// data.
@@ -140,13 +142,11 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       // desktop/narrow keep it at the top, and the new-tab page keeps the
       // top bar until Phase 7 removes it there.
       final hasActiveTab = ref.watch(activeTabProvider) != null;
-      // Short landscape viewports get a drawer-width sheet instead of
-      // stretching the sidebar across a whole handset-width screen.
-      final studyPanelWidth = constraints.maxHeight < 480
-          ? (constraints.maxWidth > ReadingLayout.rightPanelWidth
-                ? ReadingLayout.rightPanelWidth
-                : constraints.maxWidth)
-          : constraints.maxWidth;
+      // Phones and short landscapes get a drawer-width overlay sheet rather
+      // than stretching the sidebar across a whole handset-width screen.
+      final studyPanelWidth = ReadingLayout.sidebarOverlayWidth(
+        constraints.maxWidth,
+      );
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
@@ -239,6 +239,16 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                 },
                               ),
                             ),
+                          // Phones keep the sidebar button at the top-left
+                          // instead of hiding it in the bottom overflow menu.
+                          if (compact && hasActiveTab && panelRequest == null)
+                            Positioned(
+                              top: 4,
+                              left: 8,
+                              child: _MobileSidebarButton(
+                                onPressed: () => _openPanel(studyPanelWidth),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -247,9 +257,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                         padding: EdgeInsets.only(
                           bottom: MediaQuery.viewInsetsOf(context).bottom,
                         ),
-                        child: MobileBrowserBar(
-                          onToggleSidebar: () => _openPanel(studyPanelWidth),
-                        ),
+                        child: const MobileBrowserBar(),
                       ),
                   ],
                 ),
@@ -476,6 +484,42 @@ class _PageStatus extends StatelessWidget {
           height: 1.6,
           color: p.mutedForeground,
         ),
+      ),
+    );
+  }
+}
+
+/// The compact reading page's top-left sidebar button: mirrors the desktop
+/// browser bar control and opens the study-panel overlay. The circular
+/// backdrop keeps it legible as scripture scrolls beneath it.
+class _MobileSidebarButton extends StatelessWidget {
+  const _MobileSidebarButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ShadTheme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: p.popover,
+        border: Border.all(color: p.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: QuietIconButton(
+        label: 'Open study panel',
+        icon: AssetIcon(
+          'assets/icons/sidebar.svg',
+          color: p.mutedForeground,
+          size: 18,
+        ),
+        onPressed: onPressed,
       ),
     );
   }
