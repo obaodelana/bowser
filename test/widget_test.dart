@@ -1650,6 +1650,63 @@ void main() {
     },
   );
 
+  // Issue #18 review: the floating reference card above the 72px mobile
+  // bottom bar used to overflow a Stack and was completely unclickable.
+  testWidgets(
+    'mobile bottom bar reference picker is clickable (close and dropdowns)',
+    (tester) async {
+      _desktop(tester, width: 390, height: 844);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
+
+      // Open the reference picker from the mobile bottom bar's chip.
+      final chip = find.descendant(
+        of: find.byType(MobileBrowserBar),
+        matching: find.text('John 1'),
+      );
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddressPill), findsOneWidget);
+
+      // Close button must actually hit-test and dismiss the picker.
+      await tester.tap(find.byTooltip('Close reference pickers'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddressPill), findsNothing);
+
+      // Reopen, pick a book, then pick a chapter — navigates and closes.
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddressPill), findsOneWidget);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AddressPill),
+              matching: find.byType(ShadSelect<String>),
+            )
+            .at(1),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<String>, 'Genesis'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+      await tester.pumpAndSettle();
+      // Chapter selector opens immediately after book pick.
+      expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<int>, '2').first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Genesis 2 KJV'), findsWidgets);
+      expect(find.byType(AddressPill), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('resizing an open mobile panel restores the desktop sidebar', (
     tester,
   ) async {
