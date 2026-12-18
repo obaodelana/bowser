@@ -52,7 +52,7 @@ void main() {
     expect(john316.text, contains('<note>'));
     expect(
       plainVerseText(john316.text),
-      'For God Theos so loved ēgapēsen the world that He gave His one and '
+      'For God {Theos} so loved {ēgapēsen} the world that He gave His one and '
       'only (only begotten) Son, that everyone who believes in Him shall '
       'not perish but have eternal life.',
     );

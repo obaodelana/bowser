@@ -2069,7 +2069,13 @@ void main() {
       // Curly gloss braces are gone and cross-reference/footnote links have
       // tap recognizers; the gloss has its own accent and annotations are
       // smaller than body text.
-      expect(find.textContaining('{YHWH}'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ReadingView),
+          matching: find.textContaining('{YHWH}'),
+        ),
+        findsOneWidget,
+      );
       final rich = tester.widget<Text>(
         find
             .byWidgetPredicate(
@@ -2083,7 +2089,7 @@ void main() {
       final plain = rich.textSpan!.toPlainText();
       expect(
         plain,
-        contains('The LORD YHWH is my shepherd (shepherd) Rev 7:17.'),
+        contains('The LORD {YHWH} is my shepherd (shepherd) Rev 7:17.'),
       );
       TextSpan? spanWith(String text) {
         TextSpan? visit(InlineSpan span) {
@@ -2103,7 +2109,7 @@ void main() {
       }
 
       final scheme = quietColorScheme(false);
-      final gloss = spanWith('YHWH')!;
+      final gloss = spanWith('{YHWH}')!;
       expect(gloss.style!.color, scheme.annotation);
       expect(gloss.style!.fontSize, 19);
       final annotation = spanWith('(shepherd)')!;
