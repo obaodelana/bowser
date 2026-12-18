@@ -18,7 +18,7 @@ void main() {
       pack.abbreviationsFor('1sam', fallback: const []),
       contains('samuel'),
     );
-    // Apocrypha is named too — the shipped KJV file carries 81 books.
+    // Apocrypha is named too, even though the bundled editions are 66-book.
     expect(pack.nameFor('1macc', fallback: ''), '1 Maccabees');
   });
 

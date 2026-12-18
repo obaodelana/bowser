@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
-  test('the bundled library carries the BAB and its markup survives', () async {
+  test('the bundled library carries BAB and KJV with their markup', () async {
     final temp = Directory.systemTemp.createTempSync('bowser_bab');
     addTearDown(() => temp.deleteSync(recursive: true));
     final copy = File('${temp.path}/library.sqlite');
@@ -18,8 +18,12 @@ void main() {
     final translations = await db.select(db.translations).get();
     expect(translations.map((t) => t.translationId), [
       'bab',
-    ], reason: 'BAB is the only bundled translation for now');
-    final bab = translations.single;
+      'kjv',
+    ], reason: 'BAB and KJV are the bundled translations');
+    final bab = translations.firstWhere((t) => t.translationId == 'bab');
+    final kjv = translations.firstWhere((t) => t.translationId == 'kjv');
+    expect(kjv.title, contains('King James Version'));
+    expect(kjv.verseCount, 31102);
     expect(bab.title, contains('Berean Annotated Bible'));
     expect(bab.verseCount, 31086);
 
@@ -66,6 +70,28 @@ void main() {
     expect(genesis1, hasLength(31));
     expect(genesis1[5].heading, 'The Second Day');
     expect(genesis1[4].heading, isNull);
+
+    // KJV ships with its rich markup: Strong's wrappers, divine names,
+    // poetry lines, red letter, footnotes and headings.
+    final kjvReader = TranslationBibleDB(db, 'kjv');
+    final kjvGen1 = await kjvReader.verseRows('gen', 1);
+    expect(kjvGen1, hasLength(31));
+    expect(kjvGen1[0].text, startsWith('<p/>'));
+    expect(kjvGen1[0].text, contains('<w strong='));
+    expect(kjvGen1[4].text, contains('<sup>'));
+    expect(kjvGen1[4].text, contains('<note>'));
+    final kjvPsalm1 = await kjvReader.verseRows('ps', 1);
+    expect(kjvPsalm1[0].text, startsWith('<p/><q1>'));
+    expect(kjvPsalm1[1].text, contains('<nd>'));
+    expect(
+      plainVerseText(kjvGen1[0].text),
+      'In the beginning God created the heaven and the earth.',
+    );
+    expect(
+      plainVerseText(kjvPsalm1[0].text),
+      startsWith('Blessed is the man that walketh'),
+    );
+    expect(plainVerseText(kjvPsalm1[0].text), isNot(contains('<w')));
   });
 
   test('the canonical BAB file records headings and the published hash', () {

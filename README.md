@@ -26,14 +26,18 @@ flutter run -d chrome
   the panel's bottom stepping through the chapter — each step lands on
   the tab's own back/forward history. Double-tap verse tools are still
   deferred.
-- Real BAB (Berean Annotated Bible) text from its published canonical sqlite
-  file, and explicitly illustrative commentary from the HTML mockups. The BAB
-  is the only bundled translation for now; KJV, ASV and BSB return in a later
-  change once they carry red-letter text and paragraph breaks too. The BAB
-  carries section headings, inline annotations, footnotes and the words of
-  Jesus in red, encoded as inline markup in the verse text. Its verses fold
-  into continuous paragraphs and break only at BAB's paragraph and poetry-line
-  breaks, with attached footnotes gathered beneath the paragraph.
+- Real **BAB (Berean Annotated Bible)** and **KJV (King James Version)**
+  text from their published canonical rich-format sqlite files, and explicitly
+  illustrative commentary from the HTML mockups. They are the two bundled
+  translations; the other prepared public-domain editions live in the
+  [rich-bibles-sqlite](https://github.com/kingo-coder/rich-bibles-sqlite)
+  repository. Both carry section headings, footnotes and the words of Jesus
+  in red encoded as inline markup; BAB adds inline annotations and Hebrew/Greek
+  glosses, and KJV adds divine-name markup, poetry lines and Strong's-numbered
+  words (Strong's numbers are preserved in the file but hidden in the UI for
+  now). Verses fold into continuous paragraphs and break only at paragraph and
+  poetry-line breaks, with attached footnotes gathered beneath the paragraph;
+  cross-reference annotations and footnote links open in a new tab.
 - Full-text verse search: queries that do not match a reference complete against
   an on-device FTS5 index (prefix matching, bm25 ranking with a canonical
   book/chapter/verse tiebreak, archaic-English normalization so `believeth`
@@ -42,9 +46,8 @@ flutter run -d chrome
   tab's scroll position, so switching tabs away and back keeps your place.
 - Fixture tab navigation, per-tab back/forward history in the toolbar
   (retracing searches, chapter steps and verse steps, greyed at the ends),
-  study-space switching, translation switching (the reference-address selector
-  lists installed translations; BAB is the only one bundled for now), and a
-  settings theme toggle.
+  study-space switching, translation switching (the address controls list the
+  bundled BAB and KJV translations), and a settings theme toggle.
 - Study spaces are yours to make: the switcher at the foot of the sidebar
   lists them, names the one in view, and creates, renames and deletes them.
   A space is a world of its own — its tabs, its recents and its visit log

@@ -134,7 +134,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('desktop hints show and the single-translation selector opens', (
+  testWidgets('desktop hints show and the bundled translation selector opens', (
     tester,
   ) async {
     _desktop(tester);
@@ -151,12 +151,13 @@ void main() {
     expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
     await tester.tap(selector);
     await tester.pumpAndSettle();
-    expect(find.byType(ShadOption<String>), findsOneWidget);
+    expect(find.byType(ShadOption<String>), findsNWidgets(2));
     expect(find.widgetWithText(ShadOption<String>, 'BAB'), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<String>, 'KJV'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the translation selector offers only the bundled BAB', (
+  testWidgets('the translation selector switches between BAB and KJV', (
     tester,
   ) async {
     _desktop(tester);
@@ -164,8 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
 
-    // BAB is the only bundled translation, but the selector remains usable:
-    // opening it offers that single option rather than greying out.
+    // BAB is the first bundled translation, so new tabs open in it.
     expect(
       find.descendant(
         of: find.byType(TranslationControl),
@@ -177,13 +177,12 @@ void main() {
     expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
     await tester.tap(selector);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ShadOption<String>, 'BAB'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ShadOption<String>, 'BAB'));
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'KJV'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(ReadingView),
-        matching: find.text('Berean Annotated Bible (BAB)'),
+        matching: find.text('King James Version'),
       ),
       findsOneWidget,
     );
@@ -191,6 +190,19 @@ void main() {
       find.descendant(
         of: find.byType(ReadingView),
         matching: find.textContaining('was with God'),
+      ),
+      findsOneWidget,
+    );
+
+    // Switching back restores BAB.
+    await tester.tap(find.byType(ShadSelect<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'BAB'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.text('Berean Annotated Bible (BAB)'),
       ),
       findsOneWidget,
     );
@@ -205,9 +217,9 @@ void main() {
       uuid: 'sample-0',
       history: const [
         StudyTab(
-          title: 'John 1 KJV',
+          title: 'John 1 ASV',
           kind: StudyTabKind.bible,
-          resourceId: 'kjv',
+          resourceId: 'asv',
           location: Location(bookId: 'john', chapter: 1),
         ),
       ],
@@ -239,7 +251,7 @@ void main() {
 
     // The unavailable anchor is re-anchored in place and loads immediately.
     expect(find.text('John 1 BAB'), findsWidgets);
-    expect(find.text('John 1 KJV'), findsNothing);
+    expect(find.text('John 1 ASV'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(ReadingView),
@@ -658,12 +670,16 @@ void main() {
       findsOneWidget,
     );
     expect(
+      find.descendant(of: find.byType(RightPanel), matching: find.text('KJV')),
+      findsOneWidget,
+    );
+    expect(
       find.descendant(
         of: find.byType(RightPanel),
         matching: find.textContaining('All things were made by him'),
       ),
-      findsOneWidget,
-      reason: 'the bundled BAB answers the verse',
+      findsNWidgets(2),
+      reason: 'both bundled translations answer the verse',
     );
     // The panel closes quietly when asked — via the toolbar's toggle, now
     // that the panel carries no close control of its own.
@@ -1929,6 +1945,86 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('KJV rich tags render without leaking wrappers', (tester) async {
+    _desktop(tester);
+    final anchor = Tab(
+      uuid: 'sample-0',
+      history: const [
+        StudyTab(
+          title: 'Psalms 1 KJV',
+          kind: StudyTabKind.bible,
+          resourceId: 'kjv',
+          location: Location(bookId: 'ps', chapter: 1),
+        ),
+      ],
+    );
+    final library = StudyLibrary(
+      activeSpaceId: 'space-kjv',
+      spaces: [
+        StudySpace(
+          uuid: 'space-kjv',
+          name: 'Default',
+          tabs: [anchor],
+          activeTabId: anchor.uuid,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          bibleDbForProvider.overrideWith(
+            (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+          ),
+          searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+          pageStoreProvider.overrideWithValue(_KjvMarkupPageStore()),
+          studyLibraryProvider.overrideWithValue(library),
+        ],
+        child: const BowserApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // No raw Strong's wrappers, divine-name tags, poetry tags or line tags
+    // leak into the reading page or its heading.
+    expect(find.textContaining('<w'), findsNothing);
+    expect(find.textContaining('strong='), findsNothing);
+    expect(find.textContaining('<nd>'), findsNothing);
+    expect(find.textContaining('<q1>'), findsNothing);
+    expect(find.textContaining('A Psalm of David'), findsOneWidget);
+
+    final rich = tester.widget<Text>(
+      find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Text &&
+                widget.textSpan != null &&
+                widget.textSpan!.toPlainText().contains('LORD God'),
+          )
+          .first,
+    );
+    final plain = rich.textSpan!.toPlainText();
+    expect(plain, contains('LORD God said, Let there be light.'));
+    expect(plain, contains('\u2003And'));
+    TextSpan? spanWith(String text) {
+      TextSpan? visit(InlineSpan span) {
+        if (span is TextSpan) {
+          if (span.text != null && span.text!.contains(text)) return span;
+          for (final child in span.children ?? const <InlineSpan>[]) {
+            final found = visit(child);
+            if (found != null) return found;
+          }
+        }
+        return null;
+      }
+
+      return visit(rich.textSpan!);
+    }
+
+    final divine = spanWith('LORD')!;
+    expect(divine.style!.fontWeight, FontWeight.w600);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'annotation styling is quiet and cross-reference links open tabs',
     (tester) async {
@@ -2054,4 +2150,26 @@ final class _MarkupToggleIteratorStore implements PageStore {
       passages: const [Passage(start: 1, end: 1, text: 'Target page.')],
     );
   }
+}
+
+/// KJV-like rich markup for the renderer test: poetry line, Strong's words,
+/// a divine name, italics, a footnote and heading markup.
+final class _KjvMarkupPageStore implements PageStore {
+  @override
+  Future<TabPage?> pageFor(StudyTab tab) async => TabPage(
+    title: tab.title,
+    subtitle: 'The Book of Psalms',
+    passages: const [
+      Passage(
+        start: 1,
+        end: 1,
+        heading: 'A <w strong="H4210">Psalm</w> of <w strong="H1732">David</w>',
+        text:
+            '<p/><q1>And <nd><w strong="H3068">LORD</w></nd> '
+            '<w strong="H0430">God</w> said, <i>Let there be light</i>.</q1>'
+            '<sup>a</sup><br/><note>a (1.1) Heb. '
+            '<w strong="H0216">light</w></note>',
+      ),
+    ],
+  );
 }

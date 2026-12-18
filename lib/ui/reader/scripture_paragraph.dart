@@ -99,6 +99,7 @@ class _ScriptureParagraphState extends State<ScriptureParagraph> {
     _links.reset();
     final children = <InlineSpan>[];
     final notes = <List<VerseRun>>[];
+    var atLineStart = true;
     for (final (index, passage) in widget.passages.indexed) {
       final parts = splitVerseMarkup(passage.text);
       if (parts.notes.isNotEmpty) notes.add(parts.notes);
@@ -133,8 +134,11 @@ class _ScriptureParagraphState extends State<ScriptureParagraph> {
             scheme: p,
             onReferenceTap: widget.onReferenceTap,
             links: _links,
+            startOfLine: atLineStart,
           ),
         );
+      atLineStart =
+          parts.body.isNotEmpty && parts.body.last.text.endsWith('\n');
     }
     if (notes.isNotEmpty) {
       children.add(TextSpan(text: '\n', style: base));
@@ -163,20 +167,26 @@ class ReadingSectionHeading extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: TextStyle(
-          fontFamily: 'Reading',
-          fontSize: 20,
-          fontStyle: FontStyle.italic,
-          height: 1.4,
-          color: ShadTheme.of(context).colorScheme.foreground,
+  Widget build(BuildContext context) {
+    final p = ShadTheme.of(context).colorScheme;
+    final style = TextStyle(
+      fontFamily: 'Reading',
+      fontSize: 20,
+      fontStyle: FontStyle.italic,
+      height: 1.4,
+      color: p.foreground,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Semantics(
+        header: true,
+        child: Text.rich(
+          TextSpan(
+            style: style,
+            children: verseMarkupSpans(text: text, base: style, scheme: p),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
