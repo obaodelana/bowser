@@ -190,9 +190,11 @@ List<VerseRun> _markAnnotations(List<VerseRun> runs) {
         if (match.start > cursor) {
           output.add(VerseRun(text.substring(cursor, match.start), run.marks));
         }
-        final inner = match.group(1)!;
-        if (inner.isNotEmpty) {
-          output.add(VerseRun(inner, {...run.marks, VerseMark.greekHebrew}));
+        final braced = match.group(0)!;
+        if (braced.isNotEmpty) {
+          // Keep the braces in the reading text so the gloss reads as an
+          // annotation; the dedicated mark gives it its own accent.
+          output.add(VerseRun(braced, {...run.marks, VerseMark.greekHebrew}));
         }
         cursor = match.end;
       }
