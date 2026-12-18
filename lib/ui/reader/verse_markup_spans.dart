@@ -71,9 +71,9 @@ List<InlineSpan> verseMarkupRunSpans({
       );
     }
     if (isGreekHebrew) {
-      // Hebrew/Greek glosses keep a distinct accent (the braces are removed
-      // by the parser) while staying smaller than the reading text.
-      style = style.copyWith(color: scheme.annotation);
+      // Hebrew/Greek glosses keep a distinct accent and the reading size
+      // (the braces are removed by the parser); they never shrink.
+      style = style.copyWith(color: scheme.annotation, fontSize: baseSize);
     }
     if (isCrossref) {
       style = style.copyWith(color: scheme.crossref);

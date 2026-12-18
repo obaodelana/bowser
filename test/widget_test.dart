@@ -1987,7 +1987,7 @@ void main() {
       final plain = rich.textSpan!.toPlainText();
       expect(
         plain,
-        contains('The LORD YHWH is my shepherd (shepherd) <Rev 7:17>.'),
+        contains('The LORD YHWH is my shepherd (shepherd) Rev 7:17.'),
       );
       TextSpan? spanWith(String text) {
         TextSpan? visit(InlineSpan span) {
@@ -2009,11 +2009,11 @@ void main() {
       final scheme = quietColorScheme(false);
       final gloss = spanWith('YHWH')!;
       expect(gloss.style!.color, scheme.annotation);
-      expect(gloss.style!.fontSize!, lessThan(19));
+      expect(gloss.style!.fontSize, 19);
       final annotation = spanWith('(shepherd)')!;
       expect(annotation.style!.color, scheme.mutedForeground);
       expect(annotation.style!.fontSize!, lessThan(19));
-      final crossref = spanWith('<Rev 7:17>')!;
+      final crossref = spanWith('Rev 7:17')!;
       expect(crossref.recognizer, isA<TapGestureRecognizer>());
       final footnoteLink = spanWith('Revelation 7:17')!;
       expect(footnoteLink.recognizer, isA<TapGestureRecognizer>());

@@ -159,6 +159,19 @@ final _referenceAnnotation = RegExp(
 bool isCrossReferenceAnnotation(String text) =>
     _referenceAnnotation.hasMatch(text);
 
+/// Drops the wrapping angle brackets from a cross-reference annotation:
+/// `<Mat 19:4>` reads `Mat 19:4` while keeping surrounding whitespace.
+String referenceAnnotationText(String text) {
+  final start = text.indexOf('<');
+  final end = text.lastIndexOf('>');
+  if (start == -1 || end <= start) return text;
+  return text.replaceRange(
+    start,
+    end + 1,
+    text.substring(start + 1, end).trim(),
+  );
+}
+
 /// Annotation runs carry display markup: `{word}` glosses lose their
 /// braces and become [VerseMark.greekHebrew]; angle references become
 /// [VerseMark.crossref].
@@ -187,7 +200,10 @@ List<VerseRun> _markAnnotations(List<VerseRun> runs) {
         final tail = text.substring(cursor);
         output.add(
           isCrossReferenceAnnotation(tail)
-              ? VerseRun(tail, {...run.marks, VerseMark.crossref})
+              ? VerseRun(referenceAnnotationText(tail), {
+                  ...run.marks,
+                  VerseMark.crossref,
+                })
               : VerseRun(tail, run.marks),
         );
       }
@@ -195,7 +211,10 @@ List<VerseRun> _markAnnotations(List<VerseRun> runs) {
     }
     output.add(
       isCrossReferenceAnnotation(text)
-          ? VerseRun(text, {...run.marks, VerseMark.crossref})
+          ? VerseRun(referenceAnnotationText(text), {
+              ...run.marks,
+              VerseMark.crossref,
+            })
           : run,
     );
   }

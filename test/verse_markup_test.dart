@@ -10,7 +10,7 @@ void main() {
     );
     expect(
       runs.map((run) => run.text).join(),
-      'For God Theos <Mat 19:4> so loved the world'
+      'For God Theos Mat 19:4 so loved the world'
       'e\n'
       'e Or only begotten; see John 3:16',
     );
@@ -22,7 +22,7 @@ void main() {
       VerseMark.greekHebrew,
     });
     expect(
-      runs.firstWhere((run) => run.text.trim() == '<Mat 19:4>').marks,
+      runs.firstWhere((run) => run.text.trim() == 'Mat 19:4').marks,
       containsAll([VerseMark.annotation, VerseMark.crossref]),
     );
     expect(runs.firstWhere((run) => run.text == 'loved').marks, {
@@ -99,7 +99,7 @@ void main() {
     );
     expect(
       runs.map((run) => run.text).join(),
-      'For God Theos so loved (only begotten) <Rev 7:17> '
+      'For God Theos so loved (only begotten) Rev 7:17 '
       '<75.4 lb / 34.2 kg>',
     );
     expect(
@@ -110,7 +110,7 @@ void main() {
       VerseMark.annotation,
     });
     expect(
-      runs.firstWhere((run) => run.text == '<Rev 7:17>').marks,
+      runs.firstWhere((run) => run.text == 'Rev 7:17').marks,
       containsAll([VerseMark.annotation, VerseMark.crossref]),
     );
     expect(
