@@ -1,8 +1,27 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/verse_markup.dart';
 import '../config/theme.dart';
+
+/// Owns the [TapGestureRecognizer]s created for clickable cross-references
+/// in one rendered text, so a rebuild can replace and dispose them without
+/// leaking recognizers. Call [reset] before building new spans.
+final class VerseMarkupLinkSet {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  void _add(TapGestureRecognizer recognizer) => _recognizers.add(recognizer);
+
+  void reset() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  void dispose() => reset();
+}
 
 /// The styled spans for one verse's stored text, shared by the reading
 /// page and the verse-across-translations panel. [base] carries the
@@ -12,10 +31,14 @@ List<InlineSpan> verseMarkupSpans({
   required String text,
   required TextStyle base,
   required ShadColorScheme scheme,
+  ValueChanged<String>? onReferenceTap,
+  VerseMarkupLinkSet? links,
 }) => verseMarkupRunSpans(
   runs: parseVerseMarkup(text),
   base: base,
   scheme: scheme,
+  onReferenceTap: onReferenceTap,
+  links: links,
 );
 
 /// The styled spans for an already-parsed list of [runs].
@@ -23,27 +46,41 @@ List<InlineSpan> verseMarkupRunSpans({
   required List<VerseRun> runs,
   required TextStyle base,
   required ShadColorScheme scheme,
+  ValueChanged<String>? onReferenceTap,
+  VerseMarkupLinkSet? links,
 }) {
   final baseSize = base.fontSize ?? 16;
   final spans = <InlineSpan>[];
   for (final run in runs) {
     var style = base;
     final marks = run.marks;
-    if (marks.contains(VerseMark.jesus)) {
+    final isNote = marks.contains(VerseMark.note);
+    final isAnnotation = marks.contains(VerseMark.annotation);
+    final isGreekHebrew = marks.contains(VerseMark.greekHebrew);
+    final isCrossref = marks.contains(VerseMark.crossref);
+    final isJesus = marks.contains(VerseMark.jesus);
+    if (isJesus) {
       style = style.copyWith(color: scheme.jesusWords);
     }
-    if (marks.contains(VerseMark.annotation)) {
+    if (isAnnotation) {
+      // Annotations sit quietly beside the text: small and muted like
+      // footnotes, still readable as an insight.
+      style = style.copyWith(
+        color: scheme.mutedForeground,
+        fontSize: baseSize * .82,
+      );
+    }
+    if (isGreekHebrew) {
+      // Hebrew/Greek glosses keep a distinct accent (the braces are removed
+      // by the parser) while staying smaller than the reading text.
       style = style.copyWith(color: scheme.annotation);
     }
-    if (marks.contains(VerseMark.crossref)) {
+    if (isCrossref) {
       style = style.copyWith(color: scheme.crossref);
     }
-    if (marks.contains(VerseMark.note)) {
+    if (isNote) {
       style = style.copyWith(
-        color:
-            marks.contains(VerseMark.crossref) ||
-                marks.contains(VerseMark.annotation) ||
-                marks.contains(VerseMark.jesus)
+        color: isCrossref || isGreekHebrew || isJesus
             ? style.color
             : scheme.mutedForeground,
         fontSize: baseSize * .72,
@@ -66,12 +103,24 @@ List<InlineSpan> verseMarkupRunSpans({
       style = style.copyWith(
         fontSize: baseSize * .62,
         height: 1,
-        color: marks.contains(VerseMark.jesus)
-            ? scheme.jesusWords
-            : scheme.mutedForeground,
+        color: isJesus ? scheme.jesusWords : scheme.mutedForeground,
       );
     }
-    spans.add(TextSpan(text: run.text, style: style));
+    if (isCrossref && onReferenceTap != null) {
+      final recognizer = TapGestureRecognizer()
+        ..onTap = () => onReferenceTap(run.text);
+      links?._add(recognizer);
+      spans.add(
+        TextSpan(
+          text: run.text,
+          style: style,
+          recognizer: recognizer,
+          mouseCursor: SystemMouseCursors.click,
+        ),
+      );
+    } else {
+      spans.add(TextSpan(text: run.text, style: style));
+    }
   }
   return spans;
 }

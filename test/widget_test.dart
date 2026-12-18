@@ -1,11 +1,15 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/models/page_store.dart';
+import 'package:bowser/models/passage.dart';
 import 'package:bowser/models/study_library.dart';
 import 'package:bowser/models/study_space.dart';
 import 'package:bowser/models/tab.dart';
+import 'package:bowser/models/tab_page.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/config/layout.dart';
+import 'package:bowser/ui/config/theme.dart';
 import 'package:bowser/ui/panel/right_panel.dart';
 import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
@@ -17,6 +21,7 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/suggestion_list.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -1923,4 +1928,130 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'annotation styling is quiet and cross-reference links open tabs',
+    (tester) async {
+      _desktop(tester);
+      final anchor = Tab(
+        uuid: 'sample-0',
+        history: const [
+          StudyTab(
+            title: 'Psalms 23 BAB',
+            kind: StudyTabKind.bible,
+            resourceId: 'bab',
+            location: Location(bookId: 'ps', chapter: 23),
+          ),
+        ],
+      );
+      final library = StudyLibrary(
+        activeSpaceId: 'space-links',
+        spaces: [
+          StudySpace(
+            uuid: 'space-links',
+            name: 'Default',
+            tabs: [anchor],
+            activeTabId: anchor.uuid,
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            bibleDbForProvider.overrideWith(
+              (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+            ),
+            searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+            pageStoreProvider.overrideWithValue(_MarkupToggleIteratorStore()),
+            studyLibraryProvider.overrideWithValue(library),
+          ],
+          child: const BowserApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Curly gloss braces are gone and cross-reference/footnote links have
+      // tap recognizers; the gloss has its own accent and annotations are
+      // smaller than body text.
+      expect(find.textContaining('{YHWH}'), findsNothing);
+      final rich = tester.widget<Text>(
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Text &&
+                  widget.textSpan != null &&
+                  widget.textSpan!.toPlainText().contains('The LORD'),
+            )
+            .first,
+      );
+      final plain = rich.textSpan!.toPlainText();
+      expect(
+        plain,
+        contains('The LORD YHWH is my shepherd (shepherd) <Rev 7:17>.'),
+      );
+      TextSpan? spanWith(String text) {
+        TextSpan? visit(InlineSpan span) {
+          if (span is TextSpan) {
+            if (span.text == text || (span.text?.contains(text) ?? false)) {
+              return span;
+            }
+            for (final child in span.children ?? const <InlineSpan>[]) {
+              final found = visit(child);
+              if (found != null) return found;
+            }
+          }
+          return null;
+        }
+
+        return visit(rich.textSpan!);
+      }
+
+      final scheme = quietColorScheme(false);
+      final gloss = spanWith('YHWH')!;
+      expect(gloss.style!.color, scheme.annotation);
+      expect(gloss.style!.fontSize!, lessThan(19));
+      final annotation = spanWith('(shepherd)')!;
+      expect(annotation.style!.color, scheme.mutedForeground);
+      expect(annotation.style!.fontSize!, lessThan(19));
+      final crossref = spanWith('<Rev 7:17>')!;
+      expect(crossref.recognizer, isA<TapGestureRecognizer>());
+      final footnoteLink = spanWith('Revelation 7:17')!;
+      expect(footnoteLink.recognizer, isA<TapGestureRecognizer>());
+
+      (crossref.recognizer as TapGestureRecognizer).onTap!();
+      await tester.pumpAndSettle();
+      expect(find.text('Revelation 7 BAB'), findsWidgets);
+      expect(find.byType(PassageTab), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+/// A page store for the annotation link test: Psalm 23 carries braces,
+/// annotations, a cross-reference annotation and a footnote link; other
+/// targets render a plain page.
+final class _MarkupToggleIteratorStore implements PageStore {
+  @override
+  Future<TabPage?> pageFor(StudyTab tab) async {
+    if (tab.location?.bookId == 'ps') {
+      return TabPage(
+        title: tab.title,
+        passages: const [
+          Passage(
+            start: 1,
+            end: 1,
+            text:
+                '<p/>The LORD <ann>{YHWH}</ann> is my shepherd '
+                '<ann>(shepherd)</ann> <ann><Rev 7:17></ann>.'
+                '<sup>a</sup><br/>'
+                '<note>a See <x>Revelation 7:17</x>.</note>',
+          ),
+        ],
+      );
+    }
+    return TabPage(
+      title: tab.title,
+      passages: const [Passage(start: 1, end: 1, text: 'Target page.')],
+    );
+  }
 }

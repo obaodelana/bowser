@@ -470,6 +470,11 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
         onToggleFavourite: isBibleChapter
             ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
             : null,
+        onReferenceTap: (reference) => unawaited(
+          ref
+              .read(studySessionProvider.notifier)
+              .openReferenceInNewTab(reference),
+        ),
       ),
     );
   }

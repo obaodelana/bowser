@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -317,14 +319,13 @@ class _VerseList extends ConsumerWidget {
                         style: base,
                       );
                     }
-                    return Text.rich(
-                      TextSpan(
-                        style: base,
-                        children: verseMarkupSpans(
-                          text: text,
-                          base: base,
-                          scheme: p,
-                        ),
+                    return _VerseMarkupText(
+                      text: text,
+                      base: base,
+                      onReferenceTap: (reference) => unawaited(
+                        ref
+                            .read(studySessionProvider.notifier)
+                            .openReferenceInNewTab(reference),
                       ),
                     );
                   },
@@ -397,6 +398,51 @@ class _PanelRow extends ConsumerWidget {
               padding: const EdgeInsets.all(9),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// One verse's styled markup with clickable cross-references; stateful so
+/// its tap recognizers can be replaced and disposed across rebuilds.
+class _VerseMarkupText extends StatefulWidget {
+  const _VerseMarkupText({
+    required this.text,
+    required this.base,
+    this.onReferenceTap,
+  });
+
+  final String text;
+  final TextStyle base;
+  final ValueChanged<String>? onReferenceTap;
+
+  @override
+  State<_VerseMarkupText> createState() => _VerseMarkupTextState();
+}
+
+class _VerseMarkupTextState extends State<_VerseMarkupText> {
+  final _links = VerseMarkupLinkSet();
+
+  @override
+  void dispose() {
+    _links.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ShadTheme.of(context).colorScheme;
+    _links.reset();
+    return Text.rich(
+      TextSpan(
+        style: widget.base,
+        children: verseMarkupSpans(
+          text: widget.text,
+          base: widget.base,
+          scheme: p,
+          onReferenceTap: widget.onReferenceTap,
+          links: _links,
+        ),
       ),
     );
   }

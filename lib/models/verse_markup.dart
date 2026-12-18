@@ -8,7 +8,11 @@
 /// * `<b>…</b>` — bold
 /// * `<sup>…</sup>` — a footnote marker letter
 /// * `<ann>…</ann>` — an inline annotation (names, Hebrew/Greek,
-///   alternate manuscripts, literal renderings, cross-references)
+///   alternate manuscripts, literal renderings, cross-references). A
+///   `{word}` annotation is a Hebrew/Greek gloss: the braces are dropped
+///   from the reading text and the run is marked [VerseMark.greekHebrew].
+///   An angle-bracket reference like `<Mat 19:4>` is marked
+///   [VerseMark.crossref] so the reader can tap it.
 /// * `<x>…</x>` — a cross-reference link inside a footnote
 /// * `<h>…</h>` — an inline heading (e.g. a speaker label inside a verse)
 /// * `<note>…</note>` — chapter footnotes attached to their verse
@@ -28,6 +32,7 @@ enum VerseMark {
   italic,
   superscript,
   annotation,
+  greekHebrew,
   crossref,
   inlineHeading,
   note,
@@ -141,7 +146,60 @@ List<VerseRun> parseVerseMarkup(String source) {
     cursor = open + 1;
   }
   flushPlain(source.length);
-  return runs;
+  return _markAnnotations(runs);
+}
+
+final _bracedGloss = RegExp(r'\{([^{}]*)\}');
+final _referenceAnnotation = RegExp(
+  r'^\s*<(?:[1-3]\s?)?[A-Za-z][A-Za-z.]+\s+\d[^>]*>\s*$',
+);
+
+/// Whether [text] is an annotation holding a scripture reference such as
+/// `<Mat 19:4>` (as opposed to a measurement like `<7 ft / 2.1 m>`).
+bool isCrossReferenceAnnotation(String text) =>
+    _referenceAnnotation.hasMatch(text);
+
+/// Annotation runs carry display markup: `{word}` glosses lose their
+/// braces and become [VerseMark.greekHebrew]; angle references become
+/// [VerseMark.crossref].
+List<VerseRun> _markAnnotations(List<VerseRun> runs) {
+  final output = <VerseRun>[];
+  for (final run in runs) {
+    if (!run.marks.contains(VerseMark.annotation) ||
+        run.marks.contains(VerseMark.greekHebrew)) {
+      output.add(run);
+      continue;
+    }
+    final text = run.text;
+    if (_bracedGloss.hasMatch(text)) {
+      var cursor = 0;
+      for (final match in _bracedGloss.allMatches(text)) {
+        if (match.start > cursor) {
+          output.add(VerseRun(text.substring(cursor, match.start), run.marks));
+        }
+        final inner = match.group(1)!;
+        if (inner.isNotEmpty) {
+          output.add(VerseRun(inner, {...run.marks, VerseMark.greekHebrew}));
+        }
+        cursor = match.end;
+      }
+      if (cursor < text.length) {
+        final tail = text.substring(cursor);
+        output.add(
+          isCrossReferenceAnnotation(tail)
+              ? VerseRun(tail, {...run.marks, VerseMark.crossref})
+              : VerseRun(tail, run.marks),
+        );
+      }
+      continue;
+    }
+    output.add(
+      isCrossReferenceAnnotation(text)
+          ? VerseRun(text, {...run.marks, VerseMark.crossref})
+          : run,
+    );
+  }
+  return output;
 }
 
 /// A verse split into its flowing body and the attached footnotes that

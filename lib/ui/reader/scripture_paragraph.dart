@@ -58,18 +58,37 @@ List<ScriptureBlock> groupScripturePassages(List<Passage> passages) {
   return blocks;
 }
 
-class ScriptureParagraph extends StatelessWidget {
+class ScriptureParagraph extends StatefulWidget {
   const ScriptureParagraph({
     super.key,
     required this.passages,
     required this.compact,
+    this.onReferenceTap,
   });
   final List<Passage> passages;
   final bool compact;
 
+  /// Called with the reference text when a cross-reference annotation or
+  /// footnote link is tapped.
+  final ValueChanged<String>? onReferenceTap;
+
+  @override
+  State<ScriptureParagraph> createState() => _ScriptureParagraphState();
+}
+
+class _ScriptureParagraphState extends State<ScriptureParagraph> {
+  final _links = VerseMarkupLinkSet();
+
+  @override
+  void dispose() {
+    _links.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
+    final compact = widget.compact;
     final base = TextStyle(
       fontFamily: 'Reading',
       fontSize: compact ? 16 : 19,
@@ -77,9 +96,10 @@ class ScriptureParagraph extends StatelessWidget {
       letterSpacing: .02,
       color: p.foreground,
     );
+    _links.reset();
     final children = <InlineSpan>[];
     final notes = <List<VerseRun>>[];
-    for (final (index, passage) in passages.indexed) {
+    for (final (index, passage) in widget.passages.indexed) {
       final parts = splitVerseMarkup(passage.text);
       if (parts.notes.isNotEmpty) notes.add(parts.notes);
       children
@@ -106,13 +126,29 @@ class ScriptureParagraph extends StatelessWidget {
             ),
           ),
         )
-        ..addAll(verseMarkupRunSpans(runs: parts.body, base: base, scheme: p));
+        ..addAll(
+          verseMarkupRunSpans(
+            runs: parts.body,
+            base: base,
+            scheme: p,
+            onReferenceTap: widget.onReferenceTap,
+            links: _links,
+          ),
+        );
     }
     if (notes.isNotEmpty) {
       children.add(TextSpan(text: '\n', style: base));
       for (final (index, note) in notes.indexed) {
         if (index > 0) children.add(TextSpan(text: '\n', style: base));
-        children.addAll(verseMarkupRunSpans(runs: note, base: base, scheme: p));
+        children.addAll(
+          verseMarkupRunSpans(
+            runs: note,
+            base: base,
+            scheme: p,
+            onReferenceTap: widget.onReferenceTap,
+            links: _links,
+          ),
+        );
       }
     }
     return Padding(

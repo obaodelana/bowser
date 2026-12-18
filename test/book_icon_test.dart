@@ -162,7 +162,7 @@ void main() {
     // BAB markup and attached notes are stripped from the sidebar excerpt.
     expect(
       await container.read(tabExcerptProvider(markedAnchor).future),
-      'For God {Theos} so loved.',
+      'For God Theos so loved.',
     );
     expect(store.calls, 3);
   });

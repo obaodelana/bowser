@@ -10,16 +10,21 @@ void main() {
     );
     expect(
       runs.map((run) => run.text).join(),
-      'For God {Theos} <Mat 19:4> so loved the world'
+      'For God Theos <Mat 19:4> so loved the world'
       'e\n'
       'e Or only begotten; see John 3:16',
     );
     expect(runs.firstWhere((run) => run.text == 'For God ').marks, {
       VerseMark.jesus,
     });
-    expect(runs.firstWhere((run) => run.text == '{Theos} <Mat 19:4>').marks, {
+    expect(runs.firstWhere((run) => run.text == 'Theos').marks, {
       VerseMark.annotation,
+      VerseMark.greekHebrew,
     });
+    expect(
+      runs.firstWhere((run) => run.text.trim() == '<Mat 19:4>').marks,
+      containsAll([VerseMark.annotation, VerseMark.crossref]),
+    );
     expect(runs.firstWhere((run) => run.text == 'loved').marks, {
       VerseMark.jesus,
       VerseMark.italic,
@@ -45,7 +50,7 @@ void main() {
       '<ann>(only begotten)</ann><sup>e</sup> the world.<br/>'
       '<note>e Or <i>only begotten</i>.</note>',
     );
-    expect(plain, 'For God {Theos} so loved (only begotten) the world.');
+    expect(plain, 'For God Theos so loved (only begotten) the world.');
   });
 
   test('plain text is unchanged for a translation without markup', () {
@@ -84,6 +89,39 @@ void main() {
     );
     expect(merged.body.single.text, 'I shall not want.');
     expect(merged.notes.single.text, 'a See Revelation 7:17.');
+  });
+
+  test('annotations drop gloss braces and mark only real cross-references', () {
+    final runs = parseVerseMarkup(
+      '<J>For God </J><ann>{Theos}</ann><J> so loved </J>'
+      '<ann>(only begotten)</ann> <ann><Rev 7:17></ann> '
+      '<ann><75.4 lb / 34.2 kg></ann>',
+    );
+    expect(
+      runs.map((run) => run.text).join(),
+      'For God Theos so loved (only begotten) <Rev 7:17> '
+      '<75.4 lb / 34.2 kg>',
+    );
+    expect(
+      runs.firstWhere((run) => run.text == 'Theos').marks,
+      containsAll([VerseMark.annotation, VerseMark.greekHebrew]),
+    );
+    expect(runs.firstWhere((run) => run.text == '(only begotten)').marks, {
+      VerseMark.annotation,
+    });
+    expect(
+      runs.firstWhere((run) => run.text == '<Rev 7:17>').marks,
+      containsAll([VerseMark.annotation, VerseMark.crossref]),
+    );
+    expect(
+      runs
+          .firstWhere((run) => run.text == '<75.4 lb / 34.2 kg>')
+          .marks
+          .contains(VerseMark.crossref),
+      isFalse,
+    );
+    expect(isCrossReferenceAnnotation('<Rev 7:17>'), isTrue);
+    expect(isCrossReferenceAnnotation('<3.77 t / 3.42 mt>'), isFalse);
   });
 
   test('heading, bold and unclosed unknown brackets are tolerated', () {

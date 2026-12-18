@@ -27,6 +27,7 @@ class ReadingView extends StatefulWidget {
     this.onNextChapter,
     this.isFavourite = false,
     this.onToggleFavourite,
+    this.onReferenceTap,
   });
   final TabPage page;
 
@@ -48,6 +49,9 @@ class ReadingView extends StatefulWidget {
   /// Toggles the current chapter's favourite; null greys the heart
   /// (commentary pages have no chapter to save).
   final VoidCallback? onToggleFavourite;
+
+  /// Opens a tapped cross-reference annotation or footnote link in a new tab.
+  final ValueChanged<String>? onReferenceTap;
 
   /// The anchor whose page this is: [Location.verse] is the position the
   /// view scrolls to once the page is laid out. Commentary pages ignore it.
@@ -258,6 +262,7 @@ class _ReadingViewState extends State<ReadingView> {
                                   key: _rowKey(block.start),
                                   passages: block.passages,
                                   compact: compact,
+                                  onReferenceTap: widget.onReferenceTap,
                                 ),
                               ],
                               const SizedBox(height: 28),

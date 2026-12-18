@@ -356,6 +356,34 @@ void main() {
     expect(container.read(themeSettingProvider), ThemeSetting.light);
   });
 
+  test('opening a reference from a link creates a new tab', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    session.openTab(_johnAnchor);
+
+    await session.openReferenceInNewTab('<John 1:3>');
+    final space = container.read(activeSpaceProvider);
+    expect(space.tabs, hasLength(2));
+    expect(space.activeTab!.currentStudyTab.title, 'John 1 BAB');
+    expect(
+      space.activeTab!.currentStudyTab.location,
+      const Location(bookId: 'john', chapter: 1, verse: 3),
+    );
+
+    // A footnote link (without angle brackets) opens its own tab too.
+    await session.openReferenceInNewTab('Revelation 7:17');
+    expect(container.read(activeSpaceProvider).tabs, hasLength(3));
+    expect(
+      container.read(activeTabProvider)!.currentStudyTab.title,
+      'Revelation 7 BAB',
+    );
+    expect(
+      container.read(activeTabProvider)!.currentStudyTab.resourceId,
+      'bab',
+    );
+  });
+
   test('an unavailable translation anchor resolves in place', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);

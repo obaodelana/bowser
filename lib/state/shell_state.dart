@@ -24,6 +24,7 @@ import '../data/translations.dart';
 import '../models/bible_db.dart';
 import '../models/favourites.dart';
 import '../models/page_store.dart';
+import '../models/passage_query.dart';
 import '../models/search_index.dart';
 import '../models/search_history.dart';
 import '../models/search_suggestion.dart';
@@ -237,6 +238,69 @@ class StudySession extends Notifier<StudyLibrary> {
     if (tab.currentStudyTab == anchor) return;
     tab.push(anchor);
     _navigate();
+  }
+
+  /// Opens [anchor] in its own tab — cross-reference and footnote links
+  /// should not replace the page being read. An exact anchor already open
+  /// is focused instead of duplicated; a different chapter in the same
+  /// book still gets a fresh tab.
+  void openTabInNewTab(StudyTab anchor) {
+    final space = state.space;
+    final existing = space.tabs
+        .where((tab) => tab.currentStudyTab == anchor)
+        .firstOrNull;
+    if (existing != null) {
+      space.selectTab(existing.uuid);
+    } else {
+      final tab = Tab(uuid: 'sample-${_openedCount++}', history: [anchor]);
+      space
+        ..addTab(tab)
+        ..selectTab(tab.uuid);
+    }
+    _recordSearch(anchor);
+    _navigate();
+  }
+
+  /// Resolves a scripture reference from a tap target (a cross-reference
+  /// annotation like `<Mat 19:4>` or a footnote link like `Genesis 5:32`)
+  /// in the active translation and opens it in a new tab. Unknown or
+  /// malformed references are ignored rather than throwing.
+  Future<void> openReferenceInNewTab(String reference) async {
+    var cleaned = reference.trim();
+    if (cleaned.startsWith('<') && cleaned.endsWith('>')) {
+      cleaned = cleaned.substring(1, cleaned.length - 1).trim();
+    }
+    final query = PassageQuery.parse(cleaned);
+    if (query.bookText.isEmpty || query.chapter == null) return;
+    final resourceId = ref.read(activeTranslationIdProvider);
+    try {
+      final index = await ref.read(bookIndexForProvider(resourceId).future);
+      final book = index.matching(query.bookText).firstOrNull;
+      if (book == null) return;
+      final db = await ref.read(bibleDbForProvider(resourceId).future);
+      final chapter = query.chapter!;
+      final chapters = await db.chapters(book.id);
+      if (!chapters.contains(chapter)) return;
+      final verses = await db.verses(book.id, chapter);
+      var verse = query.verse ?? 1;
+      // Compound references can parse a trailing chapter as a verse
+      // ('Isaiah 36 and 37'); fall back to the chapter's first verse.
+      if (verses.isNotEmpty && !verses.contains(verse)) {
+        verse = verses.first;
+      }
+      openTabInNewTab(
+        StudyTab(
+          title:
+              '${book.name} $chapter '
+              '${resourceId.toUpperCase()}',
+          kind: StudyTabKind.bible,
+          resourceId: resourceId,
+          location: Location(bookId: book.id, chapter: chapter, verse: verse),
+        ),
+      );
+    } catch (_) {
+      // A malformed or unavailable reference is a no-op, never a crash.
+    }
   }
 
   /// Changes which space is shown; unknown ids are ignored.
