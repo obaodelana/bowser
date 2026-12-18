@@ -103,6 +103,12 @@ class _ScriptureParagraphState extends State<ScriptureParagraph> {
     for (final (index, passage) in widget.passages.indexed) {
       final parts = splitVerseMarkup(passage.text);
       if (parts.notes.isNotEmpty) notes.add(parts.notes);
+      // A line marker opening the verse indents its verse number too, so
+      // poetry reads "    1 Blessed…" rather than hanging the number left.
+      final leadingIndent = atLineStart && parts.body.isNotEmpty
+          ? lineIndentOf(parts.body.first.marks)
+          : 0;
+      final verseNumberIndent = leadingIndent * base.fontSize!;
       children
         ..add(
           WidgetSpan(
@@ -110,7 +116,7 @@ class _ScriptureParagraphState extends State<ScriptureParagraph> {
             child: Padding(
               padding: EdgeInsets.only(
                 top: 6,
-                left: index == 0 ? 0 : 5,
+                left: (index == 0 ? 0 : 5) + verseNumberIndent,
                 right: 7,
               ),
               child: Text(
@@ -134,7 +140,7 @@ class _ScriptureParagraphState extends State<ScriptureParagraph> {
             scheme: p,
             onReferenceTap: widget.onReferenceTap,
             links: _links,
-            startOfLine: atLineStart,
+            startOfLine: leadingIndent > 0 ? false : atLineStart,
           ),
         );
       atLineStart =

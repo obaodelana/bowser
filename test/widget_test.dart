@@ -2003,8 +2003,15 @@ void main() {
           .first,
     );
     final plain = rich.textSpan!.toPlainText();
-    expect(plain, contains('LORD God said, Let there be light.'));
-    expect(plain, contains('\u2003And'));
+    expect(plain, contains('And LORD God said, Let there be light.'));
+    expect(plain, isNot(contains('\u2003And')));
+    // The verse number carries the poetry line's one-em indent (19px at the
+    // desktop reading size), moving with the tab.
+    final verseNumber = (rich.textSpan! as TextSpan).children!
+        .whereType<WidgetSpan>()
+        .first;
+    final versePadding = (verseNumber.child as Padding).padding as EdgeInsets;
+    expect(versePadding.left, 19);
     TextSpan? spanWith(String text) {
       TextSpan? visit(InlineSpan span) {
         if (span is TextSpan) {

@@ -42,7 +42,8 @@ List<InlineSpan> verseMarkupSpans({
 );
 
 /// The styled spans for an already-parsed list of [runs].
-int _lineIndent(Set<VerseMark> marks) {
+/// The leading indentation level asked for by line-marker marks on a run.
+int lineIndentOf(Set<VerseMark> marks) {
   if (marks.contains(VerseMark.poetry1)) return 1;
   if (marks.contains(VerseMark.poetry2)) return 2;
   if (marks.contains(VerseMark.poetry3)) return 3;
@@ -133,7 +134,7 @@ List<InlineSpan> verseMarkupRunSpans({
       );
     }
     if (!isNote && atLineStart) {
-      final indent = _lineIndent(marks);
+      final indent = lineIndentOf(marks);
       if (indent > 0) text = '${'\u2003' * indent}$text';
     }
     if (isCrossref && onReferenceTap != null) {
