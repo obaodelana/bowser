@@ -1,5 +1,6 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/models/bible_db.dart';
 import 'package:bowser/models/page_store.dart';
 import 'package:bowser/models/passage.dart';
 import 'package:bowser/models/study_library.dart';
@@ -2033,6 +2034,67 @@ void main() {
   });
 
   testWidgets(
+    'the right panel omits footnotes and leaves cross-references unclickable',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            bibleDbForProvider.overrideWith(
+              (ref, resourceId) async => _MarkupPanelBibleDB(resourceId),
+            ),
+            searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+          ],
+          child: const BowserApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
+      if (find.byType(RightPanel).evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Open panel'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(RightPanel), findsOneWidget);
+
+      // Verse text is shown without footnotes/footnote markers, and the
+      // cross-reference annotation has no tap recognizer here.
+      final panelTexts = tester.widgetList<Text>(
+        find.descendant(
+          of: find.byType(RightPanel),
+          matching: find.byType(Text),
+        ),
+      );
+      bool hasRecognizer(InlineSpan span) {
+        if (span is! TextSpan) return false;
+        if (span.recognizer != null) return true;
+        return (span.children ?? const <InlineSpan>[]).any(hasRecognizer);
+      }
+
+      final verseTexts = panelTexts.where(
+        (text) =>
+            text.textSpan != null &&
+            text.textSpan!.toPlainText().contains('Read Rev 7:17.'),
+      );
+      expect(verseTexts, isNotEmpty);
+      for (final verse in verseTexts) {
+        final span = verse.textSpan!;
+        expect(span.toPlainText(), 'Read Rev 7:17.');
+        expect(span.toPlainText(), isNot(contains('See Revelation')));
+        expect(span.toPlainText(), isNot(contains('a ')));
+        expect(hasRecognizer(span), isFalse);
+      }
+      expect(
+        find.descendant(
+          of: find.byType(RightPanel),
+          matching: find.textContaining('See Revelation'),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'annotation styling is quiet and cross-reference links open tabs',
     (tester) async {
       _desktop(tester);
@@ -2185,4 +2247,44 @@ final class _KjvMarkupPageStore implements PageStore {
       ),
     ],
   );
+}
+
+/// BibleDB carrying markup, used to check how the verse panel trims verses.
+final class _MarkupPanelBibleDB implements BibleDB {
+  _MarkupPanelBibleDB(this.resourceId);
+
+  final String resourceId;
+  final _fallback = const FakeBibleDB();
+
+  @override
+  Future<List<Book>> books() => _fallback.books();
+
+  @override
+  Future<List<int>> chapters(String bookId) => _fallback.chapters(bookId);
+
+  @override
+  Future<List<int>> verses(String bookId, int chapter) =>
+      _fallback.verses(bookId, chapter);
+
+  @override
+  Future<List<Passage>> verseRows(String bookId, int chapter) async {
+    if (bookId == 'john' && chapter == 1) {
+      return const [
+        Passage(
+          start: 1,
+          end: 1,
+          text:
+              '<p/>Read <ann><Rev 7:17></ann>.<sup>a</sup><br/>'
+              '<note>a See <x>Revelation 7:17</x>.</note>',
+        ),
+      ];
+    }
+    return _fallback.verseRows(bookId, chapter);
+  }
+
+  @override
+  Future<Map<String, String>> meta() async {
+    final base = await _fallback.meta();
+    return {...base, 'id': resourceId};
+  }
 }
