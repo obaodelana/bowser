@@ -256,14 +256,19 @@ class StudySession extends Notifier<StudyLibrary> {
           rows.where((row) => row.anchor != null).firstOrNull?.anchor;
       var anchor = anchorFrom(await suggester.suggest(cleaned));
       if (anchor == null) {
-        // Compound references can parse a trailing chapter as a verse
-        // ('Isaiah 36 and 37'); retry at chapter level through the same
-        // suggester lookup.
+        // Retry the normalized reference with its beginning verse when one
+        // is present, otherwise verse 1. Compound references can parse a
+        // trailing chapter as a verse ('Isaiah 36 and 37'); if that verse
+        // is not carried, fall back to the chapter's first verse.
         final query = PassageQuery.parse(cleaned);
-        if (query.bookText.isNotEmpty &&
-            query.chapter != null &&
-            query.verse != null) {
+        if (query.bookText.isNotEmpty && query.chapter != null) {
+          final beginningVerse = query.verse ?? 1;
           anchor = anchorFrom(
+            await suggester.suggest(
+              '${query.bookText} ${query.chapter}:$beginningVerse',
+            ),
+          );
+          anchor ??= anchorFrom(
             await suggester.suggest('${query.bookText} ${query.chapter}'),
           );
         }
