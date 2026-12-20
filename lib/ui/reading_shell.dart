@@ -471,9 +471,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
             ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
             : null,
         onReferenceTap: (reference) => unawaited(
-          ref
-              .read(studySessionProvider.notifier)
-              .openReferenceInNewTab(reference),
+          ref.read(studySessionProvider.notifier).openReference(reference),
         ),
       ),
     );

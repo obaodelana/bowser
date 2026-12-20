@@ -362,7 +362,7 @@ void main() {
     final session = container.read(studySessionProvider.notifier);
     session.openTab(_johnAnchor);
 
-    await session.openReferenceInNewTab('<John 1:3>');
+    await session.openReference('<John 1:3>');
     final space = container.read(activeSpaceProvider);
     expect(space.tabs, hasLength(2));
     expect(space.activeTab!.currentStudyTab.title, 'John 1 BAB');
@@ -372,7 +372,7 @@ void main() {
     );
 
     // A footnote link (without angle brackets) opens its own tab too.
-    await session.openReferenceInNewTab('Revelation 7:17');
+    await session.openReference('Revelation 7:17');
     expect(container.read(activeSpaceProvider).tabs, hasLength(3));
     expect(
       container.read(activeTabProvider)!.currentStudyTab.title,

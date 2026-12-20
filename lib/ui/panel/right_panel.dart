@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
+import '../../models/verse_markup.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import '../reader/verse_markup_spans.dart';
@@ -319,13 +318,21 @@ class _VerseList extends ConsumerWidget {
                         style: base,
                       );
                     }
-                    return _VerseMarkupText(
-                      text: text,
-                      base: base,
-                      onReferenceTap: (reference) => unawaited(
-                        ref
-                            .read(studySessionProvider.notifier)
-                            .openReferenceInNewTab(reference),
+                    // The panel shows just the verse text: footnotes and
+                    // their markers stay in the reading page, and links are
+                    // not interactive here.
+                    final runs = [
+                      for (final run in splitVerseMarkup(text).body)
+                        if (!run.marks.contains(VerseMark.superscript)) run,
+                    ];
+                    return Text.rich(
+                      TextSpan(
+                        style: base,
+                        children: verseMarkupRunSpans(
+                          runs: runs,
+                          base: base,
+                          scheme: p,
+                        ),
                       ),
                     );
                   },
@@ -398,51 +405,6 @@ class _PanelRow extends ConsumerWidget {
               padding: const EdgeInsets.all(9),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// One verse's styled markup with clickable cross-references; stateful so
-/// its tap recognizers can be replaced and disposed across rebuilds.
-class _VerseMarkupText extends StatefulWidget {
-  const _VerseMarkupText({
-    required this.text,
-    required this.base,
-    this.onReferenceTap,
-  });
-
-  final String text;
-  final TextStyle base;
-  final ValueChanged<String>? onReferenceTap;
-
-  @override
-  State<_VerseMarkupText> createState() => _VerseMarkupTextState();
-}
-
-class _VerseMarkupTextState extends State<_VerseMarkupText> {
-  final _links = VerseMarkupLinkSet();
-
-  @override
-  void dispose() {
-    _links.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    _links.reset();
-    return Text.rich(
-      TextSpan(
-        style: widget.base,
-        children: verseMarkupSpans(
-          text: widget.text,
-          base: widget.base,
-          scheme: p,
-          onReferenceTap: widget.onReferenceTap,
-          links: _links,
-        ),
       ),
     );
   }
