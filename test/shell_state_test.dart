@@ -382,6 +382,14 @@ void main() {
       container.read(activeTabProvider)!.currentStudyTab.resourceId,
       'bab',
     );
+
+    // A compound reference whose parsed trailing number is not a verse
+    // falls back to the chapter's first verse.
+    await session.openReference('Isaiah 36 and 37');
+    expect(container.read(activeSpaceProvider).tabs, hasLength(4));
+    final compound = container.read(activeTabProvider)!.currentStudyTab;
+    expect(compound.title, 'Isaiah 36 BAB');
+    expect(compound.location?.verse, 1);
   });
 
   test('an unavailable translation anchor resolves in place', () async {
