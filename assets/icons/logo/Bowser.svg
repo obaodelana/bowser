@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Full-bleed sculpted walnut-espresso calfskin leather cover -->
+    <linearGradient id="leatherBase" x1="0.14" y1="0.02" x2="0.88" y2="0.98">
+      <stop offset="0%" stop-color="#705640"/>
+      <stop offset="36%" stop-color="#533E2E"/>
+      <stop offset="76%" stop-color="#38291E"/>
+      <stop offset="100%" stop-color="#251B13"/>
+    </linearGradient>
+    <radialGradient id="leatherSheen" cx="0.56" cy="0.30" r="0.64">
+      <stop offset="0%" stop-color="#A17F60" stop-opacity="0.34"/>
+      <stop offset="52%" stop-color="#5E4735" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#1A120C" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Subtle perimeter curvature vignette (keeps dark-mode edge rich warm espresso) -->
+    <radialGradient id="edgeVignette" cx="0.5" cy="0.45" r="0.70">
+      <stop offset="68%" stop-color="#140D08" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#120B07" stop-opacity="0.36"/>
+    </radialGradient>
+
+    <!-- Cylindrical left book spine roll -->
+    <linearGradient id="spineRoll" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#261B13"/>
+      <stop offset="30%" stop-color="#715741"/>
+      <stop offset="60%" stop-color="#5A4432"/>
+      <stop offset="88%" stop-color="#37281C"/>
+      <stop offset="100%" stop-color="#221810"/>
+    </linearGradient>
+    <!-- Smooth vertical mask fading spine roll seamlessly into the lower leather lip -->
+    <linearGradient id="spineMaskGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="78%" stop-color="#FFFFFF"/>
+      <stop offset="95%" stop-color="#000000"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </linearGradient>
+    <mask id="spineFadeMask">
+      <rect x="0" y="0" width="1024" height="1024" fill="url(#spineMaskGrad)"/>
+    </mask>
+
+    <!-- French hinge groove (fades cleanly before the curved bottom spine wrap) -->
+    <linearGradient id="creaseDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#160F09" stop-opacity="0.64"/>
+      <stop offset="86%" stop-color="#160F09" stop-opacity="0.64"/>
+      <stop offset="100%" stop-color="#160F09" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="creaseLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8E6CC" stop-opacity="0.18"/>
+      <stop offset="86%" stop-color="#F8E6CC" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F8E6CC" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Recessed upper browser chrome header -->
+    <linearGradient id="headerRecess" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17100B"/>
+      <stop offset="28%" stop-color="#231912"/>
+      <stop offset="100%" stop-color="#2D2118"/>
+    </linearGradient>
+
+    <!-- Concentric luminous warm-ivory address pill -->
+    <linearGradient id="pillGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDF9F2"/>
+      <stop offset="100%" stop-color="#E3D9C5"/>
+    </linearGradient>
+
+    <!-- Sculpted multi-plane faceted Cross (satin ivory & warm champagne) -->
+    <linearGradient id="crossLeftPlane" x1="0.1" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="50%" stop-color="#F3EBDC"/>
+      <stop offset="100%" stop-color="#DFD4BF"/>
+    </linearGradient>
+    <linearGradient id="crossRightPlane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E4D8C3"/>
+      <stop offset="100%" stop-color="#C1B197"/>
+    </linearGradient>
+    <linearGradient id="crossBottomBevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D7C9B1"/>
+      <stop offset="100%" stop-color="#B5A48A"/>
+    </linearGradient>
+
+    <!-- Lower leather cradle & curved parchment fore-edge -->
+    <linearGradient id="cradleGrad" x1="0" y1="0" x2="1" y2="0.2">
+      <stop offset="0%" stop-color="#1F150E"/>
+      <stop offset="14%" stop-color="#332419"/>
+      <stop offset="55%" stop-color="#291D14"/>
+      <stop offset="100%" stop-color="#1A120C"/>
+    </linearGradient>
+    <linearGradient id="pageBlockGrad" x1="0.03" y1="0.3" x2="0.97" y2="0.65">
+      <stop offset="0%" stop-color="#DED5C2"/>
+      <stop offset="13%" stop-color="#FAF5EA"/>
+      <stop offset="68%" stop-color="#EDE5D4"/>
+      <stop offset="88%" stop-color="#D2C5AE"/>
+      <stop offset="100%" stop-color="#AFA087"/>
+    </linearGradient>
+    <linearGradient id="pageOverhang" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B120C" stop-opacity="0.48"/>
+      <stop offset="34%" stop-color="#1B120C" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#1B120C" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pageBottomCurve" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4A3826" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#35261A" stop-opacity="0.28"/>
+    </linearGradient>
+
+    <!-- Clip for curved parchment page trough -->
+    <clipPath id="pageTroughClip">
+      <path d="M 190 746 L 882 746 C 842 772 826 804 826 834 C 826 864 842 896 882 922 L 190 922 C 134 922 98 884 98 834 C 98 784 134 746 190 746 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Full-bleed sculpted leather cover -->
+  <rect width="1024" height="1024" fill="url(#leatherBase)"/>
+  <rect width="1024" height="1024" fill="url(#leatherSheen)"/>
+
+  <!-- Sculpted left spine roll, fading seamlessly into the lower rounded cover lip -->
+  <path d="M 0 0 L 134 0 L 134 734 C 102 748 80 784 80 834 C 80 888 118 930 176 938 L 0 938 Z" fill="url(#spineRoll)" mask="url(#spineFadeMask)"/>
+
+  <!-- French spine hinge groove -->
+  <rect x="134" y="0" width="6" height="744" fill="url(#creaseDark)"/>
+  <rect x="140" y="0" width="2.5" height="744" fill="url(#creaseLight)"/>
+
+  <!-- Subtle outer tactile curvature vignette -->
+  <rect width="1024" height="1024" fill="url(#edgeVignette)"/>
+
+  <!-- Sleek concentric recessed browser header bar (x=182..932, cx=557, rx=52) -->
+  <rect x="182" y="112" width="750" height="104" rx="52" fill="#120C08" fill-opacity="0.46"/>
+  <rect x="182" y="108" width="750" height="104" rx="52" fill="url(#headerRecess)"/>
+  <path d="M 234 109.5 L 880 109.5" stroke="#0A0704" stroke-opacity="0.72" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 234 213 L 880 213" stroke="#F8E4C8" stroke-opacity="0.20" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Concentric luminous ivory address pill (inset=26 -> rx=26) -->
+  <rect x="208" y="134" width="490" height="52" rx="26" fill="url(#pillGrad)"/>
+  <path d="M 234 135.5 L 672 135.5" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Three refined warm champagne-bronze window dots -->
+  <circle cx="766" cy="160" r="14.5" fill="#B99F82"/>
+  <circle cx="816" cy="160" r="14.5" fill="#957C63"/>
+  <circle cx="866" cy="160" r="14.5" fill="#745F4A"/>
+
+  <!-- Hero sculpted Cross (coaxial at cx=557; pure-vector layered deboss shadow) -->
+  <g transform="translate(0, 14)" opacity="0.22">
+    <path d="M 533 274 L 581 274 C 590 274 597 281 597 290 L 597 382 L 683 382 C 692 382 699 389 699 398 L 699 446 C 699 455 692 462 683 462 L 597 462 L 597 658 C 597 667 590 674 581 674 L 533 674 C 524 674 517 667 517 658 L 517 462 L 431 462 C 422 462 415 455 415 446 L 415 398 C 415 389 422 382 431 382 L 517 382 L 517 290 C 517 281 524 274 533 274 Z" fill="#100905"/>
+  </g>
+  <g transform="translate(0, 6)" opacity="0.36">
+    <path d="M 533 274 L 581 274 C 590 274 597 281 597 290 L 597 382 L 683 382 C 692 382 699 389 699 398 L 699 446 C 699 455 692 462 683 462 L 597 462 L 597 658 C 597 667 590 674 581 674 L 533 674 C 524 674 517 667 517 658 L 517 462 L 431 462 C 422 462 415 455 415 446 L 415 398 C 415 389 422 382 431 382 L 517 382 L 517 290 C 517 281 524 274 533 274 Z" fill="#140C07"/>
+  </g>
+  <path d="M 533 274 L 581 274 C 590 274 597 281 597 290 L 597 382 L 683 382 C 692 382 699 389 699 398 L 699 446 C 699 455 692 462 683 462 L 597 462 L 597 658 C 597 667 590 674 581 674 L 533 674 C 524 674 517 667 517 658 L 517 462 L 431 462 C 422 462 415 455 415 446 L 415 398 C 415 389 422 382 431 382 L 517 382 L 517 290 C 517 281 524 274 533 274 Z" fill="url(#crossLeftPlane)"/>
+  <path d="M 557 274 L 581 274 C 590 274 597 281 597 290 L 597 382 L 683 382 C 692 382 699 389 699 398 L 699 446 C 699 455 692 462 683 462 L 597 462 L 597 658 C 597 667 590 674 581 674 L 557 674 Z" fill="url(#crossRightPlane)" fill-opacity="0.54"/>
+  <path d="M 415 422 L 557 422 L 557 462 L 431 462 C 422 462 415 455 415 446 Z" fill="url(#crossBottomBevel)" fill-opacity="0.26"/>
+  <path d="M 533 276 L 581 276 M 431 384 L 517 384 M 597 384 L 683 384" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Bottom curved leather cradle (right edge aligned at x=932 with header bar) -->
+  <path d="M 190 730 L 916 730 C 926 730 932 737 932 746 C 932 754 926 760 916 762 C 880 770 844 798 844 834 C 844 870 880 898 916 906 C 926 908 932 914 932 922 C 932 931 926 938 916 938 L 190 938 C 122 938 80 892 80 834 C 80 776 122 730 190 730 Z" fill="url(#cradleGrad)"/>
+  <path d="M 190 730 L 916 730" stroke="#140D08" stroke-opacity="0.78" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Luminous curved parchment page fore-edge -->
+  <g clip-path="url(#pageTroughClip)">
+    <rect x="92" y="742" width="796" height="186" fill="url(#pageBlockGrad)"/>
+    <rect x="92" y="746" width="796" height="44" fill="url(#pageOverhang)"/>
+    <line x1="176" y1="804" x2="794" y2="804" stroke="#9A8B74" stroke-opacity="0.34" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="176" y1="834" x2="784" y2="834" stroke="#9A8B74" stroke-opacity="0.30" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="176" y1="864" x2="794" y2="864" stroke="#9A8B74" stroke-opacity="0.25" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="92" y="894" width="796" height="32" fill="url(#pageBottomCurve)"/>
+  </g>
+  <path d="M 190 939.5 L 912 939.5" stroke="#F8E4C8" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round"/>
+</svg>
