@@ -1615,7 +1615,7 @@ void main() {
     expect(find.text('Beginnings'), findsNothing);
     await tester.tap(find.widgetWithText(ShadButton, 'Default'));
     await tester.pumpAndSettle();
-    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Default'), findsNWidgets(2));
   });
 
   for (final size in [

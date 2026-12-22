@@ -5,15 +5,17 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../models/search_suggestion.dart';
 import '../state/shell_state.dart';
 import 'config/layout.dart';
+import 'sidebar/study_space_switcher.dart';
 import 'widgets/favourites_section.dart';
 import 'widgets/passage_row.dart';
 import 'widgets/suggestion_list.dart';
 
-/// The empty-tab start page (issues #27 & #34): wordmark header, monochrome
-/// bookmark pills for favourites (Option B), and a quiet grouped card for
-/// recent reading beneath the shared browser bar. Search lives in the bar's
-/// omnibox (`ReadingSearchField`) so there is one search input and one
-/// `Cmd/Ctrl+L` target across the whole shell.
+/// The empty-tab start page (issues #27 & #34): subtle serif study-space
+/// dropdown header, monochrome bookmark pills for favourites (Option B),
+/// and a quiet grouped card of shared [PassageRow] items for recent reading
+/// beneath the shared browser bar. Search lives in the bar's omnibox
+/// (`ReadingSearchField`) so there is one search input and one `Cmd/Ctrl+L`
+/// target across the whole shell.
 class NewTabView extends ConsumerWidget {
   const NewTabView({super.key, required this.compact});
   final bool compact;
@@ -34,9 +36,8 @@ class NewTabView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
-    final spaceName = ref.watch(
-      studySessionProvider.select((library) => library.space.name),
-    );
+    final session = ref.watch(studySessionProvider);
+    final notifier = ref.read(studySessionProvider.notifier);
     final hasFavourites = ref.watch(
       favouritesProvider.select((favs) => favs.isNotEmpty),
     );
@@ -60,7 +61,61 @@ class NewTabView extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _BrandHeader(compact: compact, spaceName: spaceName),
+                Align(
+                  alignment: compact ? Alignment.centerLeft : Alignment.center,
+                  child: StudySpaceSwitcher(
+                    compact: compact,
+                    spaces: session.spaces,
+                    selectedSpaceId: session.activeSpaceId,
+                    onSelected: notifier.selectSpace,
+                    onCreate: notifier.createSpace,
+                    onRename: notifier.renameSpace,
+                    onDelete: notifier.deleteSpace,
+                    triggerBuilder: (context, selected, toggle) => Tooltip(
+                      message: 'Change study space',
+                      waitDuration: const Duration(milliseconds: 500),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: toggle,
+                          borderRadius: BorderRadius.circular(8),
+                          hoverColor: p.accent,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    selected?.name ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Reading',
+                                      fontSize: compact ? 26 : 32,
+                                      letterSpacing: -0.8,
+                                      color: p.foreground,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.keyboard_arrow_down,
+                                  size: compact ? 18 : 20,
+                                  color: p.mutedForeground,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 SizedBox(height: compact ? 22 : 32),
                 if (hasFavourites) ...[
                   FavouritesSection(compact: compact),
@@ -122,54 +177,6 @@ class NewTabView extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader({required this.compact, required this.spaceName});
-
-  final bool compact;
-  final String spaceName;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = ShadTheme.of(context).colorScheme;
-    final wordmark = Text.rich(
-      TextSpan(
-        children: [
-          const TextSpan(text: 'bowser'),
-          TextSpan(
-            text: '.',
-            style: TextStyle(color: p.mutedForeground),
-          ),
-        ],
-      ),
-      textAlign: compact ? TextAlign.start : TextAlign.center,
-      style: TextStyle(
-        fontFamily: 'Reading',
-        fontSize: compact ? 26 : 32,
-        letterSpacing: -1.4,
-        color: p.foreground,
-      ),
-    );
-
-    if (compact) return wordmark;
-
-    return Column(
-      children: [
-        wordmark,
-        const SizedBox(height: 4),
-        Text(
-          '$spaceName · Quiet study',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Chrome',
-            fontSize: 12,
-            color: p.mutedForeground,
-          ),
-        ),
-      ],
     );
   }
 }

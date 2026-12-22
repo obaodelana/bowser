@@ -66,9 +66,10 @@ void main() {
     await tester.tap(find.widgetWithText(ShadButton, 'Create'));
     await tester.pumpAndSettle();
 
-    // The space exists, it is in view, and it starts empty.
+    // The space exists, it is in view (in both the sidebar switcher and the
+    // new-tab header dropdown), and it starts empty.
     expect(find.byType(ShadDialog), findsNothing);
-    expect(find.text('Sermon on the Mount'), findsOneWidget);
+    expect(find.text('Sermon on the Mount'), findsNWidgets(2));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(StudySidebar)),
     );
@@ -93,8 +94,8 @@ void main() {
     await tester.tap(find.widgetWithText(ShadButton, 'Create'));
     await tester.pumpAndSettle();
 
-    // The switcher names the space in view.
-    expect(find.text('Theology'), findsOneWidget);
+    // The switcher and new-tab header name the space in view.
+    expect(find.text('Theology'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -118,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ShadDialog), findsNothing);
-    expect(find.text('Plain name'), findsOneWidget);
+    expect(find.text('Plain name'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 

@@ -22,6 +22,7 @@ class StudySpaceSwitcher extends StatefulWidget {
     required this.onCreate,
     required this.onRename,
     required this.onDelete,
+    this.triggerBuilder,
   });
 
   final bool compact;
@@ -41,6 +42,15 @@ class StudySpaceSwitcher extends StatefulWidget {
 
   /// Deletes the space with the given id.
   final ValueChanged<String> onDelete;
+
+  /// Optional custom trigger widget (used on the new-tab page's serif header
+  /// dropdown); when null, renders the sidebar footer trigger.
+  final Widget Function(
+    BuildContext context,
+    StudySpace? selected,
+    VoidCallback toggle,
+  )?
+  triggerBuilder;
 
   @override
   State<StudySpaceSwitcher> createState() => _StudySpaceSwitcherState();
@@ -152,49 +162,58 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
           ],
         ),
       ),
-      child: Tooltip(
-        message: 'Switch study space',
-        waitDuration: const Duration(milliseconds: 500),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _popover.toggle,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: short ? 8 : 16,
-            ),
-            child: Row(
-              children: [
-                StudySpaceIcon(
-                  size: compact ? 16 : 18,
-                  color: p.mutedForeground,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      child: widget.triggerBuilder != null
+          ? widget.triggerBuilder!(context, selected, _popover.toggle)
+          : Tooltip(
+              message: 'Switch study space',
+              waitDuration: const Duration(milliseconds: 500),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _popover.toggle,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: short ? 8 : 16,
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        'Study space',
-                        style: TextStyle(fontSize: 9, color: p.mutedForeground),
+                      StudySpaceIcon(
+                        size: compact ? 16 : 18,
+                        color: p.mutedForeground,
                       ),
-                      const SizedBox(height: 7),
-                      Text(
-                        selected?.name ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: compact ? 10 : 11),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Study space',
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: p.mutedForeground,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              selected?.name ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: compact ? 10 : 11),
+                            ),
+                          ],
+                        ),
                       ),
+                      if (!compact)
+                        Icon(
+                          Icons.unfold_more,
+                          size: 13,
+                          color: p.mutedForeground,
+                        ),
                     ],
                   ),
                 ),
-                if (!compact)
-                  Icon(Icons.unfold_more, size: 13, color: p.mutedForeground),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 
