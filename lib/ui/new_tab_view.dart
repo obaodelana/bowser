@@ -6,6 +6,7 @@ import '../models/search_suggestion.dart';
 import '../state/shell_state.dart';
 import 'config/layout.dart';
 import 'widgets/favourites_section.dart';
+import 'widgets/passage_row.dart';
 import 'widgets/suggestion_list.dart';
 
 /// The empty-tab start page (issues #27 & #34): wordmark header, monochrome
@@ -41,7 +42,8 @@ class NewTabView extends ConsumerWidget {
     );
     final rows = ref.watch(searchSuggestionsProvider('')).unwrapPrevious();
     final suggestions = rows.value ?? const <SearchSuggestion>[];
-    final hasRecents = suggestions.any((s) => s.anchor != null);
+    final recents = suggestions.where((s) => s.anchor != null).toList();
+    final hasRecents = recents.isNotEmpty;
 
     return SizedBox.expand(
       child: SingleChildScrollView(
@@ -85,12 +87,23 @@ class NewTabView extends ConsumerWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: SuggestionList(
-                        suggestions: suggestions,
-                        highlight: -1,
-                        compact: compact,
-                        onSelect: (suggestion) => _open(ref, suggestion),
-                        onHover: (_) {},
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < recents.length; i++) ...[
+                            if (i > 0)
+                              Divider(height: 1, thickness: 1, color: p.border),
+                            PassageRow(
+                              title: recents[i].label,
+                              subtitle: recents[i].detail,
+                              bookId: recents[i].anchor!.location?.bookId,
+                              kind: recents[i].anchor!.kind,
+                              compact: compact,
+                              onPressed: () => _open(ref, recents[i]),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
