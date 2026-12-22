@@ -32,32 +32,34 @@ class NewTabView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rows = ref.watch(searchSuggestionsProvider('')).unwrapPrevious();
     final suggestions = rows.value ?? const <SearchSuggestion>[];
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        ReadingLayout.pageGutter(compact),
-        compact ? 24 : 56,
-        ReadingLayout.pageGutter(compact),
-        compact ? 32 : 48,
-      ),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SuggestionList(
-                suggestions: suggestions,
-                highlight: -1,
-                compact: compact,
-                onSelect: (suggestion) => _open(ref, suggestion),
-                onHover: (_) {},
-                emptyHint: rows.hasValue
-                    ? 'Try John 1:1   or   “in the beginning”'
-                    : null,
-              ),
-              FavouritesSection(compact: compact),
-            ],
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          ReadingLayout.pageGutter(compact),
+          compact ? 24 : 56,
+          ReadingLayout.pageGutter(compact),
+          compact ? 32 : 48,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SuggestionList(
+                  suggestions: suggestions,
+                  highlight: -1,
+                  compact: compact,
+                  onSelect: (suggestion) => _open(ref, suggestion),
+                  onHover: (_) {},
+                  emptyHint: rows.hasValue
+                      ? 'Try John 1:1   or   “in the beginning”'
+                      : null,
+                ),
+                FavouritesSection(compact: compact),
+              ],
+            ),
           ),
         ),
       ),
