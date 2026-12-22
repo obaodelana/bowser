@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
+import 'icons/book_icon.dart';
 
 /// The new-tab page's favourites section (issue #27, Option B): a quiet
 /// 2-column grid of monochrome bookmark pills, with 'View all' handing the
@@ -122,6 +123,12 @@ class _FavouritePill extends ConsumerWidget {
           ),
           child: Row(
             children: [
+              BookIcon(
+                bookId: favourite.location?.bookId,
+                kind: favourite.kind,
+                size: compact ? 15 : 16,
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   favourite.title,
