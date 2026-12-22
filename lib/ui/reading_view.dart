@@ -27,6 +27,7 @@ class ReadingView extends StatefulWidget {
     this.onNextChapter,
     this.isFavourite = false,
     this.onToggleFavourite,
+    this.onReferenceTap,
   });
   final TabPage page;
 
@@ -49,6 +50,9 @@ class ReadingView extends StatefulWidget {
   /// (commentary pages have no chapter to save).
   final VoidCallback? onToggleFavourite;
 
+  /// Opens a tapped cross-reference annotation or footnote link in a new tab.
+  final ValueChanged<String>? onReferenceTap;
+
   /// The anchor whose page this is: [Location.verse] is the position the
   /// view scrolls to once the page is laid out. Commentary pages ignore it.
   final Location? location;
@@ -68,6 +72,10 @@ class _ReadingViewState extends State<ReadingView> {
   /// so the map clears with every rebuilt page — stale GlobalKey reuse
   /// across different rows would be a tree corruption.
   final Map<int, GlobalKey> _rowKeys = {};
+
+  /// Inclusive last verse of each rendered paragraph block, keyed by its
+  /// first verse; folded blocks cover several verse rows.
+  final Map<int, int> _rowEnds = {};
 
   @override
   void initState() {
@@ -142,15 +150,9 @@ class _ReadingViewState extends State<ReadingView> {
     });
   }
 
-  /// The inclusive end verse of the row starting at [start]; spans render
-  /// one row covering several verses.
-  int _rowEnd(int start) {
-    int end = start;
-    for (final passage in widget.page.passages) {
-      if (passage.start == start) end = passage.end;
-    }
-    return end;
-  }
+  /// The inclusive end verse of the row starting at [start]; spans and
+  /// folded paragraph blocks render one row covering several verses.
+  int _rowEnd(int start) => _rowEnds[start] ?? start;
 
   final _scroll = ScrollController();
 
@@ -173,6 +175,10 @@ class _ReadingViewState extends State<ReadingView> {
     // reads like the dumb widget it was.
     final page = widget.page;
     final compact = widget.compact;
+    final blocks = groupScripturePassages(page.passages);
+    _rowEnds
+      ..clear()
+      ..addEntries(blocks.map((block) => MapEntry(block.start, block.end)));
     // Chapter chevrons float at the page's far corners (issue #12):
     // vertically centred on desktop, just above the bottom nav on
     // mobile (the shell's bottom bar sits below this area).
@@ -247,19 +253,16 @@ class _ReadingViewState extends State<ReadingView> {
                                 onToggleFavourite: widget.onToggleFavourite,
                               ),
                               const SizedBox(height: 40),
-                              for (final (index, passage)
-                                  in page.passages.indexed) ...[
-                                if (passage.heading case final heading?) ...[
+                              for (final (index, block) in blocks.indexed) ...[
+                                if (block.heading case final heading?) ...[
                                   if (index > 0) const SizedBox(height: 16),
                                   ReadingSectionHeading(heading),
                                 ],
                                 ScriptureParagraph(
-                                  key: _rowKey(passage.start),
-                                  text: passage.text,
-                                  verse: passage.start == passage.end
-                                      ? '${passage.start}'
-                                      : '${passage.start}–${passage.end}',
+                                  key: _rowKey(block.start),
+                                  passages: block.passages,
                                   compact: compact,
+                                  onReferenceTap: widget.onReferenceTap,
                                 ),
                               ],
                               const SizedBox(height: 28),

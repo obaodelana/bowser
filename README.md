@@ -26,18 +26,25 @@ flutter run -d chrome
   the panel's bottom stepping through the chapter — each step lands on
   the tab's own back/forward history. Double-tap verse tools are still
   deferred.
-- Real KJV, ASV and BSB text from published canonical sqlite files, and
-  explicitly illustrative commentary from the HTML mockups.
+- Real BAB (Berean Annotated Bible) text from its published canonical sqlite
+  file, and explicitly illustrative commentary from the HTML mockups. The BAB
+  is the only bundled translation for now; KJV, ASV and BSB return in a later
+  change once they carry red-letter text and paragraph breaks too. The BAB
+  carries section headings, inline annotations, footnotes and the words of
+  Jesus in red, encoded as inline markup in the verse text. Its verses fold
+  into continuous paragraphs and break only at BAB's paragraph and poetry-line
+  breaks, with attached footnotes gathered beneath the paragraph.
 - Full-text verse search: queries that do not match a reference complete against
   an on-device FTS5 index (prefix matching, bm25 ranking with a canonical
-  book/chapter/verse tiebreak, archaic-KJV normalization so `believeth` answers
-  `believe`, naive snippets), grouped under a 'Verses' heading; opening a hit
+  book/chapter/verse tiebreak, archaic-English normalization so `believeth`
+  answers `believe`, naive snippets), grouped under a 'Verses' heading; opening a hit
   navigates to the chapter seated at the verse. The reading view remembers each
   tab's scroll position, so switching tabs away and back keeps your place.
 - Fixture tab navigation, per-tab back/forward history in the toolbar
   (retracing searches, chapter steps and verse steps, greyed at the ends),
-  study-space switching, translation switching (KJV/ASV/BSB from the
-  reference-address selector), and a settings theme toggle.
+  study-space switching, translation switching (the reference-address selector
+  lists installed translations; BAB is the only one bundled for now), and a
+  settings theme toggle.
 - Study spaces are yours to make: the switcher at the foot of the sidebar
   lists them, names the one in view, and creates, renames and deletes them.
   A space is a world of its own — its tabs, its recents and its visit log
@@ -47,11 +54,13 @@ flutter run -d chrome
   (last chosen translation, theme) are persisted
   via Hive with tailored compaction strategies; reload restores your workspace.
 - Responsive full-viewport layout; no design-review controls or fake OS chrome.
-- At 700px and below, the sidebar is hidden. A toolbar panel button opens it
-  full-screen; selecting a tab/space, Close, Escape, or Back dismisses it. Desktop
-  has a collapsible 240px sidebar, toggled with the same always-visible toolbar
-  icon. Its collapsed state survives window resizing (not reload). Shortcut hints
-  remain desktop-only.
+- At 700px and below, or on short landscape viewports (under 480px tall), the
+  sidebar is hidden. On reading pages a rounded tab-count box before the
+  bottom bar's overflow menu (and the new-tab page's Tabs FAB) opens it as a
+  drawer-width overlay sheet; selecting a tab/space, Close, Escape, or Back
+  dismisses it. Desktop has a collapsible 240px sidebar, toggled with the
+  same always-visible toolbar icon. Its collapsed state survives window
+  resizing (not reload). Shortcut hints remain desktop-only.
 
 This is not a complete Bible reader. Passage lookup **is** wired: typing a book
 name or abbreviation (with optional chapter and verse) in the new-tab search

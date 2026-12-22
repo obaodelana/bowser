@@ -19,7 +19,7 @@ final class TranslationStore {
 
   /// The translation ids the bundled asset carries — the registry the
   /// selector offers before the library refines it.
-  static const bundled = ['kjv', 'asv', 'bsb'];
+  static const bundled = ['bab'];
 
   Directory? _dir;
 

@@ -3,6 +3,17 @@ abstract final class ReadingLayout {
   static const sidebarWidth = 240.0;
   static const rightPanelWidth = 340.0;
   static const readingMeasure = 650.0;
+
+  /// The study-panel sheet's width on compact viewports: a drawer-width
+  /// overlay, never full-screen, so the reading surface stays visible beside it.
+  static const sidebarOverlayMaxWidth = 320.0;
+  static double sidebarOverlayWidth(double viewportWidth) {
+    final proportional = viewportWidth * .85;
+    return proportional < sidebarOverlayMaxWidth
+        ? proportional
+        : sidebarOverlayMaxWidth;
+  }
+
   static double pageGutter(bool compact) => compact ? 20 : 48;
   static double toolbarHeight(bool compact) => compact ? 60 : 64;
 

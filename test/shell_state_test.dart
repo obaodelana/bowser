@@ -356,52 +356,111 @@ void main() {
     expect(container.read(themeSettingProvider), ThemeSetting.light);
   });
 
-  test(
-    'theme and translation choices persist through the prefs store',
-    () async {
-      final prefsStore = MemoryUserPrefsStore();
-      final overrides = [
-        ..._fakeDbOverride,
-        userPrefsStoreProvider.overrideWithValue(prefsStore),
-      ];
+  test('opening a reference from a link creates a new tab', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    session.openTab(_johnAnchor);
 
-      // Choices are written to the store as they are made.
-      final container = ProviderContainer.test(overrides: overrides);
-      addTearDown(container.dispose);
-      container.read(themeSettingProvider.notifier).cycle();
-      container.read(activeTranslationIdProvider.notifier).select('asv');
-      expect(
-        await prefsStore.load(),
-        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'asv'),
-      );
+    await session.openReference('<John 1:3>');
+    final space = container.read(activeSpaceProvider);
+    expect(space.tabs, hasLength(2));
+    expect(space.activeTab!.currentStudyTab.title, 'John 1 BAB');
+    expect(
+      space.activeTab!.currentStudyTab.location,
+      const Location(bookId: 'john', chapter: 1, verse: 3),
+    );
 
-      // A fresh session restores both choices — an unknown stored
-      // translation falls back to the bundled default instead.
-      await prefsStore.save(
-        const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'kjv'),
-      );
-      final restored = ProviderContainer.test(overrides: overrides);
-      addTearDown(restored.dispose);
-      // Reading first triggers the lazy build; the store load lands on a
-      // later microtask.
-      expect(restored.read(themeSettingProvider), ThemeSetting.light);
-      expect(restored.read(activeTranslationIdProvider), 'kjv');
-      await Future<void>.delayed(Duration.zero);
-      expect(restored.read(themeSettingProvider), ThemeSetting.dark);
-      expect(restored.read(activeTranslationIdProvider), 'kjv');
+    // A footnote link (without angle brackets) opens its own tab too.
+    await session.openReference('Revelation 7:17');
+    expect(container.read(activeSpaceProvider).tabs, hasLength(3));
+    expect(
+      container.read(activeTabProvider)!.currentStudyTab.title,
+      'Revelation 7 BAB',
+    );
+    expect(
+      container.read(activeTabProvider)!.currentStudyTab.resourceId,
+      'bab',
+    );
 
-      await prefsStore.save(const UserPrefs(translationId: 'nope'));
-      final fallback = ProviderContainer.test(overrides: overrides);
-      addTearDown(fallback.dispose);
-      expect(fallback.read(activeTranslationIdProvider), 'kjv');
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        fallback.read(activeTranslationIdProvider),
-        'kjv',
-        reason: 'an uninstalled stored id does not become the target',
-      );
-    },
-  );
+    // A compound reference whose parsed trailing number is not a verse
+    // falls back to the chapter's first verse.
+    await session.openReference('Isaiah 36 and 37');
+    expect(container.read(activeSpaceProvider).tabs, hasLength(4));
+    final compound = container.read(activeTabProvider)!.currentStudyTab;
+    expect(compound.title, 'Isaiah 36 BAB');
+    expect(compound.location?.verse, 1);
+  });
+
+  test('an unavailable translation anchor resolves in place', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    const stale = StudyTab(
+      title: 'John 1 KJV',
+      kind: StudyTabKind.bible,
+      resourceId: 'kjv',
+      location: Location(bookId: 'john', chapter: 1, verse: 3),
+    );
+    session.openTab(stale);
+    session.resolveUnavailableTranslation('bab');
+
+    final tab = container.read(activeSpaceProvider).activeTab!;
+    expect(tab.currentStudyTab.resourceId, 'bab');
+    expect(tab.currentStudyTab.title, 'John 1 BAB');
+    expect(tab.currentStudyTab.location, stale.location);
+    expect(
+      tab.history,
+      hasLength(1),
+      reason: 'the broken anchor is repaired, not added as a history step',
+    );
+    expect(tab.canBack, isFalse);
+  });
+
+  test('theme persists and translation restores only bundled ids', () async {
+    final prefsStore = MemoryUserPrefsStore();
+    final overrides = [
+      ..._fakeDbOverride,
+      userPrefsStoreProvider.overrideWithValue(prefsStore),
+    ];
+
+    // Choices are written to the store as they are made; BAB is the
+    // bundled default and the only offered translation for now.
+    final container = ProviderContainer.test(overrides: overrides);
+    addTearDown(container.dispose);
+    expect(container.read(activeTranslationIdProvider), 'bab');
+    container.read(themeSettingProvider.notifier).cycle();
+    expect(
+      await prefsStore.load(),
+      const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'bab'),
+    );
+
+    // A fresh session restores the theme; an uninstalled stored
+    // translation falls back to the bundled default instead.
+    await prefsStore.save(
+      const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'kjv'),
+    );
+    final restored = ProviderContainer.test(overrides: overrides);
+    addTearDown(restored.dispose);
+    // Reading first triggers the lazy build; the store load lands on a
+    // later microtask.
+    expect(restored.read(themeSettingProvider), ThemeSetting.light);
+    expect(restored.read(activeTranslationIdProvider), 'bab');
+    await Future<void>.delayed(Duration.zero);
+    expect(restored.read(themeSettingProvider), ThemeSetting.dark);
+    expect(restored.read(activeTranslationIdProvider), 'bab');
+
+    await prefsStore.save(const UserPrefs(translationId: 'nope'));
+    final fallback = ProviderContainer.test(overrides: overrides);
+    addTearDown(fallback.dispose);
+    expect(fallback.read(activeTranslationIdProvider), 'bab');
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      fallback.read(activeTranslationIdProvider),
+      'bab',
+      reason: 'an uninstalled stored id does not become the target',
+    );
+  });
 
   test('the search overlay choice overrides the active tab', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
@@ -561,23 +620,16 @@ void main() {
   );
 
   test(
-    'keyword verse hits dedupe by reference, preferring the chosen translation',
+    'keyword verse hits dedupe by reference for the bundled translation',
     () async {
       final container = ProviderContainer.test(overrides: _fakeDbOverride);
       addTearDown(container.dispose);
 
-      // The same verse hit in every install surfaces once — the user's
-      // current translation's row — not once per translation.
+      // The verse surfaces once, attributed to the bundled BAB.
       final rows = await container.read(verseHitsProvider('shepherd').future);
       expect(rows, hasLength(1));
-      expect(rows.single.anchor!.resourceId, 'kjv');
-      expect(rows.single.detail, startsWith('KJV ·'));
-
-      // Choosing another translation re-aims the deduped row at it.
-      container.read(activeTranslationIdProvider.notifier).select('asv');
-      final again = await container.read(verseHitsProvider('shepherd').future);
-      expect(again.single.anchor!.resourceId, 'asv');
-      expect(again.single.detail, startsWith('ASV ·'));
+      expect(rows.single.anchor!.resourceId, 'bab');
+      expect(rows.single.detail, startsWith('BAB ·'));
     },
   );
 
@@ -590,10 +642,10 @@ void main() {
     expect(rows.length, lessThanOrEqualTo(verseHitLimit));
     expect(
       rows.length,
-      17,
+      32,
       reason:
-          'with a per-source limit of 50 the corpus deduplicates to '
-          '17 distinct references (under the merged cap)',
+          'with one bundled translation the corpus deduplicates to '
+          '32 distinct references (under the merged cap)',
     );
     // One row per reference: no verse surfaces twice.
     final refs = rows

@@ -58,6 +58,11 @@ ShadColorScheme quietColorScheme(bool dark) {
         const Color(0xff78604c),
         const Color(0xffb59b84),
       ),
+      // Scripture markup accents: red-letter words of Jesus, brown
+      // annotations, and the muted blue of footnote cross-references.
+      'jesus': pick(const Color(0xffa3231f), const Color(0xffe58a84)),
+      'annotation': pick(const Color(0xff9a4a1c), const Color(0xffdfa06f)),
+      'crossref': pick(const Color(0xff2f6d99), const Color(0xff8ab8dd)),
     },
   );
 }
@@ -82,25 +87,42 @@ extension QuietScheme on ShadColorScheme {
   Color get genreEpistles => custom['genreEpistles']!;
   Color get genreApocalyptic => custom['genreApocalyptic']!;
   Color get genreDeuterocanon => custom['genreDeuterocanon']!;
+
+  /// The red-letter accent for the words of Jesus.
+  Color get jesusWords => custom['jesus']!;
+
+  /// The accent for inline annotations (names, Hebrew/Greek, alternates).
+  Color get annotation => custom['annotation']!;
+
+  /// The accent for footnote cross-reference links.
+  Color get crossref => custom['crossref']!;
 }
 
 /// The shadcn theme: the palette above, sized for the shell's chrome.
-ShadThemeData shadTheme(bool dark) => ShadThemeData(
-  brightness: dark ? Brightness.dark : Brightness.light,
-  colorScheme: quietColorScheme(dark),
-  radius: BorderRadius.circular(5),
-  textTheme: ShadTextTheme(family: 'Chrome'),
-  // Explicit foreground colour: an uncoloured option style rendered
-  // white-on-white in the light theme (issue #12 review).
-  optionTheme: ShadOptionTheme(
-    textStyle: TextStyle(
-      fontFamily: 'Chrome',
-      fontSize: 12,
-      color: quietColorScheme(dark).foreground,
+ShadThemeData shadTheme(bool dark) {
+  final scheme = quietColorScheme(dark);
+  return ShadThemeData(
+    brightness: dark ? Brightness.dark : Brightness.light,
+    colorScheme: scheme,
+    radius: BorderRadius.circular(5),
+    textTheme: ShadTextTheme(family: 'Chrome'),
+    optionTheme: ShadOptionTheme(
+      // ShadOption inherits its text style without recoloring it, so the
+      // option text must name the popover foreground explicitly.
+      textStyle: TextStyle(
+        fontFamily: 'Chrome',
+        fontSize: 12,
+        color: scheme.popoverForeground,
+      ),
+      selectedTextStyle: TextStyle(
+        fontFamily: 'Chrome',
+        fontSize: 12,
+        color: scheme.popoverForeground,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     ),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-  ),
-);
+  );
+}
 
 /// The Material side of the same palette. The shell still leans on Material
 /// scaffolding, so these pieces read from [quietColorScheme] rather than a

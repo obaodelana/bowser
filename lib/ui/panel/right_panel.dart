@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
+import '../../models/verse_markup.dart';
 import '../../state/shell_state.dart';
 import '../config/theme.dart';
+import '../reader/verse_markup_spans.dart';
 import '../widgets/quiet_icon_button.dart';
 import '../widgets/quiet_row_button.dart';
 import '../widgets/tab_title.dart';
@@ -298,17 +300,42 @@ class _VerseList extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  verse.text ?? 'Not carried in this translation.',
-                  style: TextStyle(
-                    fontFamily: verse.carried ? 'Reading' : 'Chrome',
-                    fontSize: compact ? 13 : 14,
-                    height: 1.7,
-                    fontStyle: verse.carried
-                        ? FontStyle.normal
-                        : FontStyle.italic,
-                    color: verse.carried ? p.foreground : p.mutedForeground,
-                  ),
+                Builder(
+                  builder: (context) {
+                    final base = TextStyle(
+                      fontFamily: verse.carried ? 'Reading' : 'Chrome',
+                      fontSize: compact ? 13 : 14,
+                      height: 1.7,
+                      fontStyle: verse.carried
+                          ? FontStyle.normal
+                          : FontStyle.italic,
+                      color: verse.carried ? p.foreground : p.mutedForeground,
+                    );
+                    final text = verse.text;
+                    if (text == null) {
+                      return Text(
+                        'Not carried in this translation.',
+                        style: base,
+                      );
+                    }
+                    // The panel shows just the verse text: footnotes and
+                    // their markers stay in the reading page, and links are
+                    // not interactive here.
+                    final runs = [
+                      for (final run in splitVerseMarkup(text).body)
+                        if (!run.marks.contains(VerseMark.superscript)) run,
+                    ];
+                    return Text.rich(
+                      TextSpan(
+                        style: base,
+                        children: verseMarkupRunSpans(
+                          runs: runs,
+                          base: base,
+                          scheme: p,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

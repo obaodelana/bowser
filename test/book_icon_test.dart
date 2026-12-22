@@ -142,6 +142,12 @@ void main() {
       resourceId: 'kjv',
       location: Location(bookId: 'john', chapter: 1, verse: 3),
     );
+    const markedAnchor = StudyTab(
+      title: 'John 3 BAB',
+      kind: StudyTabKind.bible,
+      resourceId: 'bab',
+      location: Location(bookId: 'john', chapter: 3, verse: 4),
+    );
 
     // A chapter-anchored tab shows the first passage of the chapter.
     expect(
@@ -153,7 +159,12 @@ void main() {
       await container.read(tabExcerptProvider(verseAnchor).future),
       'All things were made by him.',
     );
-    expect(store.calls, 2);
+    // BAB markup and attached notes are stripped from the sidebar excerpt.
+    expect(
+      await container.read(tabExcerptProvider(markedAnchor).future),
+      'For God {Theos} so loved.',
+    );
+    expect(store.calls, 3);
   });
 
   testWidgets('all 82 book icons render cleanly via flutter_svg', (
@@ -188,6 +199,13 @@ final class _CountingPageStore implements PageStore {
       passages: const [
         Passage(start: 1, end: 1, text: 'In the beginning was the Word.'),
         Passage(start: 3, end: 3, text: 'All things were made by him.'),
+        Passage(
+          start: 4,
+          end: 4,
+          text:
+              '<p/><J>For God </J><ann>{Theos}</ann><J> so loved.</J>'
+              '<sup>e</sup><br/><note>e Or only begotten.</note>',
+        ),
       ],
     );
   }

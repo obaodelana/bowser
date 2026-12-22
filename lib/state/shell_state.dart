@@ -24,6 +24,7 @@ import '../data/translations.dart';
 import '../models/bible_db.dart';
 import '../models/favourites.dart';
 import '../models/page_store.dart';
+import '../models/passage_query.dart';
 import '../models/search_index.dart';
 import '../models/search_history.dart';
 import '../models/search_suggestion.dart';
@@ -34,6 +35,7 @@ import '../models/study_space.dart';
 import '../models/tab.dart';
 import '../models/tab_page.dart';
 import '../models/user_prefs.dart';
+import '../models/verse_markup.dart';
 import '../models/verse_hit.dart';
 
 /// The persistence seam for user prefs (theme, last chosen translation).
@@ -238,6 +240,46 @@ class StudySession extends Notifier<StudyLibrary> {
     _navigate();
   }
 
+  /// Opens a scripture reference from a cross-reference annotation or
+  /// footnote link (`<Mat 19:4>`, `Genesis 5:32`) using the same passage
+  /// lookup as search: the suggester resolves the book/chapter/verse in the
+  /// active translation, then [openTab] opens or focuses its tab.
+  Future<void> openReference(String reference) async {
+    var cleaned = reference.trim();
+    if (cleaned.startsWith('<') && cleaned.endsWith('>')) {
+      cleaned = cleaned.substring(1, cleaned.length - 1).trim();
+    }
+    if (cleaned.isEmpty) return;
+    try {
+      final suggester = await ref.read(suggesterProvider.future);
+      StudyTab? anchorFrom(List<SearchSuggestion> rows) =>
+          rows.where((row) => row.anchor != null).firstOrNull?.anchor;
+      var anchor = anchorFrom(await suggester.suggest(cleaned));
+      if (anchor == null) {
+        // Retry the normalized reference with its beginning verse when one
+        // is present, otherwise verse 1. Compound references can parse a
+        // trailing chapter as a verse ('Isaiah 36 and 37'); if that verse
+        // is not carried, fall back to the chapter's first verse.
+        final query = PassageQuery.parse(cleaned);
+        if (query.bookText.isNotEmpty && query.chapter != null) {
+          final beginningVerse = query.verse ?? 1;
+          anchor = anchorFrom(
+            await suggester.suggest(
+              '${query.bookText} ${query.chapter}:$beginningVerse',
+            ),
+          );
+          anchor ??= anchorFrom(
+            await suggester.suggest('${query.bookText} ${query.chapter}'),
+          );
+        }
+      }
+      if (anchor == null) return;
+      openTab(anchor);
+    } catch (_) {
+      // A malformed or unavailable reference is a no-op, never a crash.
+    }
+  }
+
   /// Changes which space is shown; unknown ids are ignored.
   void selectSpace(String spaceId) {
     if (!state.spaces.any((space) => space.uuid == spaceId)) return;
@@ -366,6 +408,34 @@ class StudySession extends Notifier<StudyLibrary> {
     }
     tab.push(reanchored);
     _navigate();
+  }
+
+  /// Replaces the active bible tab's current anchor with the same location
+  /// in [resourceId] when the anchor names a translation that is no longer
+  /// installed (for example a persisted tab from before that translation was
+  /// dropped). Unlike [switchTranslation] this is an in-place repair: an
+  /// unavailable anchor is not kept as a broken back/forward history step.
+  void resolveUnavailableTranslation(String resourceId) {
+    final tab = state.space.activeTab;
+    final anchor = tab?.currentStudyTab;
+    if (tab == null ||
+        anchor == null ||
+        anchor.kind != StudyTabKind.bible ||
+        anchor.resourceId == resourceId) {
+      return;
+    }
+    final oldSuffix = ' ${anchor.resourceId.toUpperCase()}';
+    final title = anchor.title.endsWith(oldSuffix)
+        ? '${anchor.title.substring(0, anchor.title.length - oldSuffix.length)} '
+              '${resourceId.toUpperCase()}'
+        : '${anchor.title} ${resourceId.toUpperCase()}';
+    tab.history[tab.historyIndex] = StudyTab(
+      title: title,
+      kind: anchor.kind,
+      resourceId: resourceId,
+      location: anchor.location,
+    );
+    _notify();
   }
 
   /// Navigates the active bible tab to an explicit reference — the address
@@ -1220,35 +1290,32 @@ final verseHitsProvider = FutureProvider.autoDispose
           // An unsearchable translation contributes nothing — never a crash.
         }
       }
-      final merged = <VerseHit>[];
-      for (var cursor = 0; merged.length < verseHitLimit; cursor++) {
-        var progressed = false;
-        for (final hits in perSource) {
-          if (cursor < hits.length) {
-            merged.add(hits[cursor]);
-            progressed = true;
-            if (merged.length >= verseHitLimit) break;
-          }
-        }
-        if (!progressed) break;
-      }
-      // Deduplicate by reference: the same verse surfaces once, in the
-      // user's current translation when it has a hit there, otherwise in
-      // the translation whose hit came first. Merged order is kept — the
-      // preferred reading only replaces the row that represents it.
+      // Deduplicate by reference while merging: the same verse surfaces
+      // once, in the user's current translation when it has a hit there,
+      // otherwise in the translation whose hit came first. Merged order is
+      // kept — the preferred reading only replaces the row that represents
+      // it — and duplicates never consume the top-20 budget.
       final preferred = ref.watch(activeTranslationIdProvider);
       final chosen = <(String, int, int), VerseHit>{};
       final order = <(String, int, int)>[];
-      for (final hit in merged) {
-        final key = (hit.bookId, hit.chapter, hit.verseStart);
-        final existing = chosen[key];
-        if (existing == null) {
-          chosen[key] = hit;
-          order.add(key);
-        } else if (hit.sourceId == preferred &&
-            existing.sourceId != preferred) {
-          chosen[key] = hit;
+      for (var cursor = 0; chosen.length < verseHitLimit; cursor++) {
+        var progressed = false;
+        for (final hits in perSource) {
+          if (cursor >= hits.length) continue;
+          progressed = true;
+          final hit = hits[cursor];
+          final key = (hit.bookId, hit.chapter, hit.verseStart);
+          final existing = chosen[key];
+          if (existing == null) {
+            chosen[key] = hit;
+            order.add(key);
+          } else if (hit.sourceId == preferred &&
+              existing.sourceId != preferred) {
+            chosen[key] = hit;
+          }
+          if (chosen.length >= verseHitLimit) break;
         }
+        if (!progressed) break;
       }
       final rows = <SearchSuggestion>[];
       for (final key in order) {
@@ -1275,7 +1342,7 @@ final verseHitsProvider = FutureProvider.autoDispose
               detail: passage == null
                   ? resourceId.toUpperCase()
                   : '${resourceId.toUpperCase()} · '
-                        '${verseSnippet(passage.text, tokens)}',
+                        '${verseSnippet(plainVerseText(passage.text), tokens)}',
               anchor: StudyTab(
                 title:
                     '${book.name} $chapter '
@@ -1508,7 +1575,7 @@ final tabExcerptProvider = FutureProvider.autoDispose.family<String?, StudyTab>(
             .where((p) => p.start <= verse && verse <= p.end)
             .firstOrNull ??
         page.passages.first;
-    final text = passage.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final text = plainVerseText(passage.text);
     return text.isEmpty ? null : text;
   },
 );

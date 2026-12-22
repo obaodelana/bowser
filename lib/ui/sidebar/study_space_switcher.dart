@@ -104,6 +104,7 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
     final compact = widget.compact;
+    final short = MediaQuery.sizeOf(context).height < 480;
     final selected = _selected;
     return ShadPopover(
       controller: _popover,
@@ -158,7 +159,10 @@ class _StudySpaceSwitcherState extends State<StudySpaceSwitcher> {
           behavior: HitTestBehavior.opaque,
           onTap: _popover.toggle,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: short ? 8 : 16,
+            ),
             child: Row(
               children: [
                 StudySpaceIcon(

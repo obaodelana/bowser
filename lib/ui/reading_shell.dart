@@ -106,7 +106,11 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final compact = constraints.maxWidth <= 700;
+      // Narrow viewports and short landscape phones use the compact shell:
+      // a three-column desktop row on a handset-length viewport leaves the
+      // reading column too narrow for the chapter controls.
+      final compact =
+          constraints.maxWidth <= 700 || constraints.maxHeight < 480;
       // The panel belongs to a tab: the active tab's own request (or the
       // new-tab view's) decides both whether the panel is up and what it
       // shows, so switching tabs swaps panel states. The verse panel
@@ -127,6 +131,25 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
               verseAnchor?.location != null
           ? verseAnchor
           : null;
+      // An open tab restored from older storage may still name a translation
+      // that is no longer bundled. Resolve it to an available one instead of
+      // letting the page fail to load behind a disabled selector.
+      final installed = ref.watch(installedTranslationsProvider);
+      if (verseAnchor != null &&
+          verseAnchor.kind == StudyTabKind.bible &&
+          installed.isNotEmpty &&
+          !installed.contains(verseAnchor.resourceId)) {
+        final preferred = ref.read(activeTranslationIdProvider);
+        final target = installed.contains(preferred)
+            ? preferred
+            : installed.first;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ref
+              .read(studySessionProvider.notifier)
+              .resolveUnavailableTranslation(target);
+        });
+      }
       if (!compact && _panelOpen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _closePanel();
@@ -136,6 +159,11 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       // desktop/narrow keep it at the top, and the new-tab page keeps the
       // top bar until Phase 7 removes it there.
       final hasActiveTab = ref.watch(activeTabProvider) != null;
+      // Phones and short landscapes get a drawer-width overlay sheet rather
+      // than stretching the sidebar across a whole handset-width screen.
+      final studyPanelWidth = ReadingLayout.sidebarOverlayWidth(
+        constraints.maxWidth,
+      );
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
@@ -155,7 +183,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                         sidebarVisible: !compact && _desktopSidebarVisible,
                         onToggleSidebar: () {
                           if (compact) {
-                            _openPanel(constraints.maxWidth);
+                            _openPanel(studyPanelWidth);
                           } else {
                             setState(
                               () => _desktopSidebarVisible =
@@ -218,7 +246,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                                     !compact && _desktopSidebarVisible,
                                 onToggleTabs: () {
                                   if (compact) {
-                                    _openPanel(constraints.maxWidth);
+                                    _openPanel(studyPanelWidth);
                                   } else {
                                     setState(
                                       () => _desktopSidebarVisible =
@@ -237,8 +265,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                           bottom: MediaQuery.viewInsetsOf(context).bottom,
                         ),
                         child: MobileBrowserBar(
-                          onToggleSidebar: () =>
-                              _openPanel(constraints.maxWidth),
+                          onToggleSidebar: () => _openPanel(studyPanelWidth),
                         ),
                       ),
                   ],
@@ -443,6 +470,9 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
         onToggleFavourite: isBibleChapter
             ? () => ref.read(favouritesProvider.notifier).toggle(anchor)
             : null,
+        onReferenceTap: (reference) => unawaited(
+          ref.read(studySessionProvider.notifier).openReference(reference),
+        ),
       ),
     );
   }

@@ -10,11 +10,11 @@ import 'bar_control_container.dart';
 import 'reading_search_field.dart';
 
 /// The mobile bottom bar (issue #12, ≤700px reading pages): one row —
-/// reference chip, filling search, overflow drop-up. Secondary controls
-/// collapse into the drop-up with **Tabs last** (closest to the thumb
-/// when the menu opens upward). The reference chip opens the picker
-/// sheet (translation/book/chapter) as a card floating above the bar;
-/// there is deliberately no Right-panel control on mobile.
+/// reference chip, filling search, tab-count button, overflow drop-up.
+/// Secondary controls collapse into the drop-up (Back/Forward/Theme). The
+/// reference chip opens the picker sheet (translation/book/chapter) as a
+/// card floating above the bar; there is deliberately no Right-panel control
+/// on mobile, and the rounded tab-count box opens the study-panel overlay.
 ///
 /// The bar sits in the shell's column (not floating), so the reading
 /// area above it keeps its height and the chevrons anchored to its
@@ -70,6 +70,9 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
     final chipLabel = anchor == null
         ? 'New tab'
         : chapterTitleOf(anchor.title, anchor.resourceId);
+    final tabCount = ref.watch(
+      studySessionProvider.select((library) => library.space.tabs.length),
+    );
     final session = ref.read(studySessionProvider.notifier);
     final canBack =
         anchor != null &&
@@ -244,7 +247,38 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
                   const Expanded(
                     child: ReadingSearchField(compact: true, opensAbove: true),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: 'Open study panel',
+                    waitDuration: const Duration(milliseconds: 500),
+                    child: BarControlContainer(
+                      child: SizedBox(
+                        width: 38,
+                        child: ShadButton.ghost(
+                          onPressed: widget.onToggleSidebar,
+                          height: barControlHeight - 2,
+                          padding: EdgeInsets.zero,
+                          foregroundColor: p.foreground,
+                          decoration: const ShadDecoration(
+                            border: ShadBorder.none,
+                            focusedBorder: ShadBorder.none,
+                            secondaryBorder: ShadBorder.none,
+                            secondaryFocusedBorder: ShadBorder.none,
+                          ),
+                          child: Center(
+                            child: Text(
+                              '$tabCount',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   ShadPopover(
                     controller: _menuPopover,
                     padding: EdgeInsets.zero,
@@ -280,12 +314,6 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
                             'Theme',
                             () =>
                                 ref.read(themeSettingProvider.notifier).cycle(),
-                          ),
-                          // Tabs last: closest to the thumb in the upward menu.
-                          menuRow(
-                            Icons.view_sidebar_outlined,
-                            'Tabs',
-                            widget.onToggleSidebar,
                           ),
                         ],
                       ),

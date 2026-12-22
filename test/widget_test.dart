@@ -1,8 +1,16 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/models/bible_db.dart';
+import 'package:bowser/models/page_store.dart';
+import 'package:bowser/models/passage.dart';
+import 'package:bowser/models/study_library.dart';
+import 'package:bowser/models/study_space.dart';
+import 'package:bowser/models/tab.dart';
+import 'package:bowser/models/tab_page.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/config/layout.dart';
+import 'package:bowser/ui/config/theme.dart';
 import 'package:bowser/ui/panel/right_panel.dart';
 import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
@@ -14,7 +22,8 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/suggestion_list.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,17 +67,10 @@ Future<void> _searchAndOpen(WidgetTester tester, String query) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens the mobile study panel: via the top bar's 'Open study panel'
-/// button when present (new-tab page), otherwise via the bottom bar's
-/// drop-up 'Tabs' row (reading pages, Phase 6).
+/// Opens the mobile study panel via the top-left sidebar button on reading
+/// pages or the new-tab page's Tabs FAB.
 Future<void> _openMobileTabs(WidgetTester tester) async {
-  if (find.byTooltip('Open study panel').evaluate().isNotEmpty) {
-    await tester.tap(find.byTooltip('Open study panel'));
-  } else {
-    await tester.tap(find.byTooltip('More controls'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tabs'));
-  }
+  await tester.tap(find.byTooltip('Open study panel'));
   await tester.pumpAndSettle();
 }
 
@@ -116,7 +118,10 @@ void main() {
     await tester.pumpAndSettle();
     await _openMobileTabs(tester);
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(ShadSheet)).width, 390);
+    expect(
+      tester.getSize(find.byType(StudySidebar)).width,
+      ReadingLayout.sidebarOverlayWidth(390),
+    );
     await tester.tap(find.byTooltip('Close study panel'));
     await tester.pumpAndSettle();
 
@@ -130,32 +135,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'desktop hints and dropdown appear without covering the selector',
-    (tester) async {
-      _desktop(tester);
-      await tester.pumpWidget(_scope());
-      await tester.pumpAndSettle();
-      // The New tab shortcut hint and the search field's enter hint.
-      expect(
-        find.byType(ShortcutHint),
-        findsNWidgets(2),
-      ); // sidebar ⌘T + inline ↵ (bar ⌘L is hidden on the new-tab page)
-      // The selector rides on the reference address, so a page must be open.
-      await _searchAndOpen(tester, 'john 1');
-      final selector = find
-          .byType(ShadSelect<String>)
-          .first; // translation segment
-      final selectorBottom = tester.getBottomLeft(selector).dy;
-      await tester.tap(selector);
-      await tester.pumpAndSettle();
-      final menuItem = find.widgetWithText(ShadOption<String>, 'KJV');
-      expect(tester.getTopLeft(menuItem).dy, greaterThan(selectorBottom));
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('desktop hints show and the single-translation selector opens', (
+    tester,
+  ) async {
+    _desktop(tester);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    // The New tab shortcut hint and the search field's enter hint.
+    expect(
+      find.byType(ShortcutHint),
+      findsNWidgets(2),
+    ); // sidebar ⌘T + inline ↵ (bar ⌘L is hidden on the new-tab page)
+    // The selector rides on the reference address, so a page must be open.
+    await _searchAndOpen(tester, 'john 1');
+    final selector = find.byType(ShadSelect<String>).first;
+    expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadOption<String>), findsOneWidget);
+    expect(find.widgetWithText(ShadOption<String>, 'BAB'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets('the translation selector lists installs and switches', (
+  testWidgets('the translation selector offers only the bundled BAB', (
     tester,
   ) async {
     _desktop(tester);
@@ -163,42 +165,29 @@ void main() {
     await tester.pumpAndSettle();
     await _searchAndOpen(tester, 'john 1');
 
-    final selector = find
-        .byType(ShadSelect<String>)
-        .first; // translation segment
+    // BAB is the only bundled translation, but the selector remains usable:
+    // opening it offers that single option rather than greying out.
+    expect(
+      find.descendant(
+        of: find.byType(TranslationControl),
+        matching: find.text('BAB'),
+      ),
+      findsOneWidget,
+    );
+    final selector = find.byType(ShadSelect<String>).first;
+    expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
     await tester.tap(selector);
     await tester.pumpAndSettle();
-    // Every installed translation is offered, the current one checked.
-    expect(find.widgetWithText(ShadOption<String>, 'KJV'), findsOneWidget);
-    expect(find.widgetWithText(ShadOption<String>, 'ASV'), findsOneWidget);
-    expect(find.widgetWithText(ShadOption<String>, 'BSB'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.widgetWithText(ShadOption<String>, 'KJV'),
-        matching: find.byIcon(Icons.check),
-      ),
-      findsOneWidget,
-    );
-
-    // Switching reads the page back through the tab's new translation: the
-    // attribution line moves from KJV to ASV.
-    await tester.tap(find.widgetWithText(ShadOption<String>, 'ASV'));
+    expect(find.widgetWithText(ShadOption<String>, 'BAB'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ShadOption<String>, 'BAB'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(ReadingView),
-        matching: find.text('American Standard Version'),
+        matching: find.text('Berean Annotated Bible (BAB)'),
       ),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: find.byType(ReadingView),
-        matching: find.text('King James Version'),
-      ),
-      findsNothing,
-    );
-    // The verse text stays mounted — the page was re-resolved in place.
     expect(
       find.descendant(
         of: find.byType(ReadingView),
@@ -206,6 +195,68 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a persisted tab in a dropped translation resolves to BAB', (
+    tester,
+  ) async {
+    _desktop(tester);
+    final legacyTab = Tab(
+      uuid: 'sample-0',
+      history: const [
+        StudyTab(
+          title: 'John 1 KJV',
+          kind: StudyTabKind.bible,
+          resourceId: 'kjv',
+          location: Location(bookId: 'john', chapter: 1),
+        ),
+      ],
+    );
+    final library = StudyLibrary(
+      activeSpaceId: 'space-legacy',
+      spaces: [
+        StudySpace(
+          uuid: 'space-legacy',
+          name: 'Default',
+          tabs: [legacyTab],
+          activeTabId: legacyTab.uuid,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          bibleDbForProvider.overrideWith(
+            (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+          ),
+          searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+          studyLibraryProvider.overrideWithValue(library),
+        ],
+        child: const BowserApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The unavailable anchor is re-anchored in place and loads immediately.
+    expect(find.text('John 1 BAB'), findsWidgets);
+    expect(find.text('John 1 KJV'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.text('Berean Annotated Bible (BAB)'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ReadingView),
+        matching: find.textContaining('was with God'),
+      ),
+      findsOneWidget,
+    );
+    final selector = find.byType(ShadSelect<String>).first;
+    expect(tester.widget<ShadSelect<String>>(selector).enabled, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -268,13 +319,13 @@ void main() {
     await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
     await tester.pumpAndSettle();
     // Staged only: still on John 1, chapter menu now open.
-    expect(find.text('John 1 KJV'), findsWidgets);
+    expect(find.text('John 1 BAB'), findsWidgets);
     expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
     await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
     await tester.pumpAndSettle();
-    expect(find.text('Genesis 2 KJV'), findsWidgets);
+    expect(find.text('Genesis 2 BAB'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -292,7 +343,7 @@ void main() {
     await tester.tap(find.text('John 1').first);
     await tester.pumpAndSettle();
     expect(find.byType(AddressPill), findsOneWidget);
-    expect(find.text('KJV'), findsWidgets);
+    expect(find.text('BAB'), findsWidgets);
 
     // Selecting a book inside the narrow reference popover keeps the outer
     // popover open and opens the chapter selector (issue #16 review).
@@ -310,7 +361,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
     await tester.pumpAndSettle();
-    expect(find.text('Genesis 2 KJV'), findsWidgets);
+    expect(find.text('Genesis 2 BAB'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -335,11 +386,14 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(ReadingView),
-        matching: find.text('King James Version'),
+        matching: find.text('Berean Annotated Bible (BAB)'),
       ),
       findsOneWidget,
     );
-    expect(find.text('Public domain'), findsOneWidget);
+    expect(
+      find.text('Public domain (dedicated by AnnotatedBible.com)'),
+      findsOneWidget,
+    );
     // Chapter controls and the favourite heart sit on the search row.
     expect(find.byTooltip('Previous chapter'), findsOneWidget);
     expect(find.byTooltip('Next chapter'), findsOneWidget);
@@ -356,7 +410,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('John 1 KJV').first);
+    await tester.tap(find.text('John 1 BAB').first);
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -451,11 +505,11 @@ void main() {
     await _searchAndOpen(tester, 'genesis 1');
     await _openMobileTabs(tester);
     await tester.pumpAndSettle();
-    expect(find.text('John 1 KJV'), findsOneWidget);
+    expect(find.text('John 1 BAB'), findsOneWidget);
     // Sidebar row + the page header behind the drawer carry the full title;
     // the toolbar names the chapter alone — the id already shows in the
     // selector beside it.
-    expect(find.text('Genesis 1 KJV'), findsNWidgets(2));
+    expect(find.text('Genesis 1 BAB'), findsNWidgets(2));
     expect(
       find.text('Genesis 1'),
       findsOneWidget,
@@ -522,10 +576,10 @@ void main() {
     // The search landed in history at chapter granularity — and a
     // successful reference clears the stored query, so returning to the
     // new-tab page shows a fresh field with the recents: the sidebar tab
-    // carries the translation ('Genesis 2 KJV'), the recents row names
+    // carries the translation ('Genesis 2 BAB'), the recents row names
     // the chapter alone.
     await _tapNewTab(tester);
-    expect(find.text('Genesis 2 KJV'), findsOneWidget);
+    expect(find.text('Genesis 2 BAB'), findsOneWidget);
     expect(find.text('Genesis 2'), findsOneWidget);
 
     // A verse-level repeat folds into the same chapter entry.
@@ -543,7 +597,7 @@ void main() {
     expect(find.text('Genesis 2:3'), findsNothing);
     expect(find.byType(RightPanel), findsNothing);
     // Returning to the tab brings its verse panel back.
-    await tester.tap(find.text('Genesis 2 KJV').first);
+    await tester.tap(find.text('Genesis 2 BAB').first);
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -554,7 +608,7 @@ void main() {
     );
     await _tapNewTab(tester);
     // The recents show once the (cleared) field is empty.
-    expect(find.text('Genesis 2 KJV'), findsOneWidget);
+    expect(find.text('Genesis 2 BAB'), findsOneWidget);
     expect(find.text('Genesis 2'), findsOneWidget);
     expect(find.text('2 searches'), findsOneWidget);
   });
@@ -601,15 +655,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: find.byType(RightPanel), matching: find.text('KJV')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: find.byType(RightPanel), matching: find.text('ASV')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: find.byType(RightPanel), matching: find.text('BSB')),
+      find.descendant(of: find.byType(RightPanel), matching: find.text('BAB')),
       findsOneWidget,
     );
     expect(
@@ -617,8 +663,8 @@ void main() {
         of: find.byType(RightPanel),
         matching: find.textContaining('All things were made by him'),
       ),
-      findsNWidgets(3),
-      reason: 'every installed translation answers the verse',
+      findsOneWidget,
+      reason: 'the bundled BAB answers the verse',
     );
     // The panel closes quietly when asked — via the toolbar's toggle, now
     // that the panel carries no close control of its own.
@@ -734,7 +780,7 @@ void main() {
     expect(arrow('Next chapter').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 22 BAB'), findsNWidgets(2));
     expect(
       find.descendant(
         of: find.byType(ReadingView),
@@ -758,7 +804,7 @@ void main() {
     await _searchAndOpen(tester, 'john 1');
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Luke 24 KJV'), findsNWidgets(2));
+    expect(find.text('Luke 24 BAB'), findsNWidgets(2));
 
     // Greyed extremes: Genesis 1 has nothing before it, and the last
     // chapter of the last book (Revelation 22) has nothing after it.
@@ -771,7 +817,7 @@ void main() {
     await _searchAndOpen(tester, 'rev 22');
     await tester.tap(find.byTooltip('Previous chapter')); // Rev 21: walk back
     await tester.pumpAndSettle();
-    expect(find.text('Revelation 21 KJV'), findsNWidgets(2));
+    expect(find.text('Revelation 21 BAB'), findsNWidgets(2));
     await tester.tap(find.byTooltip('Next chapter'));
     await tester.pumpAndSettle();
     expect(arrow('Next chapter').onPressed, isNull);
@@ -805,14 +851,14 @@ void main() {
     expect(find.text('Favourites'), findsOneWidget);
     // The sidebar tab and the favourites row carry the translation id;
     // the recents row names the chapter alone.
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
     expect(find.text('Psalms 23'), findsOneWidget);
     // The favourites row names the translation by its id, like every
     // other row — the full name is the reading page's attribution line.
     expect(
       find.descendant(
         of: find.byType(FavouritesSection),
-        matching: find.text('KJV'),
+        matching: find.text('BAB'),
       ),
       findsOneWidget,
     );
@@ -820,7 +866,7 @@ void main() {
     final paragraph = tester.renderObject<RenderParagraph>(
       find.descendant(
         of: find.byType(FavouritesSection),
-        matching: find.text('KJV'),
+        matching: find.text('BAB'),
       ),
     );
     expect(paragraph.textAlign, TextAlign.start);
@@ -832,13 +878,13 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RightPanel),
-        matching: find.text('Psalms 23 KJV'),
+        matching: find.text('Psalms 23 BAB'),
       ),
       findsOneWidget,
     );
     // The panel row names the translation by its id too.
     expect(
-      find.descendant(of: find.byType(RightPanel), matching: find.text('KJV')),
+      find.descendant(of: find.byType(RightPanel), matching: find.text('BAB')),
       findsOneWidget,
     );
 
@@ -888,12 +934,12 @@ void main() {
 
     // Switching tabs swaps panel states: John 1 carries none, so its
     // panel is closed there...
-    await tester.tap(find.text('John 1 KJV').first);
+    await tester.tap(find.text('John 1 BAB').first);
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsNothing);
 
     // ...and Psalms 23 still carries the panel it opened.
-    await tester.tap(find.text('Psalms 23 KJV').first);
+    await tester.tap(find.text('Psalms 23 BAB').first);
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsOneWidget);
 
@@ -902,7 +948,7 @@ void main() {
     await tester.tap(find.byTooltip('Close panel'));
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsNothing);
-    await tester.tap(find.text('John 1 KJV').first);
+    await tester.tap(find.text('John 1 BAB').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open panel'));
     await tester.pumpAndSettle();
@@ -916,7 +962,7 @@ void main() {
     );
     // Closing retains the last request: reopening Psalms 23's panel
     // restores the verse parallels rather than starting over.
-    await tester.tap(find.text('Psalms 23 KJV').first);
+    await tester.tap(find.text('Psalms 23 BAB').first);
     await tester.pumpAndSettle();
     expect(find.byType(RightPanel), findsNothing);
     await tester.tap(find.byTooltip('Open panel'));
@@ -1008,10 +1054,10 @@ void main() {
     // Left/right step chapters again.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(find.text('John 2 KJV'), findsWidgets);
+    expect(find.text('John 2 BAB'), findsWidgets);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
-    expect(find.text('John 1 KJV'), findsWidgets);
+    expect(find.text('John 1 BAB'), findsWidgets);
 
     // Up/down step verses within the chapter again.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -1106,7 +1152,7 @@ void main() {
     // is not.
     await tester.tap(find.byTooltip('Previous chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 22 BAB'), findsNWidgets(2));
     expect(arrow('Back').onPressed, isNotNull);
     expect(arrow('Forward').onPressed, isNull);
 
@@ -1124,7 +1170,7 @@ void main() {
     expect(arrow('Forward').onPressed, isNotNull);
     await tester.tap(find.byTooltip('Forward'));
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 22 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 22 BAB'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -1149,7 +1195,7 @@ void main() {
     );
 
     // The bar field never inherits the stored query: it starts blank.
-    await tester.tap(find.text('Psalms 23 KJV').first);
+    await tester.tap(find.text('Psalms 23 BAB').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Go to a passage or search your books').last);
     await tester.pumpAndSettle();
@@ -1303,7 +1349,7 @@ void main() {
     // Submitting opens the verse's chapter seated at the verse.
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
     expect(
       find.descendant(
         of: find.byType(ReadingView),
@@ -1364,7 +1410,7 @@ void main() {
       // Immediate Enter without waiting for the debounce timer:
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
     },
   );
 
@@ -1377,7 +1423,7 @@ void main() {
 
       // Open John 1 tab.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(2));
+      expect(find.text('John 1 BAB'), findsNWidgets(2));
 
       // Press Cmd+T to open a new tab.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
@@ -1391,7 +1437,7 @@ void main() {
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(2));
+      expect(find.text('John 1 BAB'), findsNWidgets(2));
 
       // Press Ctrl+T to open a new tab.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1403,7 +1449,7 @@ void main() {
 
       // Open John 1 again.
       await _searchAndOpen(tester, 'john 1');
-      expect(find.text('John 1 KJV'), findsNWidgets(2));
+      expect(find.text('John 1 BAB'), findsNWidgets(2));
 
       // Press Cmd+L to focus the browser-bar search: it pre-fills the
       // current reference on the reading page — no redirect.
@@ -1456,13 +1502,13 @@ void main() {
     await _searchAndOpen(tester, 'john 1');
     await _tapNewTab(tester);
     await _searchAndOpen(tester, 'psalm 23');
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
     // Ctrl+Tab walks in opening order and wraps: Psalms 23 → John 1.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    expect(find.text('John 1 KJV'), findsNWidgets(2));
+    expect(find.text('John 1 BAB'), findsNWidgets(2));
 
     // Still holding Ctrl, Shift+Tab walks back.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
@@ -1470,15 +1516,15 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
     // Cmd+W closes the active tab, focusing its left neighbor.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNothing);
-    expect(find.text('John 1 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNothing);
+    expect(find.text('John 1 BAB'), findsNWidgets(2));
 
     // Ctrl+W closes the last tab, returning to the new-tab page; with no
     // tab left the shortcut falls through (the browser's to handle).
@@ -1486,7 +1532,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    expect(find.text('John 1 KJV'), findsNothing);
+    expect(find.text('John 1 BAB'), findsNothing);
     expect(find.text('Go to a passage or search your books'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1503,10 +1549,10 @@ void main() {
     // owns the arrows.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 24 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 24 BAB'), findsNWidgets(2));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
     // Up/down walk the tab's verse within the chapter, mirrored by the
     // panel's verse view.
@@ -1532,7 +1578,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
+    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -1575,6 +1621,7 @@ void main() {
     const Size(320, 568),
     const Size(390, 844),
     const Size(700, 700),
+    const Size(844, 390),
     const Size(1024, 768),
   ]) {
     testWidgets('fits ${size.width} wide reading and new-tab states', (
@@ -1584,11 +1631,14 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      if (size.width <= 700) {
+      if (size.width <= 700 || size.height < 480) {
         expect(find.byType(ShortcutHint), findsNothing);
         await _openMobileTabs(tester);
         await tester.pumpAndSettle();
-        expect(tester.getSize(find.byType(ShadSheet)).width, size.width);
+        expect(
+          tester.getSize(find.byType(StudySidebar)).width,
+          ReadingLayout.sidebarOverlayWidth(size.width),
+        );
       } else {
         expect(find.byType(StudySidebar), findsOneWidget);
       }
@@ -1599,6 +1649,93 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a short landscape handset reads in the compact shell', (
+    tester,
+  ) async {
+    _desktop(tester, width: 844, height: 390);
+    // Simulate the status/navigation bars a handset landscape sheet gives up.
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(_scope());
+    await tester.pumpAndSettle();
+    await _searchAndOpen(tester, 'psalm 23');
+    expect(find.byType(StudySidebar), findsNothing);
+    expect(find.byType(MobileBrowserBar), findsOneWidget);
+    expect(find.byType(BrowserBar), findsNothing);
+    expect(find.textContaining('my shepherd'), findsOneWidget);
+
+    // The study panel opens as a drawer-width sheet and fits vertically.
+    await _openMobileTabs(tester);
+    expect(
+      tester.getSize(find.byType(StudySidebar)).width,
+      ReadingLayout.sidebarOverlayWidth(844),
+    );
+    expect(find.byType(StudySidebar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Close study panel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'phones show a tab count before the overflow menu and overlay the sidebar',
+    (tester) async {
+      _desktop(tester, width: 390, height: 844);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
+
+      // The reading page's bottom bar carries a rounded tab-count box just
+      // before the overflow menu instead of a top-left sidebar button.
+      expect(find.byType(BrowserBar), findsNothing);
+      expect(find.byType(MobileBrowserBar), findsOneWidget);
+      final tabsButton = find.descendant(
+        of: find.byType(MobileBrowserBar),
+        matching: find.byTooltip('Open study panel'),
+      );
+      expect(tabsButton, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MobileBrowserBar),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+        reason: 'one open tab is shown inside the tab-count box',
+      );
+      final tabsCenter = tester.getCenter(tabsButton);
+      final moreCenter = tester.getCenter(find.byTooltip('More controls'));
+      expect(tabsCenter.dx, lessThan(moreCenter.dx));
+      expect(tabsCenter.dy, moreCenter.dy);
+
+      // It opens a partial-width overlay, leaving the reading surface beside it.
+      await tester.tap(tabsButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(StudySidebar), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(StudySidebar)).width,
+        ReadingLayout.sidebarOverlayWidth(390),
+      );
+      expect(
+        ReadingLayout.sidebarOverlayWidth(390),
+        lessThan(390),
+        reason: 'the phone study panel overlays rather than filling the screen',
+      );
+      await tester.tap(find.byTooltip('Close study panel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsNothing);
+
+      // The bottom overflow menu no longer carries a Tabs row.
+      await tester.tap(find.byTooltip('More controls'));
+      await tester.pumpAndSettle();
+      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Tabs'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'mobile panel selects tabs and spaces, and supports close and Escape',
@@ -1617,8 +1754,8 @@ void main() {
       expect(find.byType(StudySidebar), findsOneWidget);
       // The tab row and the page header behind the drawer carry the full
       // title; the toolbar names the chapter alone.
-      expect(find.text('Psalms 23 KJV'), findsNWidgets(2));
-      await tester.tap(find.text('Psalms 23 KJV').last);
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+      await tester.tap(find.text('Psalms 23 BAB').last);
       await tester.pumpAndSettle();
       expect(find.byType(ShadSheet), findsNothing);
       expect(find.textContaining('my shepherd'), findsOneWidget);
@@ -1705,7 +1842,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
       await tester.pumpAndSettle();
-      expect(find.text('Genesis 2 KJV'), findsWidgets);
+      expect(find.text('Genesis 2 BAB'), findsWidgets);
       expect(find.byType(AddressPill), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1759,7 +1896,7 @@ void main() {
     expectStartAligned(
       find.descendant(
         of: find.byType(PassageTab),
-        matching: find.text('Psalms 23 KJV'),
+        matching: find.text('Psalms 23 BAB'),
       ),
       'the sidebar tab title',
     );
@@ -1792,4 +1929,237 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'the right panel omits footnotes and leaves cross-references unclickable',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            bibleDbForProvider.overrideWith(
+              (ref, resourceId) async => _MarkupPanelBibleDB(resourceId),
+            ),
+            searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+          ],
+          child: const BowserApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
+      if (find.byType(RightPanel).evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Open panel'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(RightPanel), findsOneWidget);
+
+      // Verse text is shown without footnotes/footnote markers, and the
+      // cross-reference annotation has no tap recognizer here.
+      final panelTexts = tester.widgetList<Text>(
+        find.descendant(
+          of: find.byType(RightPanel),
+          matching: find.byType(Text),
+        ),
+      );
+      bool hasRecognizer(InlineSpan span) {
+        if (span is! TextSpan) return false;
+        if (span.recognizer != null) return true;
+        return (span.children ?? const <InlineSpan>[]).any(hasRecognizer);
+      }
+
+      final verseTexts = panelTexts.where(
+        (text) =>
+            text.textSpan != null &&
+            text.textSpan!.toPlainText().contains('Read Rev 7:17.'),
+      );
+      expect(verseTexts, isNotEmpty);
+      for (final verse in verseTexts) {
+        final span = verse.textSpan!;
+        expect(span.toPlainText(), 'Read Rev 7:17.');
+        expect(span.toPlainText(), isNot(contains('See Revelation')));
+        expect(span.toPlainText(), isNot(contains('a ')));
+        expect(hasRecognizer(span), isFalse);
+      }
+      expect(
+        find.descendant(
+          of: find.byType(RightPanel),
+          matching: find.textContaining('See Revelation'),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'annotation styling is quiet and cross-reference links open tabs',
+    (tester) async {
+      _desktop(tester);
+      final anchor = Tab(
+        uuid: 'sample-0',
+        history: const [
+          StudyTab(
+            title: 'Psalms 23 BAB',
+            kind: StudyTabKind.bible,
+            resourceId: 'bab',
+            location: Location(bookId: 'ps', chapter: 23),
+          ),
+        ],
+      );
+      final library = StudyLibrary(
+        activeSpaceId: 'space-links',
+        spaces: [
+          StudySpace(
+            uuid: 'space-links',
+            name: 'Default',
+            tabs: [anchor],
+            activeTabId: anchor.uuid,
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            bibleDbForProvider.overrideWith(
+              (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+            ),
+            searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+            pageStoreProvider.overrideWithValue(_MarkupToggleIteratorStore()),
+            studyLibraryProvider.overrideWithValue(library),
+          ],
+          child: const BowserApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Curly gloss braces are gone and cross-reference/footnote links have
+      // tap recognizers; the gloss has its own accent and annotations are
+      // smaller than body text.
+      expect(
+        find.descendant(
+          of: find.byType(ReadingView),
+          matching: find.textContaining('{YHWH}'),
+        ),
+        findsOneWidget,
+      );
+      final rich = tester.widget<Text>(
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Text &&
+                  widget.textSpan != null &&
+                  widget.textSpan!.toPlainText().contains('The LORD'),
+            )
+            .first,
+      );
+      final plain = rich.textSpan!.toPlainText();
+      expect(
+        plain,
+        contains('The LORD {YHWH} is my shepherd (shepherd) Rev 7:17.'),
+      );
+      TextSpan? spanWith(String text) {
+        TextSpan? visit(InlineSpan span) {
+          if (span is TextSpan) {
+            if (span.text == text || (span.text?.contains(text) ?? false)) {
+              return span;
+            }
+            for (final child in span.children ?? const <InlineSpan>[]) {
+              final found = visit(child);
+              if (found != null) return found;
+            }
+          }
+          return null;
+        }
+
+        return visit(rich.textSpan!);
+      }
+
+      final scheme = quietColorScheme(false);
+      final gloss = spanWith('{YHWH}')!;
+      expect(gloss.style!.color, scheme.annotation);
+      expect(gloss.style!.fontSize, 19);
+      final annotation = spanWith('(shepherd)')!;
+      expect(annotation.style!.color, scheme.mutedForeground);
+      expect(annotation.style!.fontSize!, lessThan(19));
+      final crossref = spanWith('Rev 7:17')!;
+      expect(crossref.recognizer, isA<TapGestureRecognizer>());
+      final footnoteLink = spanWith('Revelation 7:17')!;
+      expect(footnoteLink.recognizer, isA<TapGestureRecognizer>());
+
+      (crossref.recognizer as TapGestureRecognizer).onTap!();
+      await tester.pumpAndSettle();
+      expect(find.text('Revelation 7 BAB'), findsWidgets);
+      expect(find.byType(PassageTab), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+/// A page store for the annotation link test: Psalm 23 carries braces,
+/// annotations, a cross-reference annotation and a footnote link; other
+/// targets render a plain page.
+final class _MarkupToggleIteratorStore implements PageStore {
+  @override
+  Future<TabPage?> pageFor(StudyTab tab) async {
+    if (tab.location?.bookId == 'ps') {
+      return TabPage(
+        title: tab.title,
+        passages: const [
+          Passage(
+            start: 1,
+            end: 1,
+            text:
+                '<p/>The LORD <ann>{YHWH}</ann> is my shepherd '
+                '<ann>(shepherd)</ann> <ann><Rev 7:17></ann>.'
+                '<sup>a</sup><br/>'
+                '<note>a See <x>Revelation 7:17</x>.</note>',
+          ),
+        ],
+      );
+    }
+    return TabPage(
+      title: tab.title,
+      passages: const [Passage(start: 1, end: 1, text: 'Target page.')],
+    );
+  }
+}
+
+/// BibleDB carrying markup, used to check how the verse panel trims verses.
+final class _MarkupPanelBibleDB implements BibleDB {
+  _MarkupPanelBibleDB(this.resourceId);
+
+  final String resourceId;
+  final _fallback = const FakeBibleDB();
+
+  @override
+  Future<List<Book>> books() => _fallback.books();
+
+  @override
+  Future<List<int>> chapters(String bookId) => _fallback.chapters(bookId);
+
+  @override
+  Future<List<int>> verses(String bookId, int chapter) =>
+      _fallback.verses(bookId, chapter);
+
+  @override
+  Future<List<Passage>> verseRows(String bookId, int chapter) async {
+    if (bookId == 'john' && chapter == 1) {
+      return const [
+        Passage(
+          start: 1,
+          end: 1,
+          text:
+              '<p/>Read <ann><Rev 7:17></ann>.<sup>a</sup><br/>'
+              '<note>a See <x>Revelation 7:17</x>.</note>',
+        ),
+      ];
+    }
+    return _fallback.verseRows(bookId, chapter);
+  }
+
+  @override
+  Future<Map<String, String>> meta() async {
+    final base = await _fallback.meta();
+    return {...base, 'id': resourceId};
+  }
 }
