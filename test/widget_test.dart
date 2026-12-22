@@ -1213,7 +1213,7 @@ void main() {
     // The bar field never inherits the stored query: it starts blank.
     await tester.tap(find.text('Psalms 23 BAB').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Go to a passage or search your books').last);
+    await tester.tap(find.byKey(const ValueKey('browser-search-field-input')));
     await tester.pumpAndSettle();
     expect(
       tester
@@ -1230,7 +1230,7 @@ void main() {
     await _searchAndOpen(tester, 'genesis 1');
     await tester.pumpAndSettle();
     expect(find.textContaining('Let there be light'), findsOneWidget);
-    await tester.tap(find.text('Go to a passage or search your books').last);
+    await tester.tap(find.byKey(const ValueKey('browser-search-field-input')));
     await tester.pumpAndSettle();
     expect(
       tester
