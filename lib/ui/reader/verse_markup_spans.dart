@@ -42,23 +42,50 @@ List<InlineSpan> verseMarkupSpans({
 );
 
 /// The styled spans for an already-parsed list of [runs].
+/// The leading indentation level asked for by line-marker marks on a run.
+int lineIndentOf(Set<VerseMark> marks) {
+  if (marks.contains(VerseMark.poetry1)) return 1;
+  if (marks.contains(VerseMark.poetry2)) return 2;
+  if (marks.contains(VerseMark.poetry3)) return 3;
+  if (marks.contains(VerseMark.poetry4)) return 4;
+  if (marks.contains(VerseMark.list1)) return 1;
+  if (marks.contains(VerseMark.list2)) return 2;
+  if (marks.contains(VerseMark.list3)) return 3;
+  if (marks.contains(VerseMark.list4)) return 4;
+  if (marks.contains(VerseMark.paragraphIndent1)) return 1;
+  if (marks.contains(VerseMark.paragraphIndent2)) return 2;
+  if (marks.contains(VerseMark.paragraphIndent3)) return 3;
+  if (marks.contains(VerseMark.marginIndent)) return 1;
+  return 0;
+}
+
 List<InlineSpan> verseMarkupRunSpans({
   required List<VerseRun> runs,
   required TextStyle base,
   required ShadColorScheme scheme,
   ValueChanged<String>? onReferenceTap,
   VerseMarkupLinkSet? links,
+  bool startOfLine = true,
 }) {
   final baseSize = base.fontSize ?? 16;
   final spans = <InlineSpan>[];
+  var atLineStart = startOfLine;
   for (final run in runs) {
     var style = base;
     final marks = run.marks;
+    var text = run.text;
     final isNote = marks.contains(VerseMark.note);
     final isAnnotation = marks.contains(VerseMark.annotation);
     final isGreekHebrew = marks.contains(VerseMark.greekHebrew);
     final isCrossref = marks.contains(VerseMark.crossref);
     final isJesus = marks.contains(VerseMark.jesus);
+    if (marks.contains(VerseMark.divineName)) {
+      style = style.copyWith(
+        fontWeight: FontWeight.w600,
+        letterSpacing: .3,
+        fontFeatures: const [FontFeature.enable('smcp')],
+      );
+    }
     if (isJesus) {
       style = style.copyWith(color: scheme.jesusWords);
     }
@@ -106,20 +133,27 @@ List<InlineSpan> verseMarkupRunSpans({
         color: isJesus ? scheme.jesusWords : scheme.mutedForeground,
       );
     }
+    if (!isNote && atLineStart) {
+      final indent = lineIndentOf(marks);
+      if (indent > 0) text = '${'\u2003' * indent}$text';
+    }
     if (isCrossref && onReferenceTap != null) {
       final recognizer = TapGestureRecognizer()
         ..onTap = () => onReferenceTap(run.text);
       links?._add(recognizer);
       spans.add(
         TextSpan(
-          text: run.text,
+          text: text,
           style: style,
           recognizer: recognizer,
           mouseCursor: SystemMouseCursors.click,
         ),
       );
     } else {
-      spans.add(TextSpan(text: run.text, style: style));
+      spans.add(TextSpan(text: text, style: style));
+    }
+    if (text.isNotEmpty) {
+      atLineStart = text.endsWith('\n');
     }
   }
   return spans;

@@ -4,6 +4,10 @@
 /// character formatting as a small tag vocabulary inside the verse body:
 ///
 /// * `<J>…</J>` — the words of Jesus (red letter)
+/// * `<nd>…</nd>` — a divine name (small-caps / emphasis)
+/// * `<w strong="…">…</w>` — a Strong's-tagged word: the wrapper is
+///   transparent to reading text; the number stays in the source for a
+///   later feature and is not shown
 /// * `<i>…</i>` — italics
 /// * `<b>…</b>` — bold
 /// * `<sup>…</sup>` — a footnote marker letter
@@ -20,6 +24,9 @@
 ///   continue the paragraph the reading view is folding)
 /// * `<br/>` — a line break within the current paragraph (poetry lines,
 ///   responses, and the break before attached footnotes)
+/// * `<q1>…</q4>`, `<qr>`, `<li1>…<li4>`, `<lf>`, `<pc>`, `<pi1>…<pi3>`,
+///   `<mi>` — paired line markers around poetry/list/indented lines
+/// * `<blank/>` — a stanza/blank-line marker inside a verse
 ///
 /// Only those exact tags are markup: literal angle-bracket references in
 /// annotations such as `<Mat 19:4>` stay text. This library is pure Dart so
@@ -28,6 +35,7 @@ library;
 
 enum VerseMark {
   jesus,
+  divineName,
   bold,
   italic,
   superscript,
@@ -36,6 +44,21 @@ enum VerseMark {
   crossref,
   inlineHeading,
   note,
+  poetry1,
+  poetry2,
+  poetry3,
+  poetry4,
+  poetryRight,
+  list1,
+  list2,
+  list3,
+  list4,
+  flushLeft,
+  centeredLine,
+  paragraphIndent1,
+  paragraphIndent2,
+  paragraphIndent3,
+  marginIndent,
 }
 
 /// A run of text carrying the same set of [VerseMark]s. A `<br/>` arrives
@@ -69,6 +92,7 @@ bool verseStartsParagraph(String source) => source.startsWith('<p/>');
 
 const Map<String, VerseMark> _openTags = {
   'J': VerseMark.jesus,
+  'nd': VerseMark.divineName,
   'b': VerseMark.bold,
   'i': VerseMark.italic,
   'sup': VerseMark.superscript,
@@ -76,6 +100,21 @@ const Map<String, VerseMark> _openTags = {
   'x': VerseMark.crossref,
   'h': VerseMark.inlineHeading,
   'note': VerseMark.note,
+  'q1': VerseMark.poetry1,
+  'q2': VerseMark.poetry2,
+  'q3': VerseMark.poetry3,
+  'q4': VerseMark.poetry4,
+  'qr': VerseMark.poetryRight,
+  'li1': VerseMark.list1,
+  'li2': VerseMark.list2,
+  'li3': VerseMark.list3,
+  'li4': VerseMark.list4,
+  'lf': VerseMark.flushLeft,
+  'pc': VerseMark.centeredLine,
+  'pi1': VerseMark.paragraphIndent1,
+  'pi2': VerseMark.paragraphIndent2,
+  'pi3': VerseMark.paragraphIndent3,
+  'mi': VerseMark.marginIndent,
 };
 
 /// Parses [source] into styled runs. Unknown `<...>` sequences are kept as
@@ -118,6 +157,21 @@ List<VerseRun> parseVerseMarkup(String source) {
     if (inner == 'br' || inner == 'br/' || inner == 'br /') {
       flushPlain(open);
       emit('\n');
+      cursor = close + 1;
+      plainStart = cursor;
+      continue;
+    }
+    if (inner == 'blank' || inner == 'blank/' || inner == 'blank /') {
+      // The importer brackets a stanza gap with <br/> markers; the marker
+      // itself carries no text.
+      flushPlain(open);
+      cursor = close + 1;
+      plainStart = cursor;
+      continue;
+    }
+    if (inner == 'w' || inner.startsWith('w ') || inner == '/w') {
+      // Strong's wrapper: keep the display word, drop the tag and number.
+      flushPlain(open);
       cursor = close + 1;
       plainStart = cursor;
       continue;

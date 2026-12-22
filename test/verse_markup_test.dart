@@ -124,6 +124,45 @@ void main() {
     expect(isCrossReferenceAnnotation('<3.77 t / 3.42 mt>'), isFalse);
   });
 
+  test('rich translation tags render words, divine names and line markers', () {
+    final runs = parseVerseMarkup(
+      '<p/><q1>And <nd><w strong="H3068">LORD</w></nd> '
+      '<w strong="H0430">God</w> <i>is</i> good</q1><br/>'
+      '<blank/><br/><li2>Item</li2><br/><pi1>Indented</pi1>',
+    );
+    expect(
+      runs.map((run) => run.text).join(),
+      'And LORD God is good\n\nItem\nIndented',
+    );
+    expect(
+      runs.firstWhere((run) => run.text == 'And ').marks,
+      contains(VerseMark.poetry1),
+    );
+    expect(
+      runs.firstWhere((run) => run.text == 'LORD').marks,
+      contains(VerseMark.divineName),
+    );
+    expect(
+      runs.firstWhere((run) => run.text.trim() == 'God').marks,
+      contains(VerseMark.poetry1),
+    );
+    expect(
+      runs.firstWhere((run) => run.text == 'Item').marks,
+      contains(VerseMark.list2),
+    );
+    expect(
+      plainVerseText(
+        '<q1>And <nd><w strong="H3068">LORD</w></nd> '
+        '<w strong="H0430">God</w> <i>is</i> good</q1>',
+      ),
+      'And LORD God is good',
+    );
+    expect(
+      plainVerseText('A <w strong="H4210">Psalm</w> of David'),
+      'A Psalm of David',
+    );
+  });
+
   test('heading, bold and unclosed unknown brackets are tolerated', () {
     final runs = parseVerseMarkup(
       '<h>The Bride</h> <b>bold</b> 1 < 2 and <unknown>',

@@ -424,8 +424,8 @@ void main() {
       userPrefsStoreProvider.overrideWithValue(prefsStore),
     ];
 
-    // Choices are written to the store as they are made; BAB is the
-    // bundled default and the only offered translation for now.
+    // Choices are written to the store as they are made; BAB is the first
+    // bundled translation and therefore the default.
     final container = ProviderContainer.test(overrides: overrides);
     addTearDown(container.dispose);
     expect(container.read(activeTranslationIdProvider), 'bab');
@@ -435,8 +435,7 @@ void main() {
       const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'bab'),
     );
 
-    // A fresh session restores the theme; an uninstalled stored
-    // translation falls back to the bundled default instead.
+    // A fresh session restores both the theme and a bundled translation.
     await prefsStore.save(
       const UserPrefs(themeSetting: ThemeSetting.dark, translationId: 'kjv'),
     );
@@ -448,7 +447,7 @@ void main() {
     expect(restored.read(activeTranslationIdProvider), 'bab');
     await Future<void>.delayed(Duration.zero);
     expect(restored.read(themeSettingProvider), ThemeSetting.dark);
-    expect(restored.read(activeTranslationIdProvider), 'bab');
+    expect(restored.read(activeTranslationIdProvider), 'kjv');
 
     await prefsStore.save(const UserPrefs(translationId: 'nope'));
     final fallback = ProviderContainer.test(overrides: overrides);
