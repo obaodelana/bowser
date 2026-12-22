@@ -88,6 +88,12 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
             (library) => library.space.activeTab?.canForward ?? false,
           ),
         ));
+    final panelOpen = ref.watch(
+      activePanelProvider.select((request) => request != null),
+    );
+    final panelKey = ref.watch(
+      activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+    );
 
     Widget menuRow(IconData icon, String label, VoidCallback? onTap) {
       return ShadButton.ghost(
@@ -210,39 +216,42 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               child: Row(
                 children: [
-                  BarControlContainer(
-                    child: ShadButton.ghost(
-                      onPressed: _togglePickers,
-                      height: barControlHeight - 2,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      foregroundColor: p.foreground,
-                      decoration: const ShadDecoration(
-                        border: ShadBorder.none,
-                        focusedBorder: ShadBorder.none,
-                        secondaryBorder: ShadBorder.none,
-                        secondaryFocusedBorder: ShadBorder.none,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              chipLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11),
+                  if (anchor == null)
+                    const TranslationControl()
+                  else
+                    BarControlContainer(
+                      child: ShadButton.ghost(
+                        onPressed: _togglePickers,
+                        height: barControlHeight - 2,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        foregroundColor: p.foreground,
+                        decoration: const ShadDecoration(
+                          border: ShadBorder.none,
+                          focusedBorder: ShadBorder.none,
+                          secondaryBorder: ShadBorder.none,
+                          secondaryFocusedBorder: ShadBorder.none,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                chipLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.keyboard_arrow_down,
-                            size: 13,
-                            color: p.mutedForeground,
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.keyboard_arrow_down,
+                              size: 13,
+                              color: p.mutedForeground,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: ReadingSearchField(compact: true, opensAbove: true),
@@ -308,6 +317,13 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
                             Icons.arrow_forward,
                             'Forward',
                             canForward ? () => session.forward() : null,
+                          ),
+                          menuRow(
+                            Icons.view_sidebar_outlined,
+                            panelOpen ? 'Close panel' : 'Open panel',
+                            () => ref
+                                .read(tabPanelProvider.notifier)
+                                .toggle(panelKey),
                           ),
                           menuRow(
                             Icons.light_mode_outlined,

@@ -168,6 +168,10 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
       _debouncedQuery = value;
       setState(() {});
     }
+    final sub = ref.listenManual<AsyncValue<List<SearchSuggestion>>>(
+      searchSuggestionsProvider(value),
+      (prev, next) {},
+    );
     try {
       final rows = await ref.read(searchSuggestionsProvider(value).future);
       final selectable = rows.where((row) => row.anchor != null).toList();
@@ -176,6 +180,8 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
       }
     } catch (_) {
       // Nothing valid resolved; keep the popover up for correction.
+    } finally {
+      sub.close();
     }
   }
 

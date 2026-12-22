@@ -82,6 +82,9 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
         final panelKey = ref.watch(
           activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
         );
+        final hasActiveTab = ref.watch(
+          activeTabProvider.select((tab) => tab != null),
+        );
 
         final leading = <Widget>[
           QuietIconButton(
@@ -144,7 +147,11 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
                 // Wide desktop: translation gets its own inline control
                 // beside the book/chapter pill. On smaller screens it
                 // folds into the reference chip's popover (issue #12 review).
-                if (wide) ...[
+                // On the new-tab page there is no active passage, so only
+                // the translation picker is shown (issue #34).
+                if (!hasActiveTab)
+                  const TranslationControl()
+                else if (wide) ...[
                   const TranslationControl(),
                   const SizedBox(width: 8),
                   const AddressPill(includeTranslation: false),

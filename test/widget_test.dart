@@ -93,13 +93,15 @@ void main() {
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
-    // The workspace starts empty, so the shell opens on the new-tab page.
-    // No FAB and no bar there: the sidebar simply stays visible.
+    // The workspace starts empty, so the shell opens on the new-tab page,
+    // which reuses BrowserBar (sidebar toggle, translation picker, omnibox).
     expect(tester.getSize(find.byType(StudySidebar)).width, 240);
     expect(find.byType(EditableText), findsOneWidget);
-    expect(find.byTooltip('Hide sidebar'), findsNothing);
+    expect(find.byType(BrowserBar), findsOneWidget);
+    expect(find.byType(TranslationControl), findsOneWidget);
+    expect(find.byType(AddressPill), findsNothing);
+    expect(find.byTooltip('Hide sidebar'), findsOneWidget);
 
-    // The toggle lives in the browser bar on reading pages.
     await _searchAndOpen(tester, 'john 1');
     final sidebarIcon = tester.widget<AssetIcon>(
       find.descendant(
@@ -533,23 +535,16 @@ void main() {
     expect(find.textContaining('was with God'), findsOneWidget);
     expect(find.textContaining('Let there be light'), findsNothing);
 
-    // Closing the last tab leaves the space empty: the new-tab page returns.
+    // Closing the last tab leaves the space empty: the new-tab page returns
+    // at rest with both searches surfaced as recents.
     await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
     await tester.pumpAndSettle();
     expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
-    // The stored new-tab query ('genesis 1') comes back with the page;
-    // clearing the field reveals the recents. Both searches landed in
-    // history, surfaced as recents on the page.
-    expect(
-      find.text('Genesis 1'),
-      findsOneWidget,
-      reason: 'the stored query restores its results',
-    );
-    await tester.enterText(_searchField(tester), '');
-    await tester.pumpAndSettle();
+    expect(find.byType(MobileBrowserBar), findsOneWidget);
+    expect(find.byType(TranslationControl), findsOneWidget);
     expect(find.text('1 search'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
@@ -859,11 +854,7 @@ void main() {
     expect(heartOf('Remove this chapter from favourites').icon, Icons.favorite);
 
     // The new-tab page at rest stages the favourites under the recents.
-    // The stored query ('psalm 23') returns with its results first; the
-    // rest state shows once the field is cleared.
     await _tapNewTab(tester);
-    await tester.enterText(_searchField(tester), '');
-    await tester.pumpAndSettle();
     expect(find.text('Favourites'), findsOneWidget);
     // The sidebar tab and the favourites row carry the translation id;
     // the recents row names the chapter alone.
@@ -1021,12 +1012,16 @@ void main() {
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
-      // The toolbar stays above the panel surface, so the toggle remains
-      // reachable while the panel covers the content.
-      await tester.tap(find.byTooltip('Open panel'));
+      // The mobile bottom bar stays below the panel surface, so the overflow
+      // menu's panel toggle remains reachable while the panel covers content.
+      await tester.tap(find.byTooltip('More controls'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open panel'));
       await tester.pumpAndSettle();
       expect(find.byType(RightPanel), findsOneWidget);
-      await tester.tap(find.byTooltip('Close panel'));
+      await tester.tap(find.byTooltip('More controls'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close panel'));
       await tester.pumpAndSettle();
       expect(find.byType(RightPanel), findsNothing);
       expect(tester.takeException(), isNull);
@@ -1190,73 +1185,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the in-tab bar search pre-fills and stores nothing', (
-    tester,
-  ) async {
-    _desktop(tester);
-    await tester.pumpWidget(_scope());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'the shared bar search starts blank on new-tab and reading pages',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
 
-    // A keyword search from the page is stored with its results — regular
-    // searches are remembered on the new-tab page.
-    await _searchAndOpen(tester, 'shepherd');
-    await _tapNewTab(tester);
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<ShadInput>(find.byKey(const ValueKey('new-tab-search-field')))
-          .controller!
-          .text,
-      'shepherd',
-    );
+      // Opening from a keyword search on the new-tab page clears the omnibox.
+      await _searchAndOpen(tester, 'shepherd');
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
-    // The bar field never inherits the stored query: it starts blank.
-    await tester.tap(find.text('Psalms 23 BAB').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('browser-search-field-input')));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<ShadInput>(
-            find.byKey(const ValueKey('browser-search-field-input')),
-          )
-          .controller!
-          .text,
-      isEmpty,
-    );
+      // The bar field starts blank on the reading page.
+      await tester.tap(
+        find.byKey(const ValueKey('browser-search-field-input')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ShadInput>(
+              find.byKey(const ValueKey('browser-search-field-input')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
 
-    // Choosing a reference there overrides the tab and is not remembered
-    // as a stored query: reopening starts blank again.
-    await _searchAndOpen(tester, 'genesis 1');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Let there be light'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('browser-search-field-input')));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<ShadInput>(
-            find.byKey(const ValueKey('browser-search-field-input')),
-          )
-          .controller!
-          .text,
-      isEmpty,
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+      // Choosing a reference overrides the active tab and clears the field.
+      await _searchAndOpen(tester, 'genesis 1');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Let there be light'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('browser-search-field-input')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ShadInput>(
+              find.byKey(const ValueKey('browser-search-field-input')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
-    // And the bar search never wrote the page's stored query either.
-    await _tapNewTab(tester);
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<ShadInput>(find.byKey(const ValueKey('new-tab-search-field')))
-          .controller!
-          .text,
-      'shepherd',
-    );
-    expect(find.text('Psalms 23:1'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      // Returning to the new-tab page keeps the omnibox blank.
+      await _tapNewTab(tester);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ShadInput>(
+              find.byKey(const ValueKey('browser-search-field-input')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('the search field stays pinned while results scroll', (
     tester,
@@ -1608,19 +1597,15 @@ void main() {
         tester.widget<ShadApp>(find.byType(ShadApp)).themeMode;
     expect(modeOf(), ThemeMode.light);
 
-    // The three-dot menu's Theme row cycles light → dark → auto → light.
-    Future<void> cycleTheme() async {
-      await tester.tap(find.byTooltip('More controls'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Theme'));
-      await tester.pumpAndSettle();
-    }
-
-    await cycleTheme();
+    // The browser bar's theme button cycles light → dark → auto → light.
+    await tester.tap(find.byTooltip('Switch to dark theme'));
+    await tester.pumpAndSettle();
     expect(modeOf(), ThemeMode.dark);
-    await cycleTheme();
+    await tester.tap(find.byTooltip('Follow the system theme'));
+    await tester.pumpAndSettle();
     expect(modeOf(), ThemeMode.system);
-    await cycleTheme();
+    await tester.tap(find.byTooltip('Switch to light theme'));
+    await tester.pumpAndSettle();
     expect(modeOf(), ThemeMode.light);
 
     // One empty space ships: the switcher lists only Default.

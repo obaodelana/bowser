@@ -8,7 +8,6 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import 'new_tab_view.dart';
 import 'config/layout.dart';
 import '../models/favourites.dart';
-import 'new_tab_controls.dart';
 import 'panel/right_panel.dart';
 import 'reading_view.dart';
 import '../models/tab.dart';
@@ -155,10 +154,6 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
           if (mounted) _closePanel();
         });
       }
-      // Mobile reading pages carry the bar at the bottom (issue #12);
-      // desktop/narrow keep it at the top, and the new-tab page keeps the
-      // top bar until Phase 7 removes it there.
-      final hasActiveTab = ref.watch(activeTabProvider) != null;
       // Phones and short landscapes get a drawer-width overlay sheet rather
       // than stretching the sidebar across a whole handset-width screen.
       final studyPanelWidth = ReadingLayout.sidebarOverlayWidth(
@@ -177,89 +172,61 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
               Expanded(
                 child: Column(
                   children: [
-                    if (hasActiveTab && !compact)
+                    if (!compact)
                       BrowserBar(
                         compact: compact,
-                        sidebarVisible: !compact && _desktopSidebarVisible,
+                        sidebarVisible: _desktopSidebarVisible,
                         onToggleSidebar: () {
-                          if (compact) {
-                            _openPanel(studyPanelWidth);
-                          } else {
-                            setState(
-                              () => _desktopSidebarVisible =
-                                  !_desktopSidebarVisible,
-                            );
-                          }
+                          setState(
+                            () => _desktopSidebarVisible =
+                                !_desktopSidebarVisible,
+                          );
                         },
                       ),
                     Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: compact
-                                ? Stack(
-                                    children: [
-                                      Positioned.fill(
-                                        child: _ReadingArea(
-                                          key: ValueKey(_newTabCounter),
-                                          compact: compact,
-                                        ),
-                                      ),
-                                      if (panelRequest != null)
-                                        Positioned.fill(
-                                          child: RightPanel(
-                                            request: panelRequest,
-                                            verseAnchor: panelVerseAnchor,
-                                            compact: true,
-                                            onAfterNavigate: () => ref
-                                                .read(tabPanelProvider.notifier)
-                                                .close(panelKey),
-                                          ),
-                                        ),
-                                    ],
-                                  )
-                                : Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ReadingArea(
-                                          key: ValueKey(_newTabCounter),
-                                          compact: compact,
-                                        ),
-                                      ),
-                                      if (panelRequest != null)
-                                        SizedBox(
-                                          width: ReadingLayout.rightPanelWidth,
-                                          child: RightPanel(
-                                            request: panelRequest,
-                                            verseAnchor: panelVerseAnchor,
-                                            compact: false,
-                                          ),
-                                        ),
-                                    ],
+                      child: compact
+                          ? Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: _ReadingArea(
+                                    key: ValueKey(_newTabCounter),
+                                    compact: compact,
                                   ),
-                          ),
-                          if (!hasActiveTab)
-                            Positioned.fill(
-                              child: NewTabControls(
-                                compact: compact,
-                                sidebarVisible:
-                                    !compact && _desktopSidebarVisible,
-                                onToggleTabs: () {
-                                  if (compact) {
-                                    _openPanel(studyPanelWidth);
-                                  } else {
-                                    setState(
-                                      () => _desktopSidebarVisible =
-                                          !_desktopSidebarVisible,
-                                    );
-                                  }
-                                },
-                              ),
+                                ),
+                                if (panelRequest != null)
+                                  Positioned.fill(
+                                    child: RightPanel(
+                                      request: panelRequest,
+                                      verseAnchor: panelVerseAnchor,
+                                      compact: true,
+                                      onAfterNavigate: () => ref
+                                          .read(tabPanelProvider.notifier)
+                                          .close(panelKey),
+                                    ),
+                                  ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: _ReadingArea(
+                                    key: ValueKey(_newTabCounter),
+                                    compact: compact,
+                                  ),
+                                ),
+                                if (panelRequest != null)
+                                  SizedBox(
+                                    width: ReadingLayout.rightPanelWidth,
+                                    child: RightPanel(
+                                      request: panelRequest,
+                                      verseAnchor: panelVerseAnchor,
+                                      compact: false,
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
                     ),
-                    if (compact && hasActiveTab)
+                    if (compact)
                       Padding(
                         padding: EdgeInsets.only(
                           bottom: MediaQuery.viewInsetsOf(context).bottom,
