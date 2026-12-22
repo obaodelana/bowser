@@ -4,92 +4,149 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
-import 'quiet_row_button.dart';
 
-/// The new-tab page's favourites strip: the user's saved chapters below the
-/// recent searches, with 'View all' handing the full listing to the right
-/// panel. Hidden while the query is anything but empty — typing makes the
-/// search results the page; at rest the workspace surfaces.
+/// The new-tab page's favourites section (issue #27, Option B): a quiet
+/// 2-column grid of monochrome bookmark pills, with 'View all' handing the
+/// full listing to the right panel. Hidden when no favourites are saved.
 class FavouritesSection extends ConsumerWidget {
   const FavouritesSection({super.key, required this.compact});
 
   final bool compact;
 
   /// How many favourites preview here before 'View all' takes over.
-  static const previewRows = 3;
+  static const previewRows = 4;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
     final favourites = ref.watch(favouritesProvider);
     if (favourites.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: EdgeInsets.only(top: compact ? 18 : 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 12 : 24,
-              vertical: 8,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Favourites',
-                    style: TextStyle(
-                      fontSize: compact ? 9 : 10,
-                      letterSpacing: 1.2,
-                      color: p.mutedForeground,
-                    ),
+    final visible = favourites.take(previewRows).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Favourites',
+                  style: TextStyle(
+                    fontFamily: 'Chrome',
+                    fontSize: compact ? 9 : 10,
+                    letterSpacing: 1.2,
+                    color: p.mutedForeground,
                   ),
                 ),
-                ShadButton.ghost(
-                  onPressed: () => ref
-                      .read(tabPanelProvider.notifier)
-                      .open(newTabPanelKey, const FavouritesPanel()),
-                  height: 26,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  foregroundColor: p.mutedForeground,
-                  hoverForegroundColor: p.mutedForeground,
-                  hoverBackgroundColor: p.accent,
-                  child: Text(
-                    'View all',
-                    style: TextStyle(
-                      fontSize: compact ? 9 : 10,
-                      color: p.mutedForeground,
-                    ),
+              ),
+              ShadButton.ghost(
+                onPressed: () => ref
+                    .read(tabPanelProvider.notifier)
+                    .open(newTabPanelKey, const FavouritesPanel()),
+                height: 26,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                foregroundColor: p.mutedForeground,
+                hoverForegroundColor: p.mutedForeground,
+                hoverBackgroundColor: p.accent,
+                child: Text(
+                  'View all',
+                  style: TextStyle(
+                    fontSize: compact ? 9 : 10,
+                    color: p.mutedForeground,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          for (final favourite in favourites.take(previewRows))
-            _FavouriteRow(favourite: favourite, compact: compact),
+        ),
+        for (var i = 0; i < visible.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _FavouritePill(favourite: visible[i], compact: compact),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: i + 1 < visible.length
+                    ? _FavouritePill(
+                        favourite: visible[i + 1],
+                        compact: compact,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-class _FavouriteRow extends ConsumerWidget {
-  const _FavouriteRow({required this.favourite, required this.compact});
+class _FavouritePill extends ConsumerWidget {
+  const _FavouritePill({required this.favourite, required this.compact});
 
   final StudyTab favourite;
   final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return QuietRowButton(
-      title: favourite.title,
-      // The translation id, like every other row — the chapter reads
-      // through whichever translation the tab opens in.
-      detail: favourite.resourceId.toUpperCase(),
-      compact: compact,
-      onPressed: () {
-        ref.read(studySessionProvider.notifier).openTab(favourite);
-      },
+    final p = ShadTheme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.popover,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: ShadButton.ghost(
+          onPressed: () {
+            ref.read(studySessionProvider.notifier).openTab(favourite);
+          },
+          expands: true,
+          height: 0,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 14,
+            vertical: compact ? 10 : 11,
+          ),
+          foregroundColor: p.foreground,
+          hoverForegroundColor: p.foreground,
+          hoverBackgroundColor: p.accent,
+          decoration: const ShadDecoration(
+            border: ShadBorder.none,
+            focusedBorder: ShadBorder.none,
+            secondaryBorder: ShadBorder.none,
+            secondaryFocusedBorder: ShadBorder.none,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  favourite.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.start,
+                  style: TextStyle(
+                    fontSize: compact ? 11 : 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                favourite.resourceId.toUpperCase(),
+                textAlign: TextAlign.start,
+                style: TextStyle(
+                  fontSize: compact ? 9 : 10,
+                  color: p.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
