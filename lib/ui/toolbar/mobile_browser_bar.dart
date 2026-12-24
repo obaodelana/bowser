@@ -67,9 +67,12 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
         (library) => library.space.activeTab?.currentStudyTab,
       ),
     );
-    final chipLabel = anchor == null
-        ? 'New tab'
-        : chapterTitleOf(anchor.title, anchor.resourceId);
+    final defaultRef = ref.watch(defaultReferenceProvider);
+    final effectiveAnchor = anchor ?? defaultRef;
+    final chipLabel = chapterTitleOf(
+      effectiveAnchor.title,
+      effectiveAnchor.resourceId,
+    );
     final tabCount = ref.watch(
       studySessionProvider.select((library) => library.space.tabs.length),
     );
@@ -216,42 +219,39 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               child: Row(
                 children: [
-                  if (anchor == null)
-                    const TranslationControl()
-                  else
-                    BarControlContainer(
-                      child: ShadButton.ghost(
-                        onPressed: _togglePickers,
-                        height: barControlHeight - 2,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        foregroundColor: p.foreground,
-                        decoration: const ShadDecoration(
-                          border: ShadBorder.none,
-                          focusedBorder: ShadBorder.none,
-                          secondaryBorder: ShadBorder.none,
-                          secondaryFocusedBorder: ShadBorder.none,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                chipLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11),
-                              ),
+                  BarControlContainer(
+                    child: ShadButton.ghost(
+                      onPressed: _togglePickers,
+                      height: barControlHeight - 2,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      foregroundColor: p.foreground,
+                      decoration: const ShadDecoration(
+                        border: ShadBorder.none,
+                        focusedBorder: ShadBorder.none,
+                        secondaryBorder: ShadBorder.none,
+                        secondaryFocusedBorder: ShadBorder.none,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              chipLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11),
                             ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.keyboard_arrow_down,
-                              size: 13,
-                              color: p.mutedForeground,
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 13,
+                            color: p.mutedForeground,
+                          ),
+                        ],
                       ),
                     ),
+                  ),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: ReadingSearchField(compact: true, opensAbove: true),

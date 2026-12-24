@@ -82,9 +82,6 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
         final panelKey = ref.watch(
           activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
         );
-        final hasActiveTab = ref.watch(
-          activeTabProvider.select((tab) => tab != null),
-        );
 
         final leading = <Widget>[
           QuietIconButton(
@@ -147,11 +144,7 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
                 // Wide desktop: translation gets its own inline control
                 // beside the book/chapter pill. On smaller screens it
                 // folds into the reference chip's popover (issue #12 review).
-                // On the new-tab page there is no active passage, so only
-                // the translation picker is shown (issue #34).
-                if (!hasActiveTab)
-                  const TranslationControl()
-                else if (wide) ...[
+                if (wide) ...[
                   const TranslationControl(),
                   const SizedBox(width: 8),
                   const AddressPill(includeTranslation: false),
@@ -187,14 +180,14 @@ class _ReferenceChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
-    final anchor = ref.watch(
+    final activeAnchor = ref.watch(
       studySessionProvider.select(
         (library) => library.space.activeTab?.currentStudyTab,
       ),
     );
-    final label = anchor == null
-        ? 'New tab'
-        : chapterTitleOf(anchor.title, anchor.resourceId);
+    final defaultRef = ref.watch(defaultReferenceProvider);
+    final anchor = activeAnchor ?? defaultRef;
+    final label = chapterTitleOf(anchor.title, anchor.resourceId);
     return ShadPopover(
       controller: popover,
       // Share this groupId with AddressPill's nested ShadSelects so tapping

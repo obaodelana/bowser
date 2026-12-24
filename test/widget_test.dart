@@ -99,7 +99,7 @@ void main() {
     expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(BrowserBar), findsOneWidget);
     expect(find.byType(TranslationControl), findsOneWidget);
-    expect(find.byType(AddressPill), findsNothing);
+    expect(find.byType(AddressPill), findsOneWidget);
     expect(find.byTooltip('Hide sidebar'), findsOneWidget);
 
     await _searchAndOpen(tester, 'john 1');
@@ -544,7 +544,6 @@ void main() {
     expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
     expect(find.byType(MobileBrowserBar), findsOneWidget);
-    expect(find.byType(TranslationControl), findsOneWidget);
     expect(find.text('1 search'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
