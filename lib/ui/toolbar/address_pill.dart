@@ -158,8 +158,9 @@ class _AddressPillState extends ConsumerState<AddressPill> {
                   widget.onNavigate?.call();
                   return;
                 }
-                // Stage the book, then open the chapter selector. No
-                // navigation happens until a chapter is chosen.
+                // Stage the book so the chapter dropdown remounts with no
+                // chapter pre-selected; picking chapter 1 always registers
+                // as a fresh selection instead of a no-op/reset (issue #28).
                 setState(() => _pendingBookId = id);
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) _chapterPopover.show();
@@ -172,11 +173,11 @@ class _AddressPillState extends ConsumerState<AddressPill> {
             width: 64,
             child: _segment<int>(
               width: 64,
-              // Keep a stable key so _chapterPopover stays attached when
-              // _pendingBookId stages a new book (ShadSelect.didUpdateWidget
-              // updates the selected value when initialValue changes).
-              key: const ValueKey('chapter-segment'),
-              value: effectiveChapter,
+              // Key by the active/staged book and chapter so staging a new
+              // book mounts a fresh ShadSelect with initialValue: null (no
+              // pre-selected chapter 1) while reusing _chapterPopover.
+              key: ValueKey('chapter-${pending ?? bookId}-$chapter'),
+              value: pending != null ? null : chapter,
               label: '$effectiveChapter',
               options: [
                 for (final c in effectiveChapters) (value: c, label: '$c'),
@@ -219,7 +220,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   /// rendered white-on-white in the light theme (issue #12 review).
   Widget _segment<T>({
     required Key key,
-    required T value,
+    required T? value,
     required String label,
     required List<({T value, String label})> options,
     required bool enabled,
@@ -240,6 +241,12 @@ class _AddressPillState extends ConsumerState<AddressPill> {
         return ShadSelect<T>(
           key: key,
           initialValue: value,
+          placeholder: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: p.mutedForeground),
+          ),
           // The options menu is exactly as wide as this segment box
           // (issue #12 review): without maxWidth it sizes to the
           // widest option and overflows the trigger.

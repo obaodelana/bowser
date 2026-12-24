@@ -343,6 +343,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Regression (issue #28): selecting chapter 1 of a newly staged book must
+  // navigate instead of deselecting and resetting back to the previous book.
+  testWidgets(
+    'picking chapter 1 of a staged book navigates on desktop and mobile',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
+
+      // Desktop: stage Genesis, then pick chapter 1.
+      await tester.tap(find.byType(ShadSelect<String>).at(1));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<String>, 'Genesis'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
+      await tester.pumpAndSettle();
+      expect(find.text('John 1 BAB'), findsWidgets);
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<int>, '1').first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<int>, '1').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Genesis 1 BAB'), findsWidgets);
+
+      // Mobile: open the bottom reference picker, stage Matthew, pick chapter 1.
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MobileBrowserBar),
+          matching: find.text('Genesis 1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AddressPill),
+              matching: find.byType(ShadSelect<String>),
+            )
+            .at(1),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<String>, 'Matthew'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<String>, 'Matthew'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(ShadOption<int>, '1').first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ShadOption<int>, '1').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Matthew 1 BAB'), findsWidgets);
+      expect(find.byType(AddressPill), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('narrow bar folds translation dropdown into reference popover', (
     tester,
   ) async {
