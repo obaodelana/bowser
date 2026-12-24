@@ -47,6 +47,7 @@ class AddressPill extends ConsumerStatefulWidget {
 
 class _AddressPillState extends ConsumerState<AddressPill> {
   final _chapterPopover = ShadPopoverController();
+  late final ShadSelectController<int> _chapterController;
 
   /// Book staged by the book dropdown, awaiting a chapter choice.
   String? _pendingBookId;
@@ -54,6 +55,16 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   @override
   void initState() {
     super.initState();
+    final initialChapter = ref
+        .read(studySessionProvider)
+        .space
+        .activeTab
+        ?.currentStudyTab
+        .location
+        ?.chapter;
+    _chapterController = ShadSelectController<int>(
+      initialValue: initialChapter == null ? const {} : {initialChapter},
+    );
     _chapterPopover.addListener(_onChapterPopoverToggle);
   }
 
@@ -61,14 +72,25 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   void dispose() {
     _chapterPopover.removeListener(_onChapterPopoverToggle);
     _chapterPopover.dispose();
+    _chapterController.dispose();
     super.dispose();
   }
 
   /// Abandoning the chapter menu (tap outside / Escape — anything that
   /// closes it without a selection clearing [_pendingBookId] first)
-  /// drops the staged book.
+  /// drops the staged book and restores the active chapter selection.
   void _onChapterPopoverToggle() {
     if (!_chapterPopover.isOpen && _pendingBookId != null && mounted) {
+      final currentChapter = ref
+          .read(studySessionProvider)
+          .space
+          .activeTab
+          ?.currentStudyTab
+          .location
+          ?.chapter;
+      _chapterController.value = currentChapter == null
+          ? const {}
+          : {currentChapter};
       setState(() => _pendingBookId = null);
     }
   }
@@ -76,6 +98,19 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
+    // Keep the chapter controller aligned with external navigation (history,
+    // chapter arrows, search, tab switches) when no book pick is staged.
+    ref.listen<int?>(
+      studySessionProvider.select(
+        (library) => library.space.activeTab?.currentStudyTab.location?.chapter,
+      ),
+      (_, nextChapter) {
+        if (_pendingBookId != null) return;
+        _chapterController.value = nextChapter == null
+            ? const {}
+            : {nextChapter};
+      },
+    );
     final anchor = ref.watch(
       studySessionProvider.select(
         (library) => library.space.activeTab?.currentStudyTab,
@@ -165,8 +200,11 @@ class _AddressPillState extends ConsumerState<AddressPill> {
                   widget.onNavigate?.call();
                   return;
                 }
-                // Stage the book, then open the chapter selector. No
-                // navigation happens until a chapter is chosen.
+                // Stage the book and clear any pre-selected chapter so
+                // picking chapter 1 (even from another book's chapter 1)
+                // always registers as a fresh selection instead of a
+                // deselection/reset (issue #28).
+                _chapterController.value = const {};
                 setState(() => _pendingBookId = id);
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) _chapterPopover.show();
@@ -180,10 +218,10 @@ class _AddressPillState extends ConsumerState<AddressPill> {
             child: _segment<int>(
               width: 64,
               // Keep a stable key so _chapterPopover stays attached when
-              // _pendingBookId stages a new book (ShadSelect.didUpdateWidget
-              // updates the selected value when initialValue changes).
+              // _pendingBookId stages a new book.
               key: const ValueKey('chapter-segment'),
-              value: effectiveChapter,
+              value: pending != null ? null : effectiveChapter,
+              controller: _chapterController,
               label: '$effectiveChapter',
               options: [
                 for (final c in effectiveChapters) (value: c, label: '$c'),
@@ -195,6 +233,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
                 // Clear pending *before* the popover-close listener runs
                 // so it does not fight the navigation.
                 setState(() => _pendingBookId = null);
+                _chapterController.value = {c};
                 session.goToReference(bookId: effectiveBookId, chapter: c);
                 widget.onNavigate?.call();
               },
@@ -226,12 +265,13 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   /// rendered white-on-white in the light theme (issue #12 review).
   Widget _segment<T>({
     required Key key,
-    required T value,
+    required T? value,
     required String label,
     required List<({T value, String label})> options,
     required bool enabled,
     required double width,
     required ValueChanged<T> onChanged,
+    ShadSelectController<T>? controller,
     ShadPopoverController? popoverController,
     Object? groupId,
   }) {
@@ -246,7 +286,14 @@ class _AddressPillState extends ConsumerState<AddressPill> {
         );
         return ShadSelect<T>(
           key: key,
-          initialValue: value,
+          controller: controller,
+          initialValue: controller == null ? value : null,
+          placeholder: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: p.mutedForeground),
+          ),
           // The options menu is exactly as wide as this segment box
           // (issue #12 review): without maxWidth it sizes to the
           // widest option and overflows the trigger.
