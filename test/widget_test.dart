@@ -1185,17 +1185,32 @@ void main() {
   });
 
   testWidgets(
-    'the shared bar search starts blank on new-tab and reading pages',
+    'the new-tab bar preserves its query while reading-tab bar starts blank',
     (tester) async {
       _desktop(tester);
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
 
-      // Opening from a keyword search on the new-tab page clears the omnibox.
+      // A keyword search from the new-tab page is stored with its results.
       await _searchAndOpen(tester, 'shepherd');
       expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+      await _tapNewTab(tester);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ShadInput>(
+              find.byKey(const ValueKey('browser-search-field-input')),
+            )
+            .controller!
+            .text,
+        'shepherd',
+      );
+      expect(find.text('Psalms 23:1'), findsOneWidget);
 
-      // The bar field starts blank on the reading page.
+      // Navigating to a reading tab clears the bar (never inherits the
+      // new-tab query) and preserves the stored query for when we return.
+      await tester.tap(find.text('Psalms 23 BAB').first);
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey('browser-search-field-input')),
       );
@@ -1210,7 +1225,8 @@ void main() {
         isEmpty,
       );
 
-      // Choosing a reference overrides the active tab and clears the field.
+      // Choosing a reference on a reading tab overrides the tab and never
+      // overwrites the new-tab page's stored query.
       await _searchAndOpen(tester, 'genesis 1');
       await tester.pumpAndSettle();
       expect(find.textContaining('Let there be light'), findsOneWidget);
@@ -1230,7 +1246,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      // Returning to the new-tab page keeps the omnibox blank.
+      // Returning to the new-tab page restores the stored keyword query and
+      // results; typing a new draft and navigating away preserves the draft.
       await _tapNewTab(tester);
       await tester.pumpAndSettle();
       expect(
@@ -1240,8 +1257,56 @@ void main() {
             )
             .controller!
             .text,
-        isEmpty,
+        'shepherd',
       );
+      expect(find.text('Psalms 23:1'), findsOneWidget);
+
+      await tester.enterText(_searchField(tester), 'light');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Genesis 1 BAB').first);
+      await tester.pumpAndSettle();
+      await _tapNewTab(tester);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ShadInput>(
+              find.byKey(const ValueKey('browser-search-field-input')),
+            )
+            .controller!
+            .text,
+        'light',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'desktop search bar auto-focuses on navigating to the new tab page',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      bool searchHasFocus() {
+        final editable = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('browser-search-field-input')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        return editable.focusNode.hasFocus;
+      }
+
+      // Initial empty workspace lands on the new-tab page with focus in bar.
+      expect(searchHasFocus(), isTrue);
+
+      // Opening a reading tab unfocuses the bar.
+      await _searchAndOpen(tester, 'john 1');
+      expect(searchHasFocus(), isFalse);
+
+      // Navigating back to the new-tab page auto-focuses the bar again.
+      await _tapNewTab(tester);
+      expect(searchHasFocus(), isTrue);
       expect(tester.takeException(), isNull);
     },
   );
