@@ -331,7 +331,9 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
         size: compact ? 15 : 18,
         color: focused ? p.foreground : p.mutedForeground,
       ),
-      trailing: compact ? null : const ShortcutHint('↵', bordered: true),
+      trailing: ref.watch(hardwareKeyboardConnectedProvider)
+          ? const ShortcutHint('↵', bordered: true)
+          : null,
       gap: compact ? 10 : 14,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 12 : 16,

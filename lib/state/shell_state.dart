@@ -1,7 +1,16 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart'
+    show
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyEvent,
+        MethodChannel,
+        MissingPluginException,
+        PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/bible_page_store.dart';
@@ -1514,6 +1523,94 @@ class NavMenuOpenState extends Notifier<bool> {
   bool build() => false;
 
   void setOpen(bool open) => state = open;
+}
+
+const _hardwareKeyboardChannel = MethodChannel('bowser/hardware_keyboard');
+
+/// Whether a physical (hardware) keyboard is connected to the device.
+///
+/// Shortcut indicators (`ShortcutHint`) are gated on this rather than on
+/// viewport width, so tablets without a keyboard stay uncluttered while
+/// phones or narrow desktop windows with a keyboard still surface them.
+///
+/// Desktop platforms (`macOS`, `windows`, `linux`) default to `true`.
+/// Mobile platforms (`iOS`, `android`) default to `false` and listen to:
+/// 1. The native `bowser/hardware_keyboard` channel (iOS `GCKeyboard`,
+///    Android `InputManager`), which reports both attach and detach live.
+/// 2. `HardwareKeyboard.instance` key events as a cross-platform fallback
+///    (mobile web, or environments without the native channel).
+final hardwareKeyboardConnectedProvider =
+    NotifierProvider<HardwareKeyboardConnectedState, bool>(
+      HardwareKeyboardConnectedState.new,
+    );
+
+class HardwareKeyboardConnectedState extends Notifier<bool> {
+  @override
+  bool build() {
+    final isDesktop =
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    if (isDesktop) return true;
+
+    bool onKeyEvent(KeyEvent event) {
+      if (event is KeyDownEvent && !state) {
+        state = true;
+      }
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(onKeyEvent);
+    var disposed = false;
+    var channelAttached = false;
+    ref.onDispose(() {
+      disposed = true;
+      HardwareKeyboard.instance.removeHandler(onKeyEvent);
+      if (channelAttached) {
+        _hardwareKeyboardChannel.setMethodCallHandler(null);
+      }
+    });
+
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android)) {
+      unawaited(
+        _attachNativeChannel(
+          isDisposed: () => disposed,
+          onAttached: () => channelAttached = true,
+        ),
+      );
+    }
+    return false;
+  }
+
+  Future<void> _attachNativeChannel({
+    required bool Function() isDisposed,
+    required void Function() onAttached,
+  }) async {
+    try {
+      final connected = await _hardwareKeyboardChannel.invokeMethod<bool>(
+        'isConnected',
+      );
+      if (isDisposed()) return;
+      if (connected != null) {
+        state = connected;
+      }
+      onAttached();
+      _hardwareKeyboardChannel.setMethodCallHandler((call) async {
+        if (!isDisposed() &&
+            call.method == 'onChanged' &&
+            call.arguments is bool) {
+          state = call.arguments as bool;
+        }
+      });
+    } on MissingPluginException {
+      // No native handler registered (e.g. widget tests); rely on
+      // HardwareKeyboard key events.
+    } on PlatformException {
+      // Fall back to HardwareKeyboard key events.
+    }
+  }
 }
 
 /// How many verses the chapter of [key] — a (translation, book, chapter)
