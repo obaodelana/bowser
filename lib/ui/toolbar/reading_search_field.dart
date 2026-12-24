@@ -49,6 +49,7 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
   // focus entirely with the field.
   final _layerLink = LayerLink();
   final _overlayController = OverlayPortalController();
+  final _tapRegionGroupId = Object();
   bool _menuOpen = false;
 
   /// Assigned in initState: `ref` is unsafe to use inside dispose().
@@ -60,6 +61,9 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
   bool _pointerMoved = false;
   double _fieldWidth = 320;
   bool _programmatic = false;
+  bool _suppressAutoFocusMenu = false;
+
+  bool get _isNewTab => ref.read(activeTabProvider) == null;
 
   @override
   void initState() {
@@ -71,6 +75,66 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
     // so it works even while the field already has focus (re-select).
     ref.listenManual<int>(searchFocusRequestProvider, (prev, next) {
       if (prev != next) _focusAndOpen();
+    });
+    // Sync the field with the active destination: on the new-tab page it
+    // restores the space's stored query (and auto-focuses on desktop); on
+    // reading tabs it starts blank without touching the stored query.
+    ref.listenManual<bool>(activeTabProvider.select((tab) => tab == null), (
+      wasNewTab,
+      isNewTab,
+    ) {
+      if (wasNewTab == isNewTab) return;
+      if (isNewTab) {
+        _syncNewTabState(autoFocus: !widget.compact);
+      } else {
+        _closePopover();
+        _setText('');
+        _focus.unfocus();
+      }
+    });
+    ref.listenManual<String>(activeSpaceIdProvider, (prev, next) {
+      if (prev != next && _isNewTab) {
+        _syncNewTabState(autoFocus: !widget.compact);
+      }
+    });
+    if (_isNewTab) {
+      _syncNewTabState(autoFocus: !widget.compact);
+    }
+  }
+
+  void _setText(String text) {
+    _debounceTimer?.cancel();
+    _programmatic = true;
+    _controller.text = text;
+    _controller.selection = TextSelection.collapsed(offset: text.length);
+    _programmatic = false;
+    _debouncedQuery = text;
+    _highlight = 0;
+    _pointerMoved = false;
+    if (mounted) setState(() {});
+  }
+
+  void _syncNewTabState({required bool autoFocus}) {
+    final spaceId = ref.read(activeSpaceIdProvider);
+    final stored = ref.read(newTabQueryProvider)[spaceId] ?? '';
+    _setText(stored);
+    if (!autoFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isNewTab) return;
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) return;
+      // Auto-focus ready for typing; only pop open the results overlay
+      // immediately when restoring a non-empty stored query so an empty
+      // new-tab page isn't covered by a redundant recents menu.
+      _suppressAutoFocusMenu = stored.isEmpty;
+      _focus.requestFocus();
+      if (stored.isNotEmpty) {
+        _controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: stored.length,
+        );
+        _showMenu();
+      }
     });
   }
 
@@ -98,6 +162,11 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
 
   void _onFocus() {
     if (!_focus.hasFocus) return;
+    if (_suppressAutoFocusMenu) {
+      _suppressAutoFocusMenu = false;
+      if (mounted) setState(() {});
+      return;
+    }
     _focusAndOpen();
   }
 
@@ -144,6 +213,13 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
     _highlight = 0;
     _pointerMoved = false;
     final text = _controller.text;
+    if (_isNewTab) {
+      final spaceId = ref.read(activeSpaceIdProvider);
+      ref.read(newTabQueryProvider.notifier).set(spaceId, text);
+    }
+    if (text.isNotEmpty && !_menuOpen) {
+      _showMenu();
+    }
     if (text.isEmpty) {
       _debounceTimer?.cancel();
       _debouncedQuery = '';
@@ -168,6 +244,10 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
       _debouncedQuery = value;
       setState(() {});
     }
+    final sub = ref.listenManual<AsyncValue<List<SearchSuggestion>>>(
+      searchSuggestionsProvider(value),
+      (prev, next) {},
+    );
     try {
       final rows = await ref.read(searchSuggestionsProvider(value).future);
       final selectable = rows.where((row) => row.anchor != null).toList();
@@ -176,6 +256,8 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
       }
     } catch (_) {
       // Nothing valid resolved; keep the popover up for correction.
+    } finally {
+      sub.close();
     }
   }
 
@@ -184,15 +266,18 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
   /// verse panel, mirroring the old overlay/inline behaviour.
   void _choose(SearchSuggestion suggestion) {
     final anchor = suggestion.anchor;
+    final wasNewTab = _isNewTab;
+    final spaceId = ref.read(activeSpaceIdProvider);
     _closePopover();
     if (anchor == null) return;
+    if (wasNewTab && !suggestion.fromKeywordSearch) {
+      // A reference clears the stored new-tab query once opened; keyword
+      // searches keep theirs so returning to the new-tab page restores them.
+      ref.read(newTabQueryProvider.notifier).set(spaceId, '');
+    }
     ref.read(studySessionProvider.notifier).overrideActiveTab(anchor);
-    _programmatic = true;
-    _controller.clear();
-    _programmatic = false;
-    _debouncedQuery = '';
+    _setText('');
     _focus.unfocus();
-    if (mounted) setState(() {});
     final verse = anchor.location?.verse;
     if (verse != null && verse > 1) {
       final tab = ref.read(activeTabProvider);
@@ -249,129 +334,135 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
           secondaryFocusedBorder: ShadBorder.none,
           disableSecondaryBorder: true,
         );
-        return Focus(
-          canRequestFocus: false,
-          onKeyEvent: _handleKey,
-          child: Listener(
-            onPointerMove: (_) => _pointerMoved = true,
-            child: CompositedTransformTarget(
-              link: _layerLink,
-              child: OverlayPortal(
-                controller: _overlayController,
-                overlayChildBuilder: (overlayContext) {
-                  if (!_menuOpen) return const SizedBox.shrink();
-                  return Stack(
-                    children: [
-                      // Tap-outside barrier: closes the menu (and clears
-                      // navMenuOpen via _closePopover).
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _closePopover,
-                          child: const SizedBox.shrink(),
-                        ),
-                      ),
-                      CompositedTransformFollower(
-                        link: _layerLink,
-                        targetAnchor: widget.opensAbove
-                            ? Alignment.topLeft
-                            : Alignment.bottomLeft,
-                        followerAnchor: widget.opensAbove
-                            ? Alignment.bottomLeft
-                            : Alignment.topLeft,
-                        offset: widget.opensAbove
-                            ? const Offset(0, -4)
-                            : const Offset(0, 4),
-                        // Exactly as wide as the field (issue #12
-                        // review): fixed-width box, padding inside it.
-                        // No Align here: it inflates the follower to
-                        // full overlay height and breaks the upward
-                        // (mobile) anchor.
-                        child: SizedBox(
-                          width: _fieldWidth,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: p.popover,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: p.border),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.12),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 6),
+        return TapRegion(
+          groupId: _tapRegionGroupId,
+          onTapOutside: (_) {
+            if (_menuOpen) _closePopover();
+            if (_focus.hasFocus) _focus.unfocus();
+          },
+          child: Focus(
+            canRequestFocus: false,
+            onKeyEvent: _handleKey,
+            child: Listener(
+              onPointerMove: (_) => _pointerMoved = true,
+              child: CompositedTransformTarget(
+                link: _layerLink,
+                child: OverlayPortal(
+                  controller: _overlayController,
+                  overlayChildBuilder: (overlayContext) {
+                    if (!_menuOpen) return const SizedBox.shrink();
+                    // Stack provides loose constraints so SizedBox(width:
+                    // _fieldWidth) matches the field width instead of
+                    // inheriting OverlayPortal's tight screen constraints.
+                    return Stack(
+                      children: [
+                        CompositedTransformFollower(
+                          link: _layerLink,
+                          targetAnchor: widget.opensAbove
+                              ? Alignment.topLeft
+                              : Alignment.bottomLeft,
+                          followerAnchor: widget.opensAbove
+                              ? Alignment.bottomLeft
+                              : Alignment.topLeft,
+                          offset: widget.opensAbove
+                              ? const Offset(0, -4)
+                              : const Offset(0, 4),
+                          // Exactly as wide as the field (issue #12 review):
+                          // fixed-width box, padding inside it. Wrapped in a
+                          // shared TapRegion so clicking a result row stays
+                          // inside while clicking sidebar/page controls closes
+                          // the menu without eating the tap.
+                          child: TapRegion(
+                            groupId: _tapRegionGroupId,
+                            child: SizedBox(
+                              width: _fieldWidth,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: p.popover,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: p.border),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      blurRadius: 18,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxHeight: 420,
-                                ),
-                                child: SingleChildScrollView(
-                                  child: SuggestionList(
-                                    suggestions: suggestions,
-                                    highlight: _highlight,
-                                    compact: true,
-                                    onSelect: _choose,
-                                    onHover: (index) {
-                                      if (!_pointerMoved) return;
-                                      setState(() => _highlight = index);
-                                    },
-                                    emptyHint: _debouncedQuery.isEmpty
-                                        ? 'Try John 1:1   or   “in the beginning”'
-                                        : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxHeight: 420,
+                                    ),
+                                    child: SingleChildScrollView(
+                                      child: SuggestionList(
+                                        suggestions: suggestions,
+                                        highlight: _highlight,
+                                        compact: true,
+                                        onSelect: _choose,
+                                        onHover: (index) {
+                                          if (!_pointerMoved) return;
+                                          setState(() => _highlight = index);
+                                        },
+                                        emptyHint: _debouncedQuery.isEmpty
+                                            ? 'Try John 1:1   or   “in the beginning”'
+                                            : null,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                },
-                child: BarControlContainer(
-                  focused: focused,
-                  expand: true,
-                  child: ShadInput(
-                    key: const ValueKey('browser-search-field-input'),
-                    controller: _controller,
-                    focusNode: _focus,
-                    onSubmitted: _onSubmitted,
-                    style: TextStyle(
-                      fontSize: compact ? 10 : 12,
-                      height: 1.5,
-                      color: p.foreground,
-                    ),
-                    cursorColor: p.mutedForeground,
-                    placeholder: Text(
-                      'Go to a passage or search your books',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      ],
+                    );
+                  },
+                  child: BarControlContainer(
+                    focused: focused,
+                    expand: true,
+                    child: ShadInput(
+                      key: const ValueKey('browser-search-field-input'),
+                      controller: _controller,
+                      focusNode: _focus,
+                      onSubmitted: _onSubmitted,
                       style: TextStyle(
                         fontSize: compact ? 10 : 12,
                         height: 1.5,
-                        color: p.mutedForeground,
+                        color: p.foreground,
                       ),
+                      cursorColor: p.mutedForeground,
+                      placeholder: Text(
+                        'Go to a passage or search your books',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: compact ? 10 : 12,
+                          height: 1.5,
+                          color: p.mutedForeground,
+                        ),
+                      ),
+                      leading: Icon(
+                        Icons.search,
+                        size: compact ? 15 : 18,
+                        color: focused ? p.foreground : p.mutedForeground,
+                      ),
+                      trailing: compact
+                          ? null
+                          : ShortcutHint(
+                              '${shortcutModifier(context)} L',
+                              bordered: true,
+                            ),
+                      gap: compact ? 10 : 14,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 12 : 16,
+                        vertical: 6,
+                      ),
+                      decoration: transparentInput,
                     ),
-                    leading: Icon(
-                      Icons.search,
-                      size: compact ? 15 : 18,
-                      color: focused ? p.foreground : p.mutedForeground,
-                    ),
-                    trailing: compact
-                        ? null
-                        : ShortcutHint(
-                            '${shortcutModifier(context)} L',
-                            bordered: true,
-                          ),
-                    gap: compact ? 10 : 14,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : 16,
-                      vertical: 6,
-                    ),
-                    decoration: transparentInput,
                   ),
                 ),
               ),

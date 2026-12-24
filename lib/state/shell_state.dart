@@ -438,17 +438,15 @@ class StudySession extends Notifier<StudyLibrary> {
     _notify();
   }
 
-  /// Navigates the active bible tab to an explicit reference — the address
-  /// bar's book/chapter dropdowns (issue #12). Unlike a search choice this
-  /// does NOT record recents: picking from the address is navigation in
-  /// place, like stepping chapters. It pushes onto the tab's own history
-  /// (so Back retraces it) and writes the visit log via [_navigate].
+  /// Navigates to an explicit reference — the address bar's book/chapter
+  /// dropdowns (issue #12 / #35). Unlike a search choice this does NOT record
+  /// recents: picking from the address is navigation, not search.
   ///
-  /// No-ops (never throws) when there is no active bible tab, the book is
-  /// unknown to the tab's translation, the chapter is not carried, or the
-  /// target is the current anchor — a duplicate history top would only
-  /// waste a Back step. Verse defaults to 1; verse > 1 seating/panel
-  /// behaviour is the caller's/search's job, not the dropdown's.
+  /// On an active bible tab it pushes onto the tab's own history (so Back
+  /// retraces it); on the new-tab page (`tab == null`) it opens a bible tab
+  /// in the active translation. No-ops (never throws) when the active tab is
+  /// non-bible, the book/chapter is unknown to the translation, or an active
+  /// tab is already at the target location.
   Future<void> goToReference({
     required String bookId,
     required int chapter,
@@ -456,28 +454,49 @@ class StudySession extends Notifier<StudyLibrary> {
   }) async {
     final tab = state.space.activeTab;
     final anchor = tab?.currentStudyTab;
-    if (tab == null ||
-        anchor == null ||
-        anchor.kind != StudyTabKind.bible ||
-        anchor.location == null) {
+    if (tab != null &&
+        (anchor == null ||
+            anchor.kind != StudyTabKind.bible ||
+            anchor.location == null)) {
       return;
     }
-    final shelf = await ref.read(
-      bookshelfForProvider(anchor.resourceId).future,
-    );
+    final String resourceId =
+        anchor?.resourceId ?? ref.read(activeTranslationIdProvider);
+    final shelf = await ref.read(bookshelfForProvider(resourceId).future);
     if (shelf == null) return;
     final book = shelf.byId(bookId);
     if (book == null || !shelf.chapters(bookId).contains(chapter)) return;
     final target = Location(bookId: bookId, chapter: chapter, verse: verse);
-    if (anchor.location == target) return;
-    tab.push(
-      StudyTab(
-        title: '${book.name} $chapter ${anchor.resourceId.toUpperCase()}',
-        kind: StudyTabKind.bible,
-        resourceId: anchor.resourceId,
-        location: target,
-      ),
+    if (tab != null && anchor?.location == target) return;
+    final next = StudyTab(
+      title: '${book.name} $chapter ${resourceId.toUpperCase()}',
+      kind: StudyTabKind.bible,
+      resourceId: resourceId,
+      location: target,
     );
+    if (tab != null) {
+      tab.push(next);
+    } else {
+      final space = state.space;
+      final existing = space.tabs.where((t) {
+        final cur = t.currentStudyTab;
+        final loc = cur.location;
+        return cur.kind == StudyTabKind.bible &&
+            cur.resourceId == resourceId &&
+            loc != null &&
+            loc.bookId == bookId &&
+            loc.chapter == chapter;
+      }).firstOrNull;
+      if (existing != null) {
+        if (existing.currentStudyTab != next) existing.push(next);
+        space.selectTab(existing.uuid);
+      } else {
+        final opened = Tab(uuid: 'sample-${_openedCount++}', history: [next]);
+        space
+          ..addTab(opened)
+          ..selectTab(opened.uuid);
+      }
+    }
     _navigate();
   }
 
@@ -952,6 +971,44 @@ final activeSpaceVisitsProvider = Provider<SpaceHistory>((ref) {
     spaceRecordsProvider.select(
       (records) => records[spaceId]?.visits ?? _emptyVisits,
     ),
+  );
+});
+
+/// Reference shown in the browser bar's address selector when no tab is
+/// active (new-tab page): the most recently visited bible chapter in the
+/// active space's visit log, or Genesis 1 in the active translation when the
+/// space has no visits yet.
+final defaultReferenceProvider = Provider<StudyTab>((ref) {
+  final translationId = ref.watch(activeTranslationIdProvider);
+  final visits = ref.watch(activeSpaceVisitsProvider);
+  final lastBible = visits.entries
+      .map((entry) => entry.studyTab)
+      .where(
+        (anchor) =>
+            anchor.kind == StudyTabKind.bible && anchor.location != null,
+      )
+      .firstOrNull;
+  if (lastBible != null) {
+    final loc = lastBible.location!;
+    final oldSuffix = ' ${lastBible.resourceId.toUpperCase()}';
+    final baseTitle = lastBible.title.endsWith(oldSuffix)
+        ? lastBible.title.substring(
+            0,
+            lastBible.title.length - oldSuffix.length,
+          )
+        : lastBible.title;
+    return StudyTab(
+      title: '$baseTitle ${translationId.toUpperCase()}',
+      kind: StudyTabKind.bible,
+      resourceId: translationId,
+      location: Location(bookId: loc.bookId, chapter: loc.chapter, verse: 1),
+    );
+  }
+  return StudyTab(
+    title: 'Genesis 1 ${translationId.toUpperCase()}',
+    kind: StudyTabKind.bible,
+    resourceId: translationId,
+    location: const Location(bookId: 'gen', chapter: 1, verse: 1),
   );
 });
 

@@ -67,9 +67,12 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
         (library) => library.space.activeTab?.currentStudyTab,
       ),
     );
-    final chipLabel = anchor == null
-        ? 'New tab'
-        : chapterTitleOf(anchor.title, anchor.resourceId);
+    final defaultRef = ref.watch(defaultReferenceProvider);
+    final effectiveAnchor = anchor ?? defaultRef;
+    final chipLabel = chapterTitleOf(
+      effectiveAnchor.title,
+      effectiveAnchor.resourceId,
+    );
     final tabCount = ref.watch(
       studySessionProvider.select((library) => library.space.tabs.length),
     );
@@ -88,6 +91,12 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
             (library) => library.space.activeTab?.canForward ?? false,
           ),
         ));
+    final panelOpen = ref.watch(
+      activePanelProvider.select((request) => request != null),
+    );
+    final panelKey = ref.watch(
+      activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
+    );
 
     Widget menuRow(IconData icon, String label, VoidCallback? onTap) {
       return ShadButton.ghost(
@@ -308,6 +317,13 @@ class _MobileBrowserBarState extends ConsumerState<MobileBrowserBar> {
                             Icons.arrow_forward,
                             'Forward',
                             canForward ? () => session.forward() : null,
+                          ),
+                          menuRow(
+                            Icons.view_sidebar_outlined,
+                            panelOpen ? 'Close panel' : 'Open panel',
+                            () => ref
+                                .read(tabPanelProvider.notifier)
+                                .toggle(panelKey),
                           ),
                           menuRow(
                             Icons.light_mode_outlined,

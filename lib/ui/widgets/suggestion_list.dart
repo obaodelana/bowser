@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/search_suggestion.dart';
+import 'icons/book_icon.dart';
 import 'quiet_row_button.dart';
 
 /// The shared result rows for passage search: selectable suggestion rows
@@ -112,6 +113,7 @@ class _SuggestionRowState extends State<SuggestionRow> {
 
   @override
   Widget build(BuildContext context) {
+    final anchor = widget.suggestion.anchor;
     return QuietRowButton(
       title: widget.suggestion.label,
       detail: widget.suggestion.detail,
@@ -119,6 +121,13 @@ class _SuggestionRowState extends State<SuggestionRow> {
       highlighted: widget.highlighted,
       onHover: widget.onHover,
       onPressed: widget.onSelect,
+      leading: anchor == null
+          ? null
+          : BookIcon(
+              bookId: anchor.location?.bookId,
+              kind: anchor.kind,
+              size: widget.compact ? 15 : 16,
+            ),
     );
   }
 }

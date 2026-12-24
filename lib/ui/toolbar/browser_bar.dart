@@ -180,14 +180,14 @@ class _ReferenceChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
-    final anchor = ref.watch(
+    final activeAnchor = ref.watch(
       studySessionProvider.select(
         (library) => library.space.activeTab?.currentStudyTab,
       ),
     );
-    final label = anchor == null
-        ? 'New tab'
-        : chapterTitleOf(anchor.title, anchor.resourceId);
+    final defaultRef = ref.watch(defaultReferenceProvider);
+    final anchor = activeAnchor ?? defaultRef;
+    final label = chapterTitleOf(anchor.title, anchor.resourceId);
     return ShadPopover(
       controller: popover,
       // Share this groupId with AddressPill's nested ShadSelects so tapping

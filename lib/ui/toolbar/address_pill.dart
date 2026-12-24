@@ -76,24 +76,17 @@ class _AddressPillState extends ConsumerState<AddressPill> {
   @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
-    final anchor = ref.watch(
+    final activeAnchor = ref.watch(
       studySessionProvider.select(
         (library) => library.space.activeTab?.currentStudyTab,
       ),
     );
-    final location = anchor?.location;
-    final isBible =
-        anchor != null && anchor.kind == StudyTabKind.bible && location != null;
+    final hasActiveTab = activeAnchor != null;
+    final defaultRef = ref.watch(defaultReferenceProvider);
+    final anchor = activeAnchor ?? defaultRef;
+    final location = anchor.location;
+    final isBible = anchor.kind == StudyTabKind.bible && location != null;
 
-    if (anchor == null) {
-      return _pillShell(
-        p,
-        Text(
-          'New tab',
-          style: TextStyle(fontSize: 11, color: p.mutedForeground),
-        ),
-      );
-    }
     if (!isBible) {
       return _pillShell(
         p,
@@ -151,7 +144,7 @@ class _AddressPillState extends ConsumerState<AddressPill> {
               enabled: shelf != null,
               groupId: widget.popoverGroupId,
               onChanged: (id) {
-                if (id == bookId) {
+                if (hasActiveTab && id == bookId) {
                   setState(() => _pendingBookId = null);
                   return;
                 }
