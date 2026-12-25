@@ -22,6 +22,8 @@ import 'package:bowser/ui/widgets/icons/asset_icon.dart';
 import 'package:bowser/ui/widgets/icons/study_space_icon.dart';
 import 'package:bowser/ui/widgets/shortcut_hint.dart';
 import 'package:bowser/ui/widgets/suggestion_list.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/rendering.dart';
@@ -140,6 +142,8 @@ void main() {
   testWidgets('desktop hints show and the bundled translation selector opens', (
     tester,
   ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     _desktop(tester);
     await tester.pumpWidget(_scope());
     await tester.pumpAndSettle();
@@ -1670,6 +1674,137 @@ void main() {
     expect(find.text('Go to a passage or search your books'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Cmd+S and Ctrl+S toggle the sidebar on desktop and sheet on compact',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      // Desktop: sidebar starts visible.
+      expect(find.byType(StudySidebar), findsOneWidget);
+
+      // Cmd+S hides the desktop sidebar.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(StudySidebar), findsNothing);
+
+      // Ctrl+S shows the desktop sidebar again.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(StudySidebar), findsOneWidget);
+
+      // Alt+Ctrl+S is ignored so AltGr / Option combos fall through.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(StudySidebar), findsOneWidget);
+
+      // Compact: resize to phone viewport; panel starts closed.
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsNothing);
+
+      // Cmd+S opens the mobile study panel sheet.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsOneWidget);
+      expect(find.byType(StudySidebar), findsOneWidget);
+
+      // Cmd+S again closes the sheet.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsNothing);
+
+      // Ctrl+S opens it, Alt+Ctrl+S is ignored, Ctrl+S closes it.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadSheet), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'shortcut hints follow hardware keyboard connection across screen sizes',
+    (tester) async {
+      // Large screen on Android without a keyboard (e.g. tablet): no hints.
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsNothing);
+
+      // A hardware key event reveals the shortcut hints dynamically.
+      await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsNWidgets(2));
+
+      // Compact screen on macOS (narrow desktop window) still shows hints.
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      _desktop(tester, width: 390, height: 844);
+      await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: _scope()));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsOneWidget); // inline ↵
+      await _openMobileTabs(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ShadSheet),
+          matching: find.byType(ShortcutHint),
+        ),
+        findsOneWidget, // sidebar ⌘ T
+      );
+      await tester.tap(find.byTooltip('Close study panel'));
+      await tester.pumpAndSettle();
+
+      // Built-in mouse detection on iOS toggles hints live on attach/detach.
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      _desktop(tester);
+      await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: _scope()));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(100, 100));
+      addTearDown(mouse.removePointer);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsNWidgets(2));
+
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('arrows walk chapters sideways and verses up and down', (
     tester,

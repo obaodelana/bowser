@@ -12,14 +12,8 @@ import 'study_space_switcher.dart';
 /// Watches the session directly. [onAfterNavigate] lets a mobile panel close
 /// itself after any selection; the desktop sidebar omits it.
 class StudySidebar extends ConsumerWidget {
-  const StudySidebar({
-    super.key,
-    required this.compact,
-    this.showShortcutHints = true,
-    this.onAfterNavigate,
-  });
+  const StudySidebar({super.key, required this.compact, this.onAfterNavigate});
   final bool compact;
-  final bool showShortcutHints;
   final VoidCallback? onAfterNavigate;
 
   void _openTab(WidgetRef ref, String? id) {
@@ -50,6 +44,7 @@ class StudySidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
     final session = ref.watch(studySessionProvider);
+    final hasKeyboard = ref.watch(hardwareKeyboardConnectedProvider);
     final space = session.space;
     // Short landscape phones need the header and switcher to yield height
     // to the tab list (and avoid overflowing the sheet's SafeArea).
@@ -113,7 +108,7 @@ class StudySidebar extends ConsumerWidget {
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
-                  if (!compact && showShortcutHints)
+                  if (hasKeyboard)
                     ShortcutHint('${shortcutModifier(context)} T'),
                 ],
               ),

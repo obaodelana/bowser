@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/rendering.dart' show RendererBinding;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/bible_page_store.dart';
@@ -1514,6 +1518,57 @@ class NavMenuOpenState extends Notifier<bool> {
   bool build() => false;
 
   void setOpen(bool open) => state = open;
+}
+
+/// Whether a physical keyboard or mouse is present on the device.
+///
+/// Shortcut indicators (`ShortcutHint`) are gated on this rather than on
+/// viewport width, so tablets without a keyboard stay uncluttered while
+/// phones or narrow desktop windows with keyboard/mouse input still surface
+/// them.
+///
+/// Desktop platforms (`macOS`, `windows`, `linux`) default to `true`.
+/// Other platforms (`iOS`, `android`, mobile web) use Flutter's built-in
+/// `RendererBinding.instance.mouseTracker` (mouse/trackpad connection) and
+/// `HardwareKeyboard.instance` (physical key events) with no native channels.
+final hardwareKeyboardConnectedProvider =
+    NotifierProvider<HardwareKeyboardConnectedState, bool>(
+      HardwareKeyboardConnectedState.new,
+    );
+
+class HardwareKeyboardConnectedState extends Notifier<bool> {
+  @override
+  bool build() {
+    final isDesktop =
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    if (isDesktop) return true;
+
+    final mouseTracker = RendererBinding.instance.mouseTracker;
+    var seenHardwareKey = false;
+
+    void onMouseChange() {
+      state = seenHardwareKey || mouseTracker.mouseIsConnected;
+    }
+
+    bool onKeyEvent(KeyEvent event) {
+      if (event is KeyDownEvent && !seenHardwareKey) {
+        seenHardwareKey = true;
+        state = true;
+      }
+      return false;
+    }
+
+    mouseTracker.addListener(onMouseChange);
+    HardwareKeyboard.instance.addHandler(onKeyEvent);
+    ref.onDispose(() {
+      mouseTracker.removeListener(onMouseChange);
+      HardwareKeyboard.instance.removeHandler(onKeyEvent);
+    });
+
+    return mouseTracker.mouseIsConnected;
+  }
 }
 
 /// How many verses the chapter of [key] — a (translation, book, chapter)

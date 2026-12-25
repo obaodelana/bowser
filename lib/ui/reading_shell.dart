@@ -29,6 +29,8 @@ class ReadingShell extends ConsumerStatefulWidget {
 class _ReadingShellState extends ConsumerState<ReadingShell> {
   bool _panelOpen = false;
   bool _desktopSidebarVisible = true;
+  bool _compact = false;
+  double _studyPanelWidth = ReadingLayout.sidebarWidth;
   int _newTabCounter = 0;
 
   @override
@@ -49,6 +51,15 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
     final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
     if (isModifier && event.logicalKey == LogicalKeyboardKey.keyT) {
       _openNewTab();
+      return true;
+    }
+    // Cmd/Ctrl+S toggles the sidebar on desktop or the study-panel sheet
+    // on compact viewports (issue #32). Alt is excluded so Option/AltGr
+    // combinations fall through.
+    if (isModifier &&
+        !keyboard.isAltPressed &&
+        event.logicalKey == LogicalKeyboardKey.keyS) {
+      _toggleSidebar();
       return true;
     }
     // Cmd/Ctrl+W closes the active tab the way the sidebar's × does; on
@@ -102,6 +113,18 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
     setState(() => _newTabCounter++);
   }
 
+  void _toggleSidebar() {
+    if (_compact) {
+      if (_panelOpen) {
+        _closePanel();
+      } else {
+        _openPanel(_studyPanelWidth);
+      }
+    } else {
+      setState(() => _desktopSidebarVisible = !_desktopSidebarVisible);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -110,6 +133,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       // reading column too narrow for the chapter controls.
       final compact =
           constraints.maxWidth <= 700 || constraints.maxHeight < 480;
+      _compact = compact;
       // The panel belongs to a tab: the active tab's own request (or the
       // new-tab view's) decides both whether the panel is up and what it
       // shows, so switching tabs swaps panel states. The verse panel
@@ -159,6 +183,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       final studyPanelWidth = ReadingLayout.sidebarOverlayWidth(
         constraints.maxWidth,
       );
+      _studyPanelWidth = studyPanelWidth;
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
