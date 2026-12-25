@@ -3,14 +3,9 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart'
-    show
-        HardwareKeyboard,
-        KeyDownEvent,
-        KeyEvent,
-        MethodChannel,
-        MissingPluginException,
-        PlatformException;
+    show HardwareKeyboard, KeyDownEvent, KeyEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/bible_page_store.dart';
@@ -1525,20 +1520,17 @@ class NavMenuOpenState extends Notifier<bool> {
   void setOpen(bool open) => state = open;
 }
 
-const _hardwareKeyboardChannel = MethodChannel('bowser/hardware_keyboard');
-
-/// Whether a physical (hardware) keyboard is connected to the device.
+/// Whether a physical keyboard or mouse is present on the device.
 ///
 /// Shortcut indicators (`ShortcutHint`) are gated on this rather than on
 /// viewport width, so tablets without a keyboard stay uncluttered while
-/// phones or narrow desktop windows with a keyboard still surface them.
+/// phones or narrow desktop windows with keyboard/mouse input still surface
+/// them.
 ///
 /// Desktop platforms (`macOS`, `windows`, `linux`) default to `true`.
-/// Mobile platforms (`iOS`, `android`) default to `false` and listen to:
-/// 1. The native `bowser/hardware_keyboard` channel (iOS `GCKeyboard`,
-///    Android `InputManager`), which reports both attach and detach live.
-/// 2. `HardwareKeyboard.instance` key events as a cross-platform fallback
-///    (mobile web, or environments without the native channel).
+/// Other platforms (`iOS`, `android`, mobile web) use Flutter's built-in
+/// `RendererBinding.instance.mouseTracker` (mouse/trackpad connection) and
+/// `HardwareKeyboard.instance` (physical key events) with no native channels.
 final hardwareKeyboardConnectedProvider =
     NotifierProvider<HardwareKeyboardConnectedState, bool>(
       HardwareKeyboardConnectedState.new,
@@ -1553,63 +1545,29 @@ class HardwareKeyboardConnectedState extends Notifier<bool> {
         defaultTargetPlatform == TargetPlatform.linux;
     if (isDesktop) return true;
 
+    final mouseTracker = RendererBinding.instance.mouseTracker;
+    var seenHardwareKey = false;
+
+    void onMouseChange() {
+      state = seenHardwareKey || mouseTracker.mouseIsConnected;
+    }
+
     bool onKeyEvent(KeyEvent event) {
-      if (event is KeyDownEvent && !state) {
+      if (event is KeyDownEvent && !seenHardwareKey) {
+        seenHardwareKey = true;
         state = true;
       }
       return false;
     }
 
+    mouseTracker.addListener(onMouseChange);
     HardwareKeyboard.instance.addHandler(onKeyEvent);
-    var disposed = false;
-    var channelAttached = false;
     ref.onDispose(() {
-      disposed = true;
+      mouseTracker.removeListener(onMouseChange);
       HardwareKeyboard.instance.removeHandler(onKeyEvent);
-      if (channelAttached) {
-        _hardwareKeyboardChannel.setMethodCallHandler(null);
-      }
     });
 
-    if (!kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.android)) {
-      unawaited(
-        _attachNativeChannel(
-          isDisposed: () => disposed,
-          onAttached: () => channelAttached = true,
-        ),
-      );
-    }
-    return false;
-  }
-
-  Future<void> _attachNativeChannel({
-    required bool Function() isDisposed,
-    required void Function() onAttached,
-  }) async {
-    try {
-      final connected = await _hardwareKeyboardChannel.invokeMethod<bool>(
-        'isConnected',
-      );
-      if (isDisposed()) return;
-      if (connected != null) {
-        state = connected;
-      }
-      onAttached();
-      _hardwareKeyboardChannel.setMethodCallHandler((call) async {
-        if (!isDisposed() &&
-            call.method == 'onChanged' &&
-            call.arguments is bool) {
-          state = call.arguments as bool;
-        }
-      });
-    } on MissingPluginException {
-      // No native handler registered (e.g. widget tests); rely on
-      // HardwareKeyboard key events.
-    } on PlatformException {
-      // Fall back to HardwareKeyboard key events.
-    }
+    return mouseTracker.mouseIsConnected;
   }
 }
 

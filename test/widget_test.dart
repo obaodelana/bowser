@@ -1786,31 +1786,20 @@ void main() {
       await tester.tap(find.byTooltip('Close study panel'));
       await tester.pumpAndSettle();
 
-      // Native channel attach/detach on iOS toggles hints live.
-      const channel = MethodChannel('bowser/hardware_keyboard');
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (call) async => call.method == 'isConnected' ? true : null,
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          channel,
-          null,
-        ),
-      );
+      // Built-in mouse detection on iOS toggles hints live on attach/detach.
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       _desktop(tester);
       await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: _scope()));
       await tester.pumpAndSettle();
+      expect(find.byType(ShortcutHint), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(100, 100));
+      addTearDown(mouse.removePointer);
+      await tester.pumpAndSettle();
       expect(find.byType(ShortcutHint), findsNWidgets(2));
 
-      // Simulate native GCKeyboardDidDisconnect notification.
-      const codec = StandardMethodCodec();
-      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        channel.name,
-        codec.encodeMethodCall(const MethodCall('onChanged', false)),
-        (_) {},
-      );
+      await mouse.removePointer();
       await tester.pumpAndSettle();
       expect(find.byType(ShortcutHint), findsNothing);
       expect(tester.takeException(), isNull);
