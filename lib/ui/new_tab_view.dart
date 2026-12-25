@@ -48,6 +48,7 @@ class NewTabView extends ConsumerWidget {
 
     return SizedBox.expand(
       child: SingleChildScrollView(
+        primary: false,
         padding: EdgeInsets.fromLTRB(
           ReadingLayout.pageGutter(compact),
           compact ? 24 : 56,

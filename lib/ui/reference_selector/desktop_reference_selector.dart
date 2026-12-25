@@ -71,6 +71,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
       children: [
         Expanded(
           child: SingleChildScrollView(
+            primary: false,
             padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -395,6 +396,7 @@ class _DesktopChapterPane extends ConsumerWidget {
           const SizedBox(height: 12),
           Expanded(
             child: SingleChildScrollView(
+              primary: false,
               child: buildSelectorGridRows<int>(
                 items: chapters,
                 columns: 5,
@@ -551,6 +553,7 @@ class _DesktopVersePane extends ConsumerWidget {
                     ),
                   )
                 : SingleChildScrollView(
+                    primary: false,
                     child: buildSelectorGridRows<int>(
                       items: verses,
                       columns: 6,

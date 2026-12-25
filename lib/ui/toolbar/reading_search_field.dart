@@ -399,6 +399,7 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
                                       maxHeight: 420,
                                     ),
                                     child: SingleChildScrollView(
+                                      primary: false,
                                       child: SuggestionList(
                                         suggestions: suggestions,
                                         highlight: _highlight,

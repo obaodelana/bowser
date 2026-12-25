@@ -151,6 +151,7 @@ class _MobileBooksStep extends StatelessWidget {
         ),
         Expanded(
           child: SingleChildScrollView(
+            primary: false,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,6 +296,7 @@ class _MobileChaptersStep extends StatelessWidget {
       children: [
         Expanded(
           child: SingleChildScrollView(
+            primary: false,
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -423,6 +425,7 @@ class _MobileVersesStep extends ConsumerWidget {
       children: [
         Expanded(
           child: SingleChildScrollView(
+            primary: false,
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

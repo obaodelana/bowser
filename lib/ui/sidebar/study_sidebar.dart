@@ -120,6 +120,7 @@ class StudySidebar extends ConsumerWidget {
             ),
             Expanded(
               child: SingleChildScrollView(
+                primary: false,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

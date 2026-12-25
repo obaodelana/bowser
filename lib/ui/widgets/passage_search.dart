@@ -262,6 +262,7 @@ class _PassageSearchState extends ConsumerState<PassageSearch> {
             SizedBox(height: widget.compact ? 10 : 18),
             Expanded(
               child: SingleChildScrollView(
+                primary: false,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
