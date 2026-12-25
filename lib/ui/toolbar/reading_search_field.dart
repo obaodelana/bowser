@@ -177,6 +177,7 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
   /// overwrites it. Focus is requested synchronously, so Cmd/Ctrl+L
   /// never feels swallowed.
   void _focusAndOpen() {
+    ref.read(referenceSelectorOpenProvider.notifier).close();
     if (!_focus.hasFocus) _focus.requestFocus();
     if (_controller.text.isNotEmpty) {
       _controller.selection = TextSelection(

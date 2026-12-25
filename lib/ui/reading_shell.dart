@@ -10,6 +10,7 @@ import 'config/layout.dart';
 import '../models/favourites.dart';
 import 'panel/right_panel.dart';
 import 'reading_view.dart';
+import 'reference_selector/reference_selector.dart';
 import '../models/tab.dart';
 import '../models/tab_page.dart';
 import '../state/shell_state.dart';
@@ -35,6 +36,19 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    ref.listenManual<String?>(activeTabProvider.select((tab) => tab?.uuid), (
+      prev,
+      next,
+    ) {
+      if (prev != next && ref.read(referenceSelectorOpenProvider)) {
+        ref.read(referenceSelectorOpenProvider.notifier).close();
+      }
+    });
+    ref.listenManual<String>(activeSpaceIdProvider, (prev, next) {
+      if (prev != next && ref.read(referenceSelectorOpenProvider)) {
+        ref.read(referenceSelectorOpenProvider.notifier).close();
+      }
+    });
   }
 
   @override
@@ -45,6 +59,11 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
 
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        ref.read(referenceSelectorOpenProvider)) {
+      ref.read(referenceSelectorOpenProvider.notifier).close();
+      return true;
+    }
     final keyboard = HardwareKeyboard.instance;
     final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
     if (isModifier && event.logicalKey == LogicalKeyboardKey.keyT) {
@@ -97,6 +116,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   }
 
   void _openNewTab() {
+    ref.read(referenceSelectorOpenProvider.notifier).close();
     ref.read(studySessionProvider.notifier).selectTab(null);
     _closePanel();
     setState(() => _newTabCounter++);
@@ -116,6 +136,7 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       // mirrors the active tab's current anchor — the request carries no
       // anchor of its own.
       final panelRequest = ref.watch(activePanelProvider);
+      final refSelectorOpen = ref.watch(referenceSelectorOpenProvider);
       final panelKey = ref.watch(
         activeTabProvider.select((tab) => tab?.uuid ?? newTabPanelKey),
       );
@@ -159,6 +180,10 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       final studyPanelWidth = ReadingLayout.sidebarOverlayWidth(
         constraints.maxWidth,
       );
+      final mainWidth =
+          constraints.maxWidth -
+          (!compact && _desktopSidebarVisible ? ReadingLayout.sidebarWidth : 0);
+      final showInlineTranslation = compact || mainWidth <= 1100;
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
@@ -184,47 +209,60 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
                         },
                       ),
                     Expanded(
-                      child: compact
-                          ? Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: _ReadingArea(
-                                    key: ValueKey(_newTabCounter),
-                                    compact: compact,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: compact
+                                ? Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: _ReadingArea(
+                                          key: ValueKey(_newTabCounter),
+                                          compact: compact,
+                                        ),
+                                      ),
+                                      if (panelRequest != null)
+                                        Positioned.fill(
+                                          child: RightPanel(
+                                            request: panelRequest,
+                                            verseAnchor: panelVerseAnchor,
+                                            compact: true,
+                                            onAfterNavigate: () => ref
+                                                .read(tabPanelProvider.notifier)
+                                                .close(panelKey),
+                                          ),
+                                        ),
+                                    ],
+                                  )
+                                : Row(
+                                    children: [
+                                      Expanded(
+                                        child: _ReadingArea(
+                                          key: ValueKey(_newTabCounter),
+                                          compact: compact,
+                                        ),
+                                      ),
+                                      if (panelRequest != null)
+                                        SizedBox(
+                                          width: ReadingLayout.rightPanelWidth,
+                                          child: RightPanel(
+                                            request: panelRequest,
+                                            verseAnchor: panelVerseAnchor,
+                                            compact: false,
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                ),
-                                if (panelRequest != null)
-                                  Positioned.fill(
-                                    child: RightPanel(
-                                      request: panelRequest,
-                                      verseAnchor: panelVerseAnchor,
-                                      compact: true,
-                                      onAfterNavigate: () => ref
-                                          .read(tabPanelProvider.notifier)
-                                          .close(panelKey),
-                                    ),
-                                  ),
-                              ],
-                            )
-                          : Row(
-                              children: [
-                                Expanded(
-                                  child: _ReadingArea(
-                                    key: ValueKey(_newTabCounter),
-                                    compact: compact,
-                                  ),
-                                ),
-                                if (panelRequest != null)
-                                  SizedBox(
-                                    width: ReadingLayout.rightPanelWidth,
-                                    child: RightPanel(
-                                      request: panelRequest,
-                                      verseAnchor: panelVerseAnchor,
-                                      compact: false,
-                                    ),
-                                  ),
-                              ],
+                          ),
+                          if (refSelectorOpen)
+                            Positioned.fill(
+                              child: ReferenceSelector(
+                                compact: compact,
+                                showInlineTranslation: showInlineTranslation,
+                              ),
                             ),
+                        ],
+                      ),
                     ),
                     if (compact)
                       Padding(
@@ -271,6 +309,19 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    ref.listenManual<String?>(activeTabProvider.select((tab) => tab?.uuid), (
+      prev,
+      next,
+    ) {
+      if (prev != next && ref.read(referenceSelectorOpenProvider)) {
+        ref.read(referenceSelectorOpenProvider.notifier).close();
+      }
+    });
+    ref.listenManual<String>(activeSpaceIdProvider, (prev, next) {
+      if (prev != next && ref.read(referenceSelectorOpenProvider)) {
+        ref.read(referenceSelectorOpenProvider.notifier).close();
+      }
+    });
   }
 
   @override
@@ -285,6 +336,11 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   /// key never falls through.
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        ref.read(referenceSelectorOpenProvider)) {
+      ref.read(referenceSelectorOpenProvider.notifier).close();
+      return true;
+    }
     final keyboard = HardwareKeyboard.instance;
     final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
     if (isModifier && event.logicalKey == LogicalKeyboardKey.keyL) {
@@ -303,6 +359,7 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   bool _handleArrowStep(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (ref.read(navMenuOpenProvider) ||
+        ref.read(referenceSelectorOpenProvider) ||
         keyboard.isMetaPressed ||
         keyboard.isControlPressed ||
         keyboard.isAltPressed ||

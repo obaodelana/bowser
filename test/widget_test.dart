@@ -11,9 +11,11 @@ import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/config/layout.dart';
 import 'package:bowser/ui/config/theme.dart';
+import 'package:bowser/ui/new_tab_view.dart';
 import 'package:bowser/ui/panel/right_panel.dart';
 import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
+import 'package:bowser/ui/reference_selector/reference_selector.dart';
 import 'package:bowser/ui/sidebar/passage_tab.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
 import 'package:bowser/ui/toolbar/browser_bar.dart';
@@ -99,7 +101,7 @@ void main() {
     expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(BrowserBar), findsOneWidget);
     expect(find.byType(TranslationControl), findsOneWidget);
-    expect(find.byType(AddressPill), findsOneWidget);
+    expect(find.byType(ReferenceChip), findsOneWidget);
     expect(find.byTooltip('Hide sidebar'), findsOneWidget);
 
     await _searchAndOpen(tester, 'john 1');
@@ -274,9 +276,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Issue #12 review: the translation selector sits inline in the bar
-  // (not inside the reference pill), and picking a book only stages it —
-  // navigation happens when a chapter is then chosen.
+  // Unified reference chip: the translation selector sits inline in the wide
+  // bar beside a single ReferenceChip that opens the full-screen reference
+  // selector. Picking a book stages it in the chapter matrix; picking a
+  // chapter navigates and closes the selector.
   testWidgets('book pick stages, chapter pick navigates; translation inline', (
     tester,
   ) async {
@@ -291,54 +294,40 @@ void main() {
     final translationHeight = tester
         .getSize(find.byType(TranslationControl))
         .height;
-    final addressHeight = tester.getSize(find.byType(AddressPill)).height;
+    final referenceHeight = tester.getSize(find.byType(ReferenceChip)).height;
     final searchHeight = tester.getSize(find.byType(ReadingSearchField)).height;
     expect(translationHeight, equals(searchHeight));
-    expect(addressHeight, equals(searchHeight));
+    expect(referenceHeight, equals(searchHeight));
 
-    // Book segment is the second String select (translation is first).
-    await tester.tap(find.byType(ShadSelect<String>).at(1));
+    // Tap the unified ReferenceChip to open the full-screen selector.
+    await tester.tap(find.byType(ReferenceChip));
     await tester.pumpAndSettle();
-    // Book options ellipsize instead of wrapping onto multiple lines.
-    final johnOptionText = tester.widget<Text>(
+    expect(find.byType(ReferenceSelector), findsOneWidget);
+    expect(find.byType(BrowserBar), findsOneWidget);
+
+    // Selecting Genesis updates the chapter matrix without navigating yet.
+    await tester.tap(
       find
           .descendant(
-            of: find.widgetWithText(ShadOption<String>, 'John').first,
-            matching: find.byType(Text),
+            of: find.byType(ReferenceSelector),
+            matching: find.text('Genesis'),
           )
           .first,
     );
-    expect(johnOptionText.maxLines, equals(1));
-    expect(johnOptionText.overflow, equals(TextOverflow.ellipsis));
-    // The options menu is exactly as wide as the segment box
-    // (issue #12 review): it must not size to the widest option.
-    final bookBoxWidth = tester
-        .getSize(find.byType(ShadSelect<String>).at(1))
-        .width;
-    final optionWidth = tester
-        .getSize(
-          find
-              .ancestor(
-                of: find.widgetWithText(ShadOption<String>, 'John').first,
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
-        )
-        .width;
-    expect(optionWidth, closeTo(bookBoxWidth, 2));
-    await tester.ensureVisible(
-      find.widgetWithText(ShadOption<String>, 'Genesis'),
+    await tester.pumpAndSettle();
+    expect(find.text('John 1 BAB'), findsWidgets);
+
+    // Picking chapter 2 navigates and closes the selector.
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(ReferenceSelector),
+            matching: find.text('2'),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
-    await tester.pumpAndSettle();
-    // Staged only: still on John 1, chapter menu now open.
-    expect(find.text('John 1 BAB'), findsWidgets);
-    expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
-    await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
-    await tester.pumpAndSettle();
+    expect(find.byType(ReferenceSelector), findsNothing);
     expect(find.text('Genesis 2 BAB'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -353,96 +342,113 @@ void main() {
       await tester.pumpAndSettle();
       await _searchAndOpen(tester, 'john 1');
 
-      // Desktop: stage Genesis, then pick chapter 1.
-      await tester.tap(find.byType(ShadSelect<String>).at(1));
+      // Desktop: open selector, stage Genesis, pick chapter 1.
+      await tester.tap(find.byType(ReferenceChip));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.widgetWithText(ShadOption<String>, 'Genesis'),
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ReferenceSelector),
+              matching: find.text('Genesis'),
+            )
+            .first,
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
       await tester.pumpAndSettle();
       expect(find.text('John 1 BAB'), findsWidgets);
-      await tester.ensureVisible(
-        find.widgetWithText(ShadOption<int>, '1').first,
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ReferenceSelector),
+              matching: find.text('1'),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ShadOption<int>, '1').first);
-      await tester.pumpAndSettle();
       expect(find.text('Genesis 1 BAB'), findsWidgets);
+      expect(find.byType(ReferenceSelector), findsNothing);
 
-      // Mobile: open the bottom reference picker, stage Matthew, pick chapter 1.
+      // Mobile: open the bottom reference chip, switch to NT, pick Matthew,
+      // then pick chapter 1.
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
           of: find.byType(MobileBrowserBar),
-          matching: find.text('Genesis 1'),
+          matching: find.byType(ReferenceChip),
         ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsOneWidget);
+      await tester.tap(find.text('New Testament'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ReferenceSelector),
+              matching: find.text('Matthew'),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       await tester.tap(
         find
             .descendant(
-              of: find.byType(AddressPill),
-              matching: find.byType(ShadSelect<String>),
+              of: find.byType(ReferenceSelector),
+              matching: find.text('1'),
             )
-            .at(1),
+            .first,
       );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.widgetWithText(ShadOption<String>, 'Matthew'),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ShadOption<String>, 'Matthew'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.widgetWithText(ShadOption<int>, '1').first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ShadOption<int>, '1').first);
       await tester.pumpAndSettle();
       expect(find.text('Matthew 1 BAB'), findsWidgets);
-      expect(find.byType(AddressPill), findsNothing);
+      expect(find.byType(ReferenceSelector), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('narrow bar folds translation dropdown into reference popover', (
-    tester,
-  ) async {
-    _desktop(tester, width: 900, height: 700);
-    await tester.pumpWidget(_scope());
-    await tester.pumpAndSettle();
-    await _searchAndOpen(tester, 'john 1');
+  testWidgets(
+    'narrow bar folds translation dropdown into full-screen selector',
+    (tester) async {
+      _desktop(tester, width: 900, height: 700);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+      await _searchAndOpen(tester, 'john 1');
 
-    // TranslationControl is wide-only; on smaller screens it folds into
-    // the reference chip popover.
-    expect(find.byType(TranslationControl), findsNothing);
-    await tester.tap(find.text('John 1').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(AddressPill), findsOneWidget);
-    expect(find.text('BAB'), findsWidgets);
+      // TranslationControl is wide-only in the bar; on smaller screens it
+      // moves inside the full-screen reference selector.
+      expect(find.byType(TranslationControl), findsNothing);
+      await tester.tap(find.byType(ReferenceChip));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsOneWidget);
+      expect(find.byType(TranslationControl), findsOneWidget);
+      expect(find.text('BAB'), findsWidgets);
 
-    // Selecting a book inside the narrow reference popover keeps the outer
-    // popover open and opens the chapter selector (issue #16 review).
-    await tester.tap(find.byType(ShadSelect<String>).at(1));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.widgetWithText(ShadOption<String>, 'Genesis'),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AddressPill), findsOneWidget);
-    expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
-    await tester.ensureVisible(find.widgetWithText(ShadOption<int>, '2').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Genesis 2 BAB'), findsWidgets);
-    expect(tester.takeException(), isNull);
-  });
+      // On narrow desktop (`900 - 240 = 660px` main width), the selector uses
+      // the stepped OT/NT flow: switch to OT, pick Genesis, pick chapter 2.
+      await tester.tap(find.text('Old Testament'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ReferenceSelector),
+              matching: find.text('Genesis'),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ReferenceSelector),
+              matching: find.text('2'),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsNothing);
+      expect(find.text('Genesis 2 BAB'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('opens on the new-tab page and opens passages through search', (
     tester,
@@ -651,7 +657,13 @@ void main() {
     // the chapter alone.
     await _tapNewTab(tester);
     expect(find.text('Genesis 2 BAB'), findsOneWidget);
-    expect(find.text('Genesis 2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NewTabView),
+        matching: find.text('Genesis 2'),
+      ),
+      findsOneWidget,
+    );
 
     // A verse-level repeat folds into the same chapter entry.
     await tester.enterText(_searchField(tester), 'genesis 2:3');
@@ -680,7 +692,13 @@ void main() {
     await _tapNewTab(tester);
     // The recents show once the (cleared) field is empty.
     expect(find.text('Genesis 2 BAB'), findsOneWidget);
-    expect(find.text('Genesis 2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NewTabView),
+        matching: find.text('Genesis 2'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('2 searches'), findsOneWidget);
   });
 
@@ -713,7 +731,7 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byType(AddressPill),
+        of: find.byType(ReferenceChip),
         matching: find.text('John 1:3'),
       ),
       findsNothing,
@@ -923,7 +941,13 @@ void main() {
     // The sidebar tab and the favourites row carry the translation id;
     // the recents row names the chapter alone.
     expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
-    expect(find.text('Psalms 23'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NewTabView),
+        matching: find.text('Psalms 23'),
+      ),
+      findsOneWidget,
+    );
     // The favourites row names the translation by its id, like every
     // other row — the full name is the reading page's attribution line.
     expect(
@@ -1921,59 +1945,57 @@ void main() {
     },
   );
 
-  // Issue #18 review: the floating reference card above the 72px mobile
-  // bottom bar used to overflow a Stack and was completely unclickable.
+  // Mobile bottom bar keeps the browser bar anchored while toggling the
+  // full-screen reference selector above it.
   testWidgets(
-    'mobile bottom bar reference picker is clickable (close and dropdowns)',
+    'mobile bottom bar reference selector opens, toggles closed, and navigates',
     (tester) async {
       _desktop(tester, width: 390, height: 844);
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
       await _searchAndOpen(tester, 'john 1');
 
-      // Open the reference picker from the mobile bottom bar's chip.
+      // Open the full-screen reference selector from the bottom bar chip.
       final chip = find.descendant(
         of: find.byType(MobileBrowserBar),
-        matching: find.text('John 1'),
+        matching: find.byType(ReferenceChip),
       );
       await tester.tap(chip);
       await tester.pumpAndSettle();
-      expect(find.byType(AddressPill), findsOneWidget);
+      expect(find.byType(ReferenceSelector), findsOneWidget);
+      expect(find.byType(MobileBrowserBar), findsOneWidget);
 
-      // Close button must actually hit-test and dismiss the picker.
-      await tester.tap(find.byTooltip('Close reference pickers'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AddressPill), findsNothing);
-
-      // Reopen, pick a book, then pick a chapter — navigates and closes.
+      // Tapping the reference chip again toggles the selector closed.
       await tester.tap(chip);
       await tester.pumpAndSettle();
-      expect(find.byType(AddressPill), findsOneWidget);
+      expect(find.byType(ReferenceSelector), findsNothing);
+
+      // Reopen, switch to Old Testament, pick Genesis, pick chapter 2.
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsOneWidget);
+      await tester.tap(find.text('Old Testament'));
+      await tester.pumpAndSettle();
       await tester.tap(
         find
             .descendant(
-              of: find.byType(AddressPill),
-              matching: find.byType(ShadSelect<String>),
+              of: find.byType(ReferenceSelector),
+              matching: find.text('Genesis'),
             )
-            .at(1),
+            .first,
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.widgetWithText(ShadOption<String>, 'Genesis'),
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ReferenceSelector),
+              matching: find.text('2'),
+            )
+            .first,
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ShadOption<String>, 'Genesis'));
-      await tester.pumpAndSettle();
-      // Chapter selector opens immediately after book pick.
-      expect(find.widgetWithText(ShadOption<int>, '2'), findsWidgets);
-      await tester.ensureVisible(
-        find.widgetWithText(ShadOption<int>, '2').first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ShadOption<int>, '2').first);
       await tester.pumpAndSettle();
       expect(find.text('Genesis 2 BAB'), findsWidgets);
-      expect(find.byType(AddressPill), findsNothing);
+      expect(find.byType(ReferenceSelector), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

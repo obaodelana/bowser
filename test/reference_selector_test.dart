@@ -1,0 +1,293 @@
+import 'package:bowser/data/fake_bible_db.dart';
+import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/models/bible_db.dart';
+import 'package:bowser/models/tab.dart';
+import 'package:bowser/state/shell_state.dart';
+import 'package:bowser/ui/bowser_app.dart';
+import 'package:bowser/ui/reference_selector/book_divisions.dart';
+import 'package:bowser/ui/reference_selector/reference_selector.dart';
+import 'package:bowser/ui/toolbar/browser_bar.dart';
+import 'package:bowser/ui/widgets/icons/book_icon.dart';
+import 'package:flutter/material.dart' hide Tab;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+ProviderScope _scope() => ProviderScope(
+  overrides: [
+    bibleDbForProvider.overrideWith(
+      (ref, resourceId) async => FakeBibleDB(resourceId: resourceId),
+    ),
+    searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+  ],
+  child: const BowserApp(),
+);
+
+void _viewport(WidgetTester tester, double width, double height) {
+  tester.view.physicalSize = Size(width, height);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void main() {
+  group('book_divisions', () {
+    test(
+      'splits prophets into major & minor and epistles into pauline & general',
+      () {
+        const books = [
+          Book(id: 'gen', name: 'Genesis', abbreviations: []),
+          Book(id: 'isa', name: 'Isaiah', abbreviations: []),
+          Book(id: 'hos', name: 'Hosea', abbreviations: []),
+          Book(id: 'john', name: 'John', abbreviations: []),
+          Book(id: 'acts', name: 'Acts', abbreviations: []),
+          Book(id: 'rom', name: 'Romans', abbreviations: []),
+          Book(id: 'heb', name: 'Hebrews', abbreviations: []),
+          Book(id: 'rev', name: 'Revelation', abbreviations: []),
+        ];
+        final grouped = groupBooksByDivision(books);
+
+        expect(
+          grouped.oldTestament.map((g) => g.division),
+          equals([
+            BookDivision.law,
+            BookDivision.majorProphets,
+            BookDivision.minorProphets,
+          ]),
+        );
+        expect(
+          grouped.newTestament.map((g) => g.division),
+          equals([
+            BookDivision.gospelsAndActs,
+            BookDivision.paulineEpistles,
+            BookDivision.generalEpistles,
+            BookDivision.apocalyptic,
+          ]),
+        );
+        expect(bookHeroGenreLabel('john'), equals('Gospel'));
+        expect(bookHeroGenreLabel('acts'), equals('History'));
+        expect(bookHeroGenreLabel('isa'), equals('Major Prophet'));
+        expect(bookHeroGenreLabel('hos'), equals('Minor Prophet'));
+        expect(bookHeroGenreLabel('rom'), equals('Pauline Epistle'));
+        expect(bookHeroGenreLabel('heb'), equals('General Epistle'));
+      },
+    );
+  });
+
+  group('topPassagesInActiveSpaceProvider', () {
+    test('ranks most-visited chapters in the active space up to 3', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      const ps23 = StudyTab(
+        title: 'Psalms 23 BAB',
+        kind: StudyTabKind.bible,
+        resourceId: 'bab',
+        location: Location(bookId: 'ps', chapter: 23),
+      );
+      const john1 = StudyTab(
+        title: 'John 1 BAB',
+        kind: StudyTabKind.bible,
+        resourceId: 'bab',
+        location: Location(bookId: 'john', chapter: 1),
+      );
+      const rom8 = StudyTab(
+        title: 'Romans 8 BAB',
+        kind: StudyTabKind.bible,
+        resourceId: 'bab',
+        location: Location(bookId: 'rom', chapter: 8),
+      );
+      const gen1 = StudyTab(
+        title: 'Genesis 1 BAB',
+        kind: StudyTabKind.bible,
+        resourceId: 'bab',
+        location: Location(bookId: 'gen', chapter: 1),
+      );
+
+      final records = container.read(spaceRecordsProvider.notifier);
+      records.recordVisit(gen1);
+      records.recordVisit(rom8);
+      records.recordVisit(rom8);
+      records.recordVisit(john1);
+      records.recordVisit(john1);
+      records.recordVisit(john1);
+      records.recordVisit(ps23);
+      records.recordVisit(ps23);
+      records.recordVisit(ps23);
+      records.recordVisit(ps23);
+
+      final top = container.read(topPassagesInActiveSpaceProvider);
+      expect(
+        top.map((a) => '${a.location!.bookId}:${a.location!.chapter}'),
+        equals(['ps:23', 'john:1', 'rom:8']),
+      );
+    });
+  });
+
+  group('Full-screen ReferenceSelector', () {
+    testWidgets(
+      'desktop shows split divisions, book icons, Top in Default, and Shift-click verse step',
+      (tester) async {
+        _viewport(tester, 1440, 900);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        // Navigate to John 1 and Psalms 23 so "Top in Default" populates.
+        final searchField = find.byKey(
+          const ValueKey('browser-search-field-input'),
+        );
+        await tester.enterText(searchField, 'psalm 23');
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(searchField, 'john 1');
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        // Open the full-screen reference selector from the unified ReferenceChip.
+        await tester.tap(find.byType(ReferenceChip));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
+        expect(find.byType(BrowserBar), findsOneWidget);
+
+        // Canonical division headings including split Prophets & Epistles.
+        expect(find.text('Old Testament'), findsOneWidget);
+        expect(find.text('New Testament'), findsOneWidget);
+        expect(find.text('Law'), findsOneWidget);
+        expect(find.text('Major Prophets'), findsOneWidget);
+        expect(find.text('Minor Prophets'), findsOneWidget);
+        expect(find.text('Gospels & Acts'), findsOneWidget);
+        expect(find.text('Pauline Epistles'), findsOneWidget);
+        expect(find.text('General Epistles'), findsOneWidget);
+        expect(find.text('Apocalyptic'), findsOneWidget);
+        expect(find.text('Top in Default'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ReferenceSelector),
+            matching: find.byType(BookIcon),
+          ),
+          findsWidgets,
+        );
+        // No standalone "Pick a specific verse" button on desktop.
+        expect(find.textContaining('Pick a specific verse'), findsNothing);
+
+        // Shift-click chapter 1 of John to enter the verse matrix.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('1'),
+              )
+              .first,
+        );
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+
+        expect(find.text('John chapters'), findsOneWidget);
+        expect(find.text('Open chapter'), findsOneWidget);
+        expect(find.text('Open John 1:1'), findsOneWidget);
+
+        // Pick verse 3 and open it.
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('3'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Open John 1:3'), findsOneWidget);
+        expect(find.textContaining('All things were made'), findsWidgets);
+
+        await tester.tap(find.text('Open John 1:3'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('Escape closes the desktop reference selector', (tester) async {
+      _viewport(tester, 1440, 900);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ReferenceChip));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsNothing);
+    });
+
+    testWidgets(
+      'mobile Pick verse toggle drills into verse grid with live preview',
+      (tester) async {
+        _viewport(tester, 390, 844);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(MobileBrowserBar),
+            matching: find.byType(ReferenceChip),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
+        expect(find.byType(MobileBrowserBar), findsOneWidget);
+
+        // Switch to New Testament, tap John.
+        await tester.tap(find.text('New Testament'));
+        await tester.pumpAndSettle();
+        expect(find.text('Gospels & Acts'), findsOneWidget);
+        expect(find.text('Pauline Epistles'), findsOneWidget);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('John'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+
+        // Turn on Pick verse and tap chapter 1.
+        await tester.tap(find.text('Pick verse'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('1'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+
+        // Select verse 3 and confirm.
+        expect(find.text('Open John 1:1'), findsOneWidget);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('3'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Open John 1:3'), findsOneWidget);
+        expect(find.textContaining('All things were made'), findsWidgets);
+
+        await tester.tap(find.text('Open John 1:3'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+}
