@@ -292,7 +292,11 @@ void main() {
       );
       final johnPage = await store.pageFor(johnTab);
       expect(johnPage?.title, 'John 1');
-      expect(johnPage?.subtitle, 'John', reason: 'the book names the page');
+      expect(
+        johnPage?.subtitle,
+        'Gospel',
+        reason: 'the book category subtitles the page',
+      );
       // Attribution comes from the translation's own metadata.
       expect(johnPage?.sourceTitle, 'King James Version');
       expect(johnPage?.sourceLicense, 'Public domain');

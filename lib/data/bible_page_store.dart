@@ -1,4 +1,5 @@
 import '../models/bible_db.dart';
+import '../models/book_divisions.dart';
 import '../models/page_store.dart';
 import '../models/passage.dart';
 import '../models/tab.dart';
@@ -49,7 +50,7 @@ final class BiblePageStore implements PageStore {
     final passages = [...rows]..sort((a, b) => a.start.compareTo(b.start));
     return TabPage(
       title: tab.title,
-      subtitle: book.name,
+      subtitle: bookCategorySubtitle(book),
       sourceTitle: sourceTitle,
       sourceLicense: sourceLicense,
       passages: passages,
@@ -67,7 +68,7 @@ TabPage _placeholderPage(
   String? sourceLicense,
 ) => TabPage(
   title: title,
-  subtitle: book.name,
+  subtitle: bookCategorySubtitle(book),
   sourceTitle: sourceTitle,
   sourceLicense: sourceLicense,
   passages: const [

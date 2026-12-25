@@ -645,9 +645,9 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('GENESIS'),
+      find.text('LAW'),
       findsOneWidget,
-      reason: 'placeholder subtitle renders as an uppercase eyebrow',
+      reason: 'placeholder subtitle renders the book category as an uppercase eyebrow',
     );
 
     // The search landed in history at chapter granularity — and a

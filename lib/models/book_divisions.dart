@@ -1,4 +1,4 @@
-import '../../models/bible_db.dart';
+import 'bible_db.dart';
 
 /// Broad canonical testament grouping used by the full-screen reference
 /// selector (desktop two-column split and mobile segmented switch).
@@ -135,8 +135,9 @@ BookDivision bookDivisionFor(String bookId) =>
 /// Resolves the [Testament] for [bookId].
 Testament bookTestamentFor(String bookId) => bookDivisionFor(bookId).testament;
 
-/// Singular/editorial genre label for the selected book hero subtitle
-/// (e.g. `Gospel · 21 chapters`, `Major Prophet · 66 chapters`).
+/// Singular/editorial category label for a single book (e.g. `Gospel`,
+/// `Major Prophet`, `Pauline Epistle`). Used for both the Bible tab eyebrow
+/// subtitle and the reference selector's selected-book hero.
 String bookHeroGenreLabel(String bookId) {
   if (bookId == 'acts') return 'History';
   return switch (bookDivisionFor(bookId)) {
@@ -153,6 +154,14 @@ String bookHeroGenreLabel(String bookId) {
     BookDivision.other => 'Book',
   };
 }
+
+/// Subtitle shown in the Bible reading tab's chapter eyebrow: the book's
+/// literary category for known canonical books, falling back to [Book.name]
+/// for uncategorized books.
+String bookCategorySubtitle(Book book) =>
+    bookDivisionFor(book.id) == BookDivision.other
+    ? book.name
+    : bookHeroGenreLabel(book.id);
 
 /// Groups [books] into ordered Old and New Testament literary divisions,
 /// preserving the translation's own book ordering within each division.

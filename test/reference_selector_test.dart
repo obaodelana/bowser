@@ -1,10 +1,10 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
 import 'package:bowser/models/bible_db.dart';
+import 'package:bowser/models/book_divisions.dart';
 import 'package:bowser/models/tab.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
-import 'package:bowser/ui/reference_selector/book_divisions.dart';
 import 'package:bowser/ui/reference_selector/reference_selector.dart';
 import 'package:bowser/ui/toolbar/browser_bar.dart';
 import 'package:bowser/ui/widgets/icons/book_icon.dart';
@@ -70,6 +70,18 @@ void main() {
         expect(bookHeroGenreLabel('hos'), equals('Minor Prophet'));
         expect(bookHeroGenreLabel('rom'), equals('Pauline Epistle'));
         expect(bookHeroGenreLabel('heb'), equals('General Epistle'));
+        expect(
+          bookCategorySubtitle(
+            const Book(id: 'john', name: 'John', abbreviations: []),
+          ),
+          equals('Gospel'),
+        );
+        expect(
+          bookCategorySubtitle(
+            const Book(id: 'custom', name: 'Custom Book', abbreviations: []),
+          ),
+          equals('Custom Book'),
+        );
       },
     );
   });
