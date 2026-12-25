@@ -85,11 +85,7 @@ class MobileStudyPanel extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: StudySidebar(
-                    compact: false,
-                    showShortcutHints: false,
-                    onAfterNavigate: onClose,
-                  ),
+                  child: StudySidebar(compact: false, onAfterNavigate: onClose),
                 ),
               ],
             ),

@@ -452,12 +452,12 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
                         size: compact ? 15 : 18,
                         color: focused ? p.foreground : p.mutedForeground,
                       ),
-                      trailing: compact
-                          ? null
-                          : ShortcutHint(
+                      trailing: ref.watch(hardwareKeyboardConnectedProvider)
+                          ? ShortcutHint(
                               '${shortcutModifier(context)} L',
                               bordered: true,
-                            ),
+                            )
+                          : null,
                       gap: compact ? 10 : 14,
                       padding: EdgeInsets.symmetric(
                         horizontal: compact ? 12 : 16,
