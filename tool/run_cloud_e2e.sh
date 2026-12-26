@@ -3,8 +3,8 @@
 # Android Emulator and exits non-zero if any E2E flow fails.
 #
 # Usage:
-#   ./tool/run_cloud_e2e.sh ios [--device "iPhone 17e" | "iPad (A16)"] [--rotate landscape_left] [--skip-build]
-#   ./tool/run_cloud_e2e.sh android [--skip-build]
+#   ./tool/run_cloud_e2e.sh ios [--device "iPhone 17e" | "iPad (A16)"] [--rotate landscape_left] [--flow reference_selector] [--skip-build]
+#   ./tool/run_cloud_e2e.sh android [--flow reference_selector] [--skip-build]
 set -euo pipefail
 
 PLATFORM="${1:-ios}"
@@ -13,6 +13,7 @@ shift || true
 DEVICE_NAME="iPhone 17e"
 ROTATE=""
 TARGET="integration_test/app_test.dart"
+FLOW=""
 TIMEOUT_SEC=180
 SKIP_BUILD=0
 
@@ -28,6 +29,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --target)
       TARGET="$2"
+      shift 2
+      ;;
+    --flow)
+      FLOW="$2"
       shift 2
       ;;
     --timeout)
@@ -76,10 +81,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
+DART_DEFINE_ARGS=()
+if [[ -n "$FLOW" ]]; then
+  DART_DEFINE_ARGS+=("--dart-define=E2E_FLOW=$FLOW")
+fi
+
 if [[ "$PLATFORM" == "ios" ]]; then
   if [[ "$SKIP_BUILD" -eq 0 ]]; then
-    echo "Building iOS simulator app for $TARGET..."
-    "$FLUTTER" build ios --simulator --debug "$TARGET"
+    echo "Building iOS simulator app for $TARGET${FLOW:+ (flow: $FLOW)}..."
+    "$FLUTTER" build ios --simulator --debug ${DART_DEFINE_ARGS[@]+"${DART_DEFINE_ARGS[@]}"} "$TARGET"
   fi
   ARCHIVE="build/ios/iphonesimulator/Runner-e2e.tar.gz"
   tar -C build/ios/iphonesimulator -czf "$ARCHIVE" Runner.app
@@ -96,8 +106,8 @@ if [[ "$PLATFORM" == "ios" ]]; then
     --json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
 elif [[ "$PLATFORM" == "android" ]]; then
   if [[ "$SKIP_BUILD" -eq 0 ]]; then
-    echo "Building Android debug APK for $TARGET..."
-    "$FLUTTER" build apk --debug "$TARGET"
+    echo "Building Android debug APK for $TARGET${FLOW:+ (flow: $FLOW)}..."
+    "$FLUTTER" build apk --debug ${DART_DEFINE_ARGS[@]+"${DART_DEFINE_ARGS[@]}"} "$TARGET"
   fi
   APK="build/app/outputs/flutter-apk/app-debug.apk"
 

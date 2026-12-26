@@ -410,24 +410,22 @@ void main() {
   );
 
   testWidgets(
-    'narrow bar folds translation dropdown into full-screen selector',
+    'portrait phone bar folds translation dropdown into full-screen selector',
     (tester) async {
       _desktop(tester, width: 900, height: 700);
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
       await _searchAndOpen(tester, 'john 1');
 
-      // TranslationControl is wide-only in the bar; on smaller screens it
-      // moves inside the full-screen reference selector.
-      expect(find.byType(TranslationControl), findsNothing);
+      // At 900px (`660px` main width > 480px), TranslationControl stays in the
+      // browser bar while the selector uses the stepped OT/NT flow (< 960px).
+      expect(find.byType(TranslationControl), findsOneWidget);
       await tester.tap(find.byType(ReferenceChip));
       await tester.pumpAndSettle();
       expect(find.byType(ReferenceSelector), findsOneWidget);
       expect(find.byType(TranslationControl), findsOneWidget);
-      expect(find.text('BAB'), findsWidgets);
 
-      // On narrow desktop (`900 - 240 = 660px` main width), the selector uses
-      // the stepped OT/NT flow: switch to OT, pick Genesis, pick chapter 2.
+      // Switch to OT, pick Genesis, pick chapter 2.
       await tester.tap(find.text('Old Testament'));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -450,6 +448,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ReferenceSelector), findsNothing);
       expect(find.text('Genesis 2 BAB'), findsWidgets);
+
+      // At medium portrait phone width (420px <= 480px), TranslationControl
+      // folds out of the bottom bar and appears inside the reference selector.
+      tester.view.physicalSize = const Size(420, 844);
+      await tester.pumpAndSettle();
+      expect(find.byType(TranslationControl), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MobileBrowserBar),
+          matching: find.byType(ReferenceChip),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferenceSelector), findsOneWidget);
+      expect(find.byType(TranslationControl), findsOneWidget);
+      expect(find.text('BAB'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );

@@ -19,7 +19,11 @@ void registerReferenceSelectorFlows(E2ETestRegistrar testE2E) {
 
         final selector = find.byType(ReferenceSelector);
         if (isMobileSelector(tester)) {
-          expect(find.byType(MobileBrowserBar), findsOneWidget);
+          expect(
+            find.byType(MobileBrowserBar).evaluate().isNotEmpty ||
+                find.byType(BrowserBar).evaluate().isNotEmpty,
+            isTrue,
+          );
           expect(find.text('Law'), findsOneWidget);
           await tester.ensureVisible(
             find.descendant(
@@ -103,8 +107,8 @@ void registerReferenceSelectorFlows(E2ETestRegistrar testE2E) {
 
         // On desktop split layout, re-open selector and confirm "Top in Default"
         // reflects previously visited passages.
-        if (find.byType(BrowserBar).evaluate().isNotEmpty) {
-          await openReferenceSelector(tester);
+        await openReferenceSelector(tester);
+        if (!isMobileSelector(tester)) {
           expect(find.text('Top in Default'), findsOneWidget);
         }
         expect(tester.takeException(), isNull);

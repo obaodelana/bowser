@@ -7,6 +7,8 @@ import 'package:bowser/models/book_divisions.dart';
 import 'package:bowser/models/tab.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
+import 'package:bowser/ui/reference_selector/desktop_reference_selector.dart';
+import 'package:bowser/ui/reference_selector/mobile_reference_selector.dart';
 import 'package:bowser/ui/reference_selector/reference_selector.dart';
 import 'package:bowser/ui/toolbar/browser_bar.dart';
 import 'package:bowser/ui/widgets/icons/book_icon.dart';
@@ -456,6 +458,50 @@ void main() {
           tester.element(find.byType(BowserApp)),
         );
         expect(container.read(activeTranslationIdProvider), equals('kjv'));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'desktop selector switches to OT/NT mobile tabs before falling back to a single column',
+      (tester) async {
+        // 1100px wide with 240px sidebar -> 860px main pane (< 960px):
+        // must use OT/NT tabs rather than stacking testaments vertically,
+        // while keeping TranslationControl in BrowserBar (> 480px).
+        _viewport(tester, 1100, 820);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(BrowserBar),
+            matching: find.byType(TranslationControl),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byType(ReferenceChip));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MobileReferenceSelector), findsOneWidget);
+        expect(find.byType(DesktopReferenceSelector), findsNothing);
+        expect(find.text('Old Testament'), findsOneWidget);
+        expect(find.text('New Testament'), findsOneWidget);
+        // Inline translation selector is omitted since BrowserBar shows it.
+        expect(
+          find.descendant(
+            of: find.byType(ReferenceSelector),
+            matching: find.byType(TranslationControl),
+          ),
+          findsNothing,
+        );
+
+        // Resize to 1280px (1040px main pane >= 960px): switches to side-by-
+        // side DesktopReferenceSelector.
+        tester.view.physicalSize = const Size(1280, 820);
+        await tester.pumpAndSettle();
+        expect(find.byType(DesktopReferenceSelector), findsOneWidget);
+        expect(find.byType(MobileReferenceSelector), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

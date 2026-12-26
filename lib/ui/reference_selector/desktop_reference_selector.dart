@@ -54,8 +54,6 @@ class DesktopReferenceSelector extends ConsumerWidget {
     final p = ShadTheme.of(context).colorScheme;
     final grouped = groupBooksByDivision(availableBooks);
     final rightPaneWidth = maxWidth >= 1220 ? 344.0 : 296.0;
-    final leftPaneWidth = maxWidth - rightPaneWidth;
-    final sideBySideTestaments = leftPaneWidth >= 660;
     final otCount = grouped.oldTestament.fold<int>(
       0,
       (sum, g) => sum + g.books.length,
@@ -83,58 +81,36 @@ class DesktopReferenceSelector extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                 ],
-                if (sideBySideTestaments)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: _TestamentColumn(
-                          title: 'Old Testament',
-                          bookCount: otCount,
-                          groups: grouped.oldTestament,
-                          columns: 3,
-                          shelf: shelf,
-                          selectedBookId: selectedBook.id,
-                          onSelectBook: onSelectBook,
-                        ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _TestamentColumn(
+                        title: 'Old Testament',
+                        bookCount: otCount,
+                        groups: grouped.oldTestament,
+                        columns: 3,
+                        shelf: shelf,
+                        selectedBookId: selectedBook.id,
+                        onSelectBook: onSelectBook,
                       ),
-                      const SizedBox(width: 32),
-                      Expanded(
-                        flex: 2,
-                        child: _TestamentColumn(
-                          title: 'New Testament',
-                          bookCount: ntCount,
-                          groups: grouped.newTestament,
-                          columns: 2,
-                          shelf: shelf,
-                          selectedBookId: selectedBook.id,
-                          onSelectBook: onSelectBook,
-                        ),
+                    ),
+                    const SizedBox(width: 32),
+                    Expanded(
+                      flex: 2,
+                      child: _TestamentColumn(
+                        title: 'New Testament',
+                        bookCount: ntCount,
+                        groups: grouped.newTestament,
+                        columns: 2,
+                        shelf: shelf,
+                        selectedBookId: selectedBook.id,
+                        onSelectBook: onSelectBook,
                       ),
-                    ],
-                  )
-                else ...[
-                  _TestamentColumn(
-                    title: 'Old Testament',
-                    bookCount: otCount,
-                    groups: grouped.oldTestament,
-                    columns: 2,
-                    shelf: shelf,
-                    selectedBookId: selectedBook.id,
-                    onSelectBook: onSelectBook,
-                  ),
-                  const SizedBox(height: 24),
-                  _TestamentColumn(
-                    title: 'New Testament',
-                    bookCount: ntCount,
-                    groups: grouped.newTestament,
-                    columns: 2,
-                    shelf: shelf,
-                    selectedBookId: selectedBook.id,
-                    onSelectBook: onSelectBook,
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -200,15 +176,19 @@ class _TestamentColumn extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: p.foreground,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.foreground,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 '$bookCount ${bookCount == 1 ? 'book' : 'books'}',
                 style: TextStyle(fontSize: 12, color: p.mutedForeground),

@@ -8,11 +8,17 @@ import 'helpers/e2e_harness.dart';
 ///
 /// Each domain's flows live under `integration_test/flows/` and share the
 /// device-safe helpers in `integration_test/helpers/e2e_harness.dart`.
+/// Pass `--dart-define=E2E_FLOW=<name>` (`search`, `reference_selector`,
+/// `reading_chrome`, `startup`) to run a single flow module.
+const _selectedFlow = String.fromEnvironment('E2E_FLOW');
+
 void main() {
   final testE2E = initE2EHarness();
 
-  registerSearchFlows(testE2E);
-  registerReferenceSelectorFlows(testE2E);
-  registerReadingChromeFlows(testE2E);
-  registerStartupFlows(testE2E);
+  bool enabled(String name) => _selectedFlow.isEmpty || _selectedFlow == name;
+
+  if (enabled('search')) registerSearchFlows(testE2E);
+  if (enabled('reference_selector')) registerReferenceSelectorFlows(testE2E);
+  if (enabled('reading_chrome')) registerReadingChromeFlows(testE2E);
+  if (enabled('startup')) registerStartupFlows(testE2E);
 }
