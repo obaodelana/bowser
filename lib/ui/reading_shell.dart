@@ -225,7 +225,8 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       final mainWidth =
           constraints.maxWidth -
           (!compact && _desktopSidebarVisible ? ReadingLayout.sidebarWidth : 0);
-      final showInlineTranslation = compact || mainWidth <= 1100;
+      final showInlineTranslation =
+          mainWidth <= ReadingLayout.barTranslationMinWidth;
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(

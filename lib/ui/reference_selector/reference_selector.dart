@@ -8,6 +8,7 @@ import '../../data/bookshelf.dart';
 import '../../models/book_divisions.dart';
 import '../../models/tab.dart';
 import '../../state/shell_state.dart';
+import '../config/layout.dart';
 import 'desktop_reference_selector.dart';
 import 'mobile_reference_selector.dart';
 
@@ -130,7 +131,9 @@ class _ReferenceSelectorState extends ConsumerState<ReferenceSelector> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final useDesktopSplit = !widget.compact && constraints.maxWidth >= 780;
+        final useDesktopSplit =
+            !widget.compact &&
+            constraints.maxWidth >= ReadingLayout.desktopSelectorMinWidth;
         if (useDesktopSplit) {
           return DesktopReferenceSelector(
             shelf: shelf,

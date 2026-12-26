@@ -51,6 +51,8 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth > 1100;
+        final showTranslation =
+            constraints.maxWidth > ReadingLayout.barTranslationMinWidth;
         final p = ShadTheme.of(context).colorScheme;
         final canBack = ref.watch(
           studySessionProvider.select(
@@ -129,7 +131,7 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
               children: [
                 ...leading,
                 const SizedBox(width: 8),
-                if (wide) ...[
+                if (showTranslation) ...[
                   const TranslationControl(),
                   const SizedBox(width: 8),
                 ],
