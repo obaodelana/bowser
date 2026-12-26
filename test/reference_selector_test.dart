@@ -428,5 +428,36 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'switching translations closes the open reference selector immediately',
+      (tester) async {
+        _viewport(tester, 390, 844);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(MobileBrowserBar),
+            matching: find.byType(ReferenceChip),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
+
+        // Open the inline TranslationControl and pick KJV.
+        await tester.tap(find.byType(TranslationControl));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('KJV').last);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ReferenceSelector), findsNothing);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BowserApp)),
+        );
+        expect(container.read(activeTranslationIdProvider), equals('kjv'));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

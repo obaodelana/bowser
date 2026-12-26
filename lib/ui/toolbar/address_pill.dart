@@ -49,7 +49,8 @@ class _TranslationSegment extends ConsumerWidget {
       initialValue: current,
       enabled: installed.isNotEmpty,
       onChanged: (id) {
-        if (id != null) {
+        if (id != null && id != current) {
+          ref.read(referenceSelectorOpenProvider.notifier).close();
           ref.read(studySessionProvider.notifier).switchTranslation(id);
         }
       },
