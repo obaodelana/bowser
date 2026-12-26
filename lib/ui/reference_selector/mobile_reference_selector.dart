@@ -191,7 +191,7 @@ class _MobileBooksStep extends StatelessWidget {
   }
 }
 
-class _MobileBookTile extends StatelessWidget {
+class _MobileBookTile extends StatefulWidget {
   const _MobileBookTile({
     required this.book,
     required this.chapterCount,
@@ -205,52 +205,73 @@ class _MobileBookTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_MobileBookTile> createState() => _MobileBookTileState();
+}
+
+class _MobileBookTileState extends State<_MobileBookTile> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final p = ShadTheme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final selectedBg = dark ? p.secondary : p.sidebar;
+    final hoverBg = Color.lerp(p.popover, selectedBg, 0.72)!;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        decoration: BoxDecoration(
-          color: selected ? selectedBg : p.popover,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? p.foreground.withValues(alpha: 0.16)
-                : Colors.transparent,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? selectedBg
+                : (_hovered ? hoverBg : p.popover),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: widget.selected
+                  ? p.foreground.withValues(alpha: 0.16)
+                  : (_hovered ? p.border : Colors.transparent),
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            BookIcon(bookId: book.id, size: 16, selected: selected),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                book.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: p.foreground,
+          child: Row(
+            children: [
+              BookIcon(
+                bookId: widget.book.id,
+                size: 16,
+                selected: widget.selected,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.book.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: widget.selected
+                        ? FontWeight.w600
+                        : (_hovered ? FontWeight.w500 : FontWeight.w400),
+                    color: p.foreground,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '$chapterCount',
-              style: TextStyle(
-                fontSize: 11,
-                color: p.mutedForeground,
-                fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(width: 4),
+              Text(
+                '${widget.chapterCount}',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: p.mutedForeground,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

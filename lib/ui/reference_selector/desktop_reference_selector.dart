@@ -53,7 +53,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ShadTheme.of(context).colorScheme;
     final grouped = groupBooksByDivision(availableBooks);
-    final rightPaneWidth = maxWidth >= 1220 ? 416.0 : 340.0;
+    final rightPaneWidth = maxWidth >= 1220 ? 344.0 : 296.0;
     final leftPaneWidth = maxWidth - rightPaneWidth;
     final sideBySideTestaments = leftPaneWidth >= 660;
     final otCount = grouped.oldTestament.fold<int>(
@@ -64,7 +64,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
       0,
       (sum, g) => sum + g.books.length,
     );
-    final hPad = maxWidth >= 1220 ? 40.0 : 24.0;
+    final hPad = maxWidth >= 1220 ? 36.0 : 24.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,7 +203,7 @@ class _TestamentColumn extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                   color: p.foreground,
                 ),
@@ -211,20 +211,20 @@ class _TestamentColumn extends StatelessWidget {
               const Spacer(),
               Text(
                 '$bookCount ${bookCount == 1 ? 'book' : 'books'}',
-                style: TextStyle(fontSize: 11, color: p.mutedForeground),
+                style: TextStyle(fontSize: 12, color: p.mutedForeground),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
         for (var i = 0; i < groups.length; i++) ...[
-          if (i > 0) const SizedBox(height: 12),
+          if (i > 0) const SizedBox(height: 14),
           Padding(
-            padding: const EdgeInsets.only(left: 8, bottom: 5),
+            padding: const EdgeInsets.only(left: 8, bottom: 6),
             child: Text(
               groups[i].division.label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: p.mutedForeground,
               ),
@@ -283,29 +283,29 @@ class _DesktopBookRowState extends State<_DesktopBookRow> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
-          height: 30,
+          height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: widget.selected
                 ? activeBg
                 : (_hovered ? hoverBg : Colors.transparent),
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Row(
             children: [
               BookIcon(
                 bookId: widget.book.id,
-                size: 14,
+                size: 16,
                 selected: widget.selected,
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   widget.book.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 15,
                     fontWeight: widget.selected
                         ? FontWeight.w600
                         : FontWeight.w400,
@@ -318,7 +318,7 @@ class _DesktopBookRowState extends State<_DesktopBookRow> {
                 Text(
                   '${widget.chapterCount}',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 12,
                     color: p.mutedForeground,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -361,7 +361,7 @@ class _DesktopChapterPane extends ConsumerWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -506,7 +506,7 @@ class _DesktopVersePane extends ConsumerWidget {
         .value;
 
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

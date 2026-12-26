@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
 import 'package:bowser/models/bible_db.dart';
@@ -301,5 +303,44 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('smaller screen book tiles highlight on hover', (tester) async {
+      _viewport(tester, 390, 844);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MobileBrowserBar),
+          matching: find.byType(ReferenceChip),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final exodusText = find
+          .descendant(
+            of: find.byType(ReferenceSelector),
+            matching: find.text('Exodus'),
+          )
+          .first;
+      final exodusContainer = find
+          .ancestor(of: exodusText, matching: find.byType(Container))
+          .first;
+      final idleDecoration =
+          tester.widget<Container>(exodusContainer).decoration!
+              as BoxDecoration;
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(exodusText));
+      await tester.pumpAndSettle();
+
+      final hoverDecoration =
+          tester.widget<Container>(exodusContainer).decoration!
+              as BoxDecoration;
+      expect(hoverDecoration.color, isNot(equals(idleDecoration.color)));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
