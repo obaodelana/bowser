@@ -342,5 +342,91 @@ void main() {
       expect(hoverDecoration.color, isNot(equals(idleDecoration.color)));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'Cmd/Ctrl+K toggles the reference selector on Bible tabs only',
+      (tester) async {
+        _viewport(tester, 1440, 900);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        // New-tab state: Cmd+K and Ctrl+K do not open the selector.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        // Open a Bible tab via search.
+        final searchField = find.byKey(
+          const ValueKey('browser-search-field-input'),
+        );
+        await tester.enterText(searchField, 'john 1');
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        // Cmd+K opens the reference selector; pressing it again closes it.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        // Ctrl+K also opens the reference selector.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
+
+        // Close it, then confirm Alt+Ctrl+K falls through.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        // Non-Bible (note) tab: Cmd+K does not open the selector.
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BowserApp)),
+        );
+        container
+            .read(studySessionProvider.notifier)
+            .openTab(
+              const StudyTab(
+                title: 'Study Notes',
+                kind: StudyTabKind.notes,
+                resourceId: 'note-1',
+              ),
+            );
+        await tester.pumpAndSettle();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

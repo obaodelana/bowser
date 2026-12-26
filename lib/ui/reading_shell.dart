@@ -81,6 +81,23 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       _toggleSidebar();
       return true;
     }
+    // Cmd/Ctrl+K toggles the full-screen reference selector on Bible tabs.
+    // Alt is excluded so Option/AltGr combinations fall through.
+    if (isModifier &&
+        !keyboard.isAltPressed &&
+        event.logicalKey == LogicalKeyboardKey.keyK) {
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent && !_panelOpen) return false;
+      final anchor = ref.read(activeTabProvider)?.currentStudyTab;
+      if (anchor == null ||
+          anchor.kind != StudyTabKind.bible ||
+          anchor.location == null) {
+        return false;
+      }
+      if (_panelOpen) _closePanel();
+      ref.read(referenceSelectorOpenProvider.notifier).toggle();
+      return true;
+    }
     // Cmd/Ctrl+W closes the active tab the way the sidebar's × does; on
     // the new-tab state there is no tab to close, so the key falls
     // through to the browser.
