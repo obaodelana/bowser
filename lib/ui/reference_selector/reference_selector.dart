@@ -129,6 +129,9 @@ class _ReferenceSelectorState extends ConsumerState<ReferenceSelector> {
             .firstOrNull ??
         availableBooks.first;
 
+    void closeSelector() =>
+        ref.read(referenceSelectorOpenProvider.notifier).close();
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final useDesktopSplit =
@@ -144,6 +147,7 @@ class _ReferenceSelectorState extends ConsumerState<ReferenceSelector> {
             showInlineTranslation: widget.showInlineTranslation,
             verseStepChapter: _verseStepChapter,
             selectedVerse: _selectedVerse,
+            onClose: closeSelector,
             onSelectBook: (book) => setState(() {
               _selectedBookId = book.id;
               _mobileTestament = bookTestamentFor(book.id);
@@ -167,12 +171,14 @@ class _ReferenceSelectorState extends ConsumerState<ReferenceSelector> {
           availableBooks: availableBooks,
           selectedBook: selectedBook,
           anchor: anchor,
+          compact: widget.compact,
           showInlineTranslation: widget.showInlineTranslation,
           step: _mobileStep,
           testament: _mobileTestament,
           pickVerse: _mobilePickVerse,
           verseStepChapter: _verseStepChapter,
           selectedVerse: _selectedVerse,
+          onClose: closeSelector,
           onChangeTestament: (t) => setState(() => _mobileTestament = t),
           onChangeStep: (s) => setState(() => _mobileStep = s),
           onSelectBook: (book) => setState(() {

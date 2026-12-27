@@ -11,6 +11,7 @@ import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import '../toolbar/address_pill.dart';
 import '../widgets/icons/book_icon.dart';
+import '../widgets/quiet_icon_button.dart';
 import 'selector_widgets.dart';
 
 /// Desktop two-pane reference selector: all canonical books grouped by
@@ -27,6 +28,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
     required this.showInlineTranslation,
     required this.verseStepChapter,
     required this.selectedVerse,
+    required this.onClose,
     required this.onSelectBook,
     required this.onEnterVerseStep,
     required this.onExitVerseStep,
@@ -42,6 +44,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
   final bool showInlineTranslation;
   final int? verseStepChapter;
   final int selectedVerse;
+  final VoidCallback onClose;
   final ValueChanged<Book> onSelectBook;
   final ValueChanged<int> onEnterVerseStep;
   final VoidCallback onExitVerseStep;
@@ -126,6 +129,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
                   shelf: shelf,
                   selectedBook: selectedBook,
                   anchor: anchor,
+                  onClose: onClose,
                   onEnterVerseStep: onEnterVerseStep,
                   onNavigate: onNavigate,
                 )
@@ -134,6 +138,7 @@ class DesktopReferenceSelector extends ConsumerWidget {
                   chapter: verseStepChapter!,
                   resourceId: anchor.resourceId,
                   selectedVerse: selectedVerse,
+                  onClose: onClose,
                   onExitVerseStep: onExitVerseStep,
                   onSelectVerse: onSelectVerse,
                   onNavigate: onNavigate,
@@ -317,6 +322,7 @@ class _DesktopChapterPane extends ConsumerWidget {
     required this.shelf,
     required this.selectedBook,
     required this.anchor,
+    required this.onClose,
     required this.onEnterVerseStep,
     required this.onNavigate,
   });
@@ -324,6 +330,7 @@ class _DesktopChapterPane extends ConsumerWidget {
   final Bookshelf shelf;
   final Book selectedBook;
   final StudyTab anchor;
+  final VoidCallback onClose;
   final ValueChanged<int> onEnterVerseStep;
   final void Function({required String bookId, required int chapter, int verse})
   onNavigate;
@@ -345,13 +352,25 @@ class _DesktopChapterPane extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BookHeroHeader(
-            bookId: selectedBook.id,
-            title: selectedBook.name,
-            subtitle:
-                '${bookHeroGenreLabel(selectedBook.id)} · '
-                '${chapters.length} ${chapters.length == 1 ? 'chapter' : 'chapters'}',
-            tileBackground: p.background,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: BookHeroHeader(
+                  bookId: selectedBook.id,
+                  title: selectedBook.name,
+                  subtitle:
+                      '${bookHeroGenreLabel(selectedBook.id)} · '
+                      '${chapters.length} ${chapters.length == 1 ? 'chapter' : 'chapters'}',
+                  tileBackground: p.background,
+                ),
+              ),
+              QuietIconButton(
+                label: 'Close reference selector',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: onClose,
+              ),
+            ],
           ),
           const SizedBox(height: 24),
           Wrap(
@@ -450,6 +469,7 @@ class _DesktopVersePane extends ConsumerWidget {
     required this.chapter,
     required this.resourceId,
     required this.selectedVerse,
+    required this.onClose,
     required this.onExitVerseStep,
     required this.onSelectVerse,
     required this.onNavigate,
@@ -459,6 +479,7 @@ class _DesktopVersePane extends ConsumerWidget {
   final int chapter;
   final String resourceId;
   final int selectedVerse;
+  final VoidCallback onClose;
   final VoidCallback onExitVerseStep;
   final ValueChanged<int> onSelectVerse;
   final void Function({required String bookId, required int chapter, int verse})
@@ -490,12 +511,19 @@ class _DesktopVersePane extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: QuietBackLink(
-              label: '${selectedBook.name} chapters',
-              onTap: onExitVerseStep,
-            ),
+          Row(
+            children: [
+              QuietBackLink(
+                label: '${selectedBook.name} chapters',
+                onTap: onExitVerseStep,
+              ),
+              const Spacer(),
+              QuietIconButton(
+                label: 'Close reference selector',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: onClose,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Wrap(
