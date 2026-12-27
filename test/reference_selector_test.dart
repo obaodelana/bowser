@@ -505,5 +505,70 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'mobile places OT/NT + translation + close row just above bottom bar and X closes selector',
+      (tester) async {
+        _viewport(tester, 390, 844);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(MobileBrowserBar),
+            matching: find.byType(ReferenceChip),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final controlsBar = find.byKey(
+          const ValueKey('mobile-selector-controls-bar'),
+        );
+        expect(controlsBar, findsOneWidget);
+
+        // Controls row sits below the book grid and directly above MobileBrowserBar.
+        final genesisRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('Genesis'),
+              )
+              .first,
+        );
+        final controlsRect = tester.getRect(controlsBar);
+        final bottomBarRect = tester.getRect(find.byType(MobileBrowserBar));
+        expect(controlsRect.top, greaterThan(genesisRect.bottom));
+        expect(controlsRect.bottom, closeTo(bottomBarRect.top, 2));
+
+        // Both TranslationControl and Close (X) live in that row.
+        expect(
+          find.descendant(
+            of: controlsBar,
+            matching: find.byType(TranslationControl),
+          ),
+          findsOneWidget,
+        );
+        final closeButton = find.descendant(
+          of: controlsBar,
+          matching: find.byTooltip('Close reference selector'),
+        );
+        expect(closeButton, findsOneWidget);
+
+        await tester.tap(closeButton);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        // On desktop, the X button also closes the selector.
+        tester.view.physicalSize = const Size(1440, 900);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(ReferenceChip));
+        await tester.pumpAndSettle();
+        expect(find.byType(DesktopReferenceSelector), findsOneWidget);
+        await tester.tap(find.byTooltip('Close reference selector'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

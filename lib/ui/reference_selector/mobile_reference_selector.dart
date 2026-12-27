@@ -10,6 +10,7 @@ import '../../state/shell_state.dart';
 import '../config/theme.dart';
 import '../toolbar/address_pill.dart';
 import '../widgets/icons/book_icon.dart';
+import '../widgets/quiet_icon_button.dart';
 import 'selector_widgets.dart';
 
 /// Current step in the compact/narrow stepped reference selector.
@@ -24,12 +25,14 @@ class MobileReferenceSelector extends ConsumerWidget {
     required this.availableBooks,
     required this.selectedBook,
     required this.anchor,
+    required this.compact,
     required this.showInlineTranslation,
     required this.step,
     required this.testament,
     required this.pickVerse,
     required this.verseStepChapter,
     required this.selectedVerse,
+    required this.onClose,
     required this.onChangeTestament,
     required this.onChangeStep,
     required this.onSelectBook,
@@ -43,12 +46,14 @@ class MobileReferenceSelector extends ConsumerWidget {
   final List<Book> availableBooks;
   final Book selectedBook;
   final StudyTab anchor;
+  final bool compact;
   final bool showInlineTranslation;
   final MobileSelectorStep step;
   final Testament testament;
   final bool pickVerse;
   final int? verseStepChapter;
   final int selectedVerse;
+  final VoidCallback onClose;
   final ValueChanged<Testament> onChangeTestament;
   final ValueChanged<MobileSelectorStep> onChangeStep;
   final ValueChanged<Book> onSelectBook;
@@ -65,8 +70,10 @@ class MobileReferenceSelector extends ConsumerWidget {
         shelf: shelf,
         availableBooks: availableBooks,
         selectedBook: selectedBook,
+        compact: compact,
         showInlineTranslation: showInlineTranslation,
         testament: testament,
+        onClose: onClose,
         onChangeTestament: onChangeTestament,
         onSelectBook: onSelectBook,
       ),
@@ -76,6 +83,7 @@ class MobileReferenceSelector extends ConsumerWidget {
         anchor: anchor,
         showInlineTranslation: showInlineTranslation,
         pickVerse: pickVerse,
+        onClose: onClose,
         onBackToBooks: () => onChangeStep(MobileSelectorStep.books),
         onTogglePickVerse: onTogglePickVerse,
         onEnterVerseStep: onEnterVerseStep,
@@ -91,6 +99,7 @@ class MobileReferenceSelector extends ConsumerWidget {
         resourceId: anchor.resourceId,
         showInlineTranslation: showInlineTranslation,
         selectedVerse: selectedVerse,
+        onClose: onClose,
         onBackToChapters: () => onChangeStep(MobileSelectorStep.chapters),
         onSelectVerse: onSelectVerse,
         onNavigate: onNavigate,
@@ -104,8 +113,10 @@ class _MobileBooksStep extends StatelessWidget {
     required this.shelf,
     required this.availableBooks,
     required this.selectedBook,
+    required this.compact,
     required this.showInlineTranslation,
     required this.testament,
+    required this.onClose,
     required this.onChangeTestament,
     required this.onSelectBook,
   });
@@ -113,8 +124,10 @@ class _MobileBooksStep extends StatelessWidget {
   final Bookshelf shelf;
   final List<Book> availableBooks;
   final Book selectedBook;
+  final bool compact;
   final bool showInlineTranslation;
   final Testament testament;
+  final VoidCallback onClose;
   final ValueChanged<Testament> onChangeTestament;
   final ValueChanged<Book> onSelectBook;
 
@@ -126,67 +139,78 @@ class _MobileBooksStep extends StatelessWidget {
         ? grouped.oldTestament
         : grouped.newTestament;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: p.border)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TestamentSwitch(
-                  selected: testament,
-                  onChanged: onChangeTestament,
-                ),
-              ),
-              if (showInlineTranslation) ...[
-                const SizedBox(width: 10),
-                const TranslationControl(),
-              ],
-            ],
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < groups.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 18),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 2, bottom: 8),
-                    child: Text(
-                      groups[i].division.label,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: p.mutedForeground,
-                      ),
-                    ),
-                  ),
-                  buildSelectorGridRows<Book>(
-                    items: groups[i].books,
-                    columns: 2,
-                    spacing: 8,
-                    runSpacing: 8,
-                    itemBuilder: (book) => _MobileBookTile(
-                      book: book,
-                      chapterCount: shelf.chapters(book.id).length,
-                      selected: book.id == selectedBook.id,
-                      onTap: () => onSelectBook(book),
-                    ),
-                  ),
-                ],
-              ],
+    final controlsBar = Container(
+      key: const ValueKey('mobile-selector-controls-bar'),
+      padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: compact ? p.popover : p.background,
+        border: compact
+            ? Border(top: BorderSide(color: p.border))
+            : Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TestamentSwitch(
+              selected: testament,
+              onChanged: onChangeTestament,
             ),
           ),
+          if (showInlineTranslation) ...[
+            const SizedBox(width: 8),
+            const TranslationControl(),
+          ],
+          const SizedBox(width: 4),
+          QuietIconButton(
+            label: 'Close reference selector',
+            icon: const Icon(Icons.close, size: 16),
+            onPressed: onClose,
+          ),
+        ],
+      ),
+    );
+
+    final bookList = Expanded(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < groups.length; i++) ...[
+              if (i > 0) const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 8),
+                child: Text(
+                  groups[i].division.label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: p.mutedForeground,
+                  ),
+                ),
+              ),
+              buildSelectorGridRows<Book>(
+                items: groups[i].books,
+                columns: 2,
+                spacing: 8,
+                runSpacing: 8,
+                itemBuilder: (book) => _MobileBookTile(
+                  book: book,
+                  chapterCount: shelf.chapters(book.id).length,
+                  selected: book.id == selectedBook.id,
+                  onTap: () => onSelectBook(book),
+                ),
+              ),
+            ],
+          ],
         ),
-      ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: compact ? [bookList, controlsBar] : [controlsBar, bookList],
     );
   }
 }
@@ -285,6 +309,7 @@ class _MobileChaptersStep extends StatelessWidget {
     required this.anchor,
     required this.showInlineTranslation,
     required this.pickVerse,
+    required this.onClose,
     required this.onBackToBooks,
     required this.onTogglePickVerse,
     required this.onEnterVerseStep,
@@ -296,6 +321,7 @@ class _MobileChaptersStep extends StatelessWidget {
   final StudyTab anchor;
   final bool showInlineTranslation;
   final bool pickVerse;
+  final VoidCallback onClose;
   final VoidCallback onBackToBooks;
   final ValueChanged<bool> onTogglePickVerse;
   final ValueChanged<int> onEnterVerseStep;
@@ -326,7 +352,15 @@ class _MobileChaptersStep extends StatelessWidget {
                   children: [
                     QuietBackLink(label: 'Books', onTap: onBackToBooks),
                     const Spacer(),
-                    if (showInlineTranslation) const TranslationControl(),
+                    if (showInlineTranslation) ...[
+                      const TranslationControl(),
+                      const SizedBox(width: 4),
+                    ],
+                    QuietIconButton(
+                      label: 'Close reference selector',
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: onClose,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -405,6 +439,7 @@ class _MobileVersesStep extends ConsumerWidget {
     required this.resourceId,
     required this.showInlineTranslation,
     required this.selectedVerse,
+    required this.onClose,
     required this.onBackToChapters,
     required this.onSelectVerse,
     required this.onNavigate,
@@ -415,6 +450,7 @@ class _MobileVersesStep extends ConsumerWidget {
   final String resourceId;
   final bool showInlineTranslation;
   final int selectedVerse;
+  final VoidCallback onClose;
   final VoidCallback onBackToChapters;
   final ValueChanged<int> onSelectVerse;
   final void Function({required String bookId, required int chapter, int verse})
@@ -458,7 +494,15 @@ class _MobileVersesStep extends ConsumerWidget {
                       onTap: onBackToChapters,
                     ),
                     const Spacer(),
-                    if (showInlineTranslation) const TranslationControl(),
+                    if (showInlineTranslation) ...[
+                      const TranslationControl(),
+                      const SizedBox(width: 4),
+                    ],
+                    QuietIconButton(
+                      label: 'Close reference selector',
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: onClose,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
