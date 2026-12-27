@@ -179,6 +179,7 @@ final class AppShortcutManager {
   AppShortcutManager({
     required this.readContext,
     required this.onAction,
+    this.onTabCycleCommit,
     ShortcutModifiers Function()? readModifiers,
   }) : _readModifiers =
            readModifiers ??
@@ -189,6 +190,10 @@ final class AppShortcutManager {
   /// Executes a resolved [AppShortcut]. Called only after all context and
   /// modifier guards pass.
   final void Function(AppShortcut shortcut) onAction;
+
+  /// Called when the Control modifier is released so an in-progress
+  /// Ctrl+Tab recency walk can commit its landed-on destination.
+  final VoidCallback? onTabCycleCommit;
   final ShortcutModifiers Function() _readModifiers;
 
   bool _attached = false;
@@ -270,8 +275,19 @@ final class AppShortcutManager {
     return null;
   }
 
+  static bool _isControlKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.controlLeft ||
+      key == LogicalKeyboardKey.controlRight ||
+      key == LogicalKeyboardKey.control;
+
   /// [HardwareKeyboard] handler entry point.
   bool handleKeyEvent(KeyEvent event) {
+    if (event is KeyUpEvent &&
+        _isControlKey(event.logicalKey) &&
+        !_readModifiers().control) {
+      onTabCycleCommit?.call();
+      return false;
+    }
     final shortcut = resolve(event);
     if (shortcut == null) return false;
     onAction(shortcut);

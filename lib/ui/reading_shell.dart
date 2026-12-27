@@ -41,6 +41,8 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
     _shortcuts = AppShortcutManager(
       readContext: _readShortcutContext,
       onAction: _handleShortcut,
+      onTabCycleCommit: () =>
+          ref.read(studySessionProvider.notifier).commitTabCycle(),
     )..attach();
     ref.listenManual<String?>(activeTabProvider.select((tab) => tab?.uuid), (
       prev,

@@ -30,6 +30,13 @@ const _genesisAnchor = StudyTab(
   location: Location(bookId: 'gen', chapter: 1),
 );
 
+const _psalmAnchor = StudyTab(
+  title: 'Psalms 23',
+  kind: StudyTabKind.bible,
+  resourceId: 'kjv',
+  location: Location(bookId: 'ps', chapter: 23),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,10 +56,11 @@ void main() {
     expect(await container.read(pageProvider.future), isNull);
   });
 
-  test('closing a tab focuses its left neighbor, or nothing at all', () async {
+  test('closing a tab focuses the next entry in the MRU stack', () async {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);
     addTearDown(container.dispose);
     final session = container.read(studySessionProvider.notifier);
+    // Opening John then Genesis directly puts John right behind Genesis.
     session
       ..openTab(_johnAnchor)
       ..openTab(_genesisAnchor);
@@ -62,50 +70,105 @@ void main() {
     ]);
     expect(container.read(activeTabProvider)?.uuid, 'sample-1');
 
-    // Closing the active tab focuses the one to its left.
+    // Closing the active tab focuses the previous MRU entry (John).
     session.closeTab('sample-1');
     expect(container.read(activeTabProvider)?.uuid, 'sample-0');
 
-    // Closing the last tab leaves the space empty.
+    // Visiting the new-tab page and opening a tab from it puts the new-tab
+    // page directly behind the new tab in the MRU stack.
+    session
+      ..selectTab(null)
+      ..openTab(_psalmAnchor);
+    expect(container.read(activeTabProvider)?.uuid, 'sample-2');
+
+    // Closing that newly opened tab returns to the new-tab page.
+    session.closeTab('sample-2');
+    expect(container.read(activeTabProvider), isNull);
+    expect(container.read(activeSpaceProvider).tabs.map((tab) => tab.uuid), [
+      'sample-0',
+    ]);
+
+    // With three tabs, visiting an older tab and closing it returns to the
+    // most recently visited tab rather than its left neighbor.
+    session
+      ..openTab(_genesisAnchor) // sample-3
+      ..openTab(
+        _psalmAnchor,
+      ) // sample-4: MRU [sample-4, sample-3, null, sample-0]
+      ..selectTab('sample-0'); // MRU [sample-0, sample-4, sample-3, null]
     session.closeTab('sample-0');
+    expect(container.read(activeTabProvider)?.uuid, 'sample-4');
+
+    // Closing an inactive tab keeps the active tab unchanged.
+    session.closeTab('sample-3');
+    expect(container.read(activeTabProvider)?.uuid, 'sample-4');
+
+    // Closing the last tab leaves the space empty on the new-tab page.
+    session.closeTab('sample-4');
     expect(container.read(activeTabProvider), isNull);
     expect(container.read(activeSpaceProvider).tabs, isEmpty);
   });
 
-  test(
-    'tab cycling wraps in opening order and starts from the new-tab state',
-    () {
-      final container = ProviderContainer.test(overrides: _fakeDbOverride);
-      addTearDown(container.dispose);
-      final session = container.read(studySessionProvider.notifier);
-      session
-        ..openTab(_johnAnchor)
-        ..openTab(_genesisAnchor);
-      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+  test('tab cycling walks the MRU stack including new-tab without reshuffling mid-cycle', () {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+    // Empty space: cycling is a no-op.
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(activeTabProvider), isNull);
 
-      session.cycleTab(TabCycleDirection.next);
-      expect(
-        container.read(activeTabProvider)?.uuid,
-        'sample-0',
-        reason: 'the end wraps to the first tab',
-      );
-      session.cycleTab(TabCycleDirection.previous);
-      expect(
-        container.read(activeTabProvider)?.uuid,
-        'sample-1',
-        reason: 'the start wraps back to the last tab',
-      );
+    // Build MRU: [sample-1 (Genesis), null (new-tab), sample-0 (John)].
+    session
+      ..openTab(_johnAnchor)
+      ..selectTab(null)
+      ..openTab(_genesisAnchor);
+    expect(container.read(activeTabProvider)?.uuid, 'sample-1');
 
-      // No active tab (the new-tab state): forward starts at the first tab,
-      // backward at the last.
-      session.selectTab(null);
-      session.cycleTab(TabCycleDirection.next);
-      expect(container.read(activeTabProvider)?.uuid, 'sample-0');
-      session.selectTab(null);
-      session.cycleTab(TabCycleDirection.previous);
-      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
-    },
-  );
+    // Stepping mid-cycle (Ctrl held) walks without reshuffling and wraps.
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(activeTabProvider), isNull);
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(activeTabProvider)?.uuid, 'sample-0');
+    session.cycleTab(TabCycleDirection.next);
+    expect(
+      container.read(activeTabProvider)?.uuid,
+      'sample-1',
+      reason: 'the end wraps back to the start of the MRU stack',
+    );
+    session.cycleTab(TabCycleDirection.previous);
+    expect(
+      container.read(activeTabProvider)?.uuid,
+      'sample-0',
+      reason: 'going backwards from the start wraps to the least recent',
+    );
+
+    // Releasing Ctrl commits sample-0 to the top: [sample-0, sample-1, null].
+    session.commitTabCycle();
+    session.cycleTab(TabCycleDirection.next);
+    expect(
+      container.read(activeTabProvider)?.uuid,
+      'sample-1',
+      reason: 'the previously active tab is now next in recency order',
+    );
+    session.commitTabCycle();
+
+    // MRU stacks stay isolated per space and prune cleanly on deleteSpace.
+    final secondId = session.createSpace('Second')!;
+    session
+      ..openTab(_psalmAnchor) // sample-2, MRU [sample-2, null]
+      ..cycleTab(TabCycleDirection.next);
+    expect(container.read(activeTabProvider), isNull);
+    session.commitTabCycle();
+
+    session.selectSpace('default');
+    // Default space's MRU is [sample-1, sample-0, null].
+    expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(activeTabProvider)?.uuid, 'sample-0');
+    session.commitTabCycle();
+
+    expect(session.deleteSpace(secondId), isTrue);
+  });
 
   test('switching spaces works within the default library', () {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);

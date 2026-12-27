@@ -363,5 +363,45 @@ void main() {
       expect(manager.handleKeyEvent(_down(LogicalKeyboardKey.keyZ)), isFalse);
       expect(fired, equals([AppShortcut.toggleReferenceSelector]));
     });
+
+    test(
+      'releasing Control commits tab cycle without swallowing the KeyUpEvent',
+      () {
+        var commits = 0;
+        var ctrlPressed = false;
+        final manager = AppShortcutManager(
+          readContext: _context,
+          onAction: (_) {},
+          onTabCycleCommit: () => commits++,
+          readModifiers: () => ShortcutModifiers(control: ctrlPressed),
+        );
+
+        // Releasing Ctrl when no other Ctrl key is held commits the cycle.
+        expect(
+          manager.handleKeyEvent(_up(LogicalKeyboardKey.controlLeft)),
+          isFalse,
+        );
+        expect(commits, 1);
+
+        expect(
+          manager.handleKeyEvent(_up(LogicalKeyboardKey.controlRight)),
+          isFalse,
+        );
+        expect(commits, 2);
+
+        // If another Ctrl key is still held, do not commit yet.
+        ctrlPressed = true;
+        expect(
+          manager.handleKeyEvent(_up(LogicalKeyboardKey.controlLeft)),
+          isFalse,
+        );
+        expect(commits, 2);
+
+        // Non-Control key-up never commits.
+        ctrlPressed = false;
+        expect(manager.handleKeyEvent(_up(LogicalKeyboardKey.tab)), isFalse);
+        expect(commits, 2);
+      },
+    );
   });
 }
