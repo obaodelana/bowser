@@ -153,48 +153,52 @@ void main() {
       }
     });
 
-    test(
-      'Cmd/Ctrl+K requires a Bible tab and Cmd/Ctrl+W requires an active tab',
-      () {
-        final newTabManager = AppShortcutManager(
-          readContext: () => _context(hasActiveTab: false, isBibleTab: false),
-          onAction: (_) {},
-        );
-        expect(
-          newTabManager.resolve(
-            _down(LogicalKeyboardKey.keyK),
-            modifiers: const ShortcutModifiers(meta: true),
-          ),
-          isNull,
-        );
-        expect(
-          newTabManager.resolve(
-            _down(LogicalKeyboardKey.keyW),
-            modifiers: const ShortcutModifiers(meta: true),
-          ),
-          isNull,
-        );
+    test('Cmd/Ctrl+K works on new-tab page and Bible tabs only, and Cmd/Ctrl+W requires an active tab', () {
+      final newTabManager = AppShortcutManager(
+        readContext: () => _context(hasActiveTab: false, isBibleTab: false),
+        onAction: (_) {},
+      );
+      expect(
+        newTabManager.resolve(
+          _down(LogicalKeyboardKey.keyK),
+          modifiers: const ShortcutModifiers(meta: true),
+        ),
+        AppShortcut.toggleReferenceSelector,
+      );
+      expect(
+        newTabManager.resolve(
+          _down(LogicalKeyboardKey.keyK),
+          modifiers: const ShortcutModifiers(control: true),
+        ),
+        AppShortcut.toggleReferenceSelector,
+      );
+      expect(
+        newTabManager.resolve(
+          _down(LogicalKeyboardKey.keyW),
+          modifiers: const ShortcutModifiers(meta: true),
+        ),
+        isNull,
+      );
 
-        final notesTabManager = AppShortcutManager(
-          readContext: () => _context(hasActiveTab: true, isBibleTab: false),
-          onAction: (_) {},
-        );
-        expect(
-          notesTabManager.resolve(
-            _down(LogicalKeyboardKey.keyK),
-            modifiers: const ShortcutModifiers(meta: true),
-          ),
-          isNull,
-        );
-        expect(
-          notesTabManager.resolve(
-            _down(LogicalKeyboardKey.keyW),
-            modifiers: const ShortcutModifiers(meta: true),
-          ),
-          AppShortcut.closeTab,
-        );
-      },
-    );
+      final notesTabManager = AppShortcutManager(
+        readContext: () => _context(hasActiveTab: true, isBibleTab: false),
+        onAction: (_) {},
+      );
+      expect(
+        notesTabManager.resolve(
+          _down(LogicalKeyboardKey.keyK),
+          modifiers: const ShortcutModifiers(meta: true),
+        ),
+        isNull,
+      );
+      expect(
+        notesTabManager.resolve(
+          _down(LogicalKeyboardKey.keyW),
+          modifiers: const ShortcutModifiers(meta: true),
+        ),
+        AppShortcut.closeTab,
+      );
+    });
 
     test('blocks shell chords when a modal dialog covers the shell, but allows them over mobile sheet', () {
       final dialogManager = AppShortcutManager(

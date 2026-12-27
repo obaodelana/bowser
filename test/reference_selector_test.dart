@@ -346,18 +346,30 @@ void main() {
     });
 
     testWidgets(
-      'Cmd/Ctrl+K toggles the reference selector on Bible tabs only',
+      'Cmd/Ctrl+K toggles the reference selector on new-tab page and Bible tabs',
       (tester) async {
         _viewport(tester, 1440, 900);
         await tester.pumpWidget(_scope());
         await tester.pumpAndSettle();
 
-        // New-tab state: Cmd+K and Ctrl+K do not open the selector.
+        // New-tab state: Cmd+K opens and toggles closed; Ctrl+K opens and closes.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
+
         await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await tester.pumpAndSettle();
         expect(find.byType(ReferenceSelector), findsNothing);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsOneWidget);
 
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyK);

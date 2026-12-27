@@ -34,7 +34,7 @@ enum AppShortcut {
     key: LogicalKeyboardKey.keyK,
     usesPrimaryModifier: true,
     labelKey: 'K',
-    description: 'Toggle reference selector on Bible tabs',
+    description: 'Toggle reference selector on Bible tabs and new-tab page',
   ),
   closeTab(
     key: LogicalKeyboardKey.keyW,
@@ -229,7 +229,9 @@ final class AppShortcutManager {
       if (key == LogicalKeyboardKey.keyL) return AppShortcut.focusSearch;
       if (key == LogicalKeyboardKey.keyS) return AppShortcut.toggleSidebar;
       if (key == LogicalKeyboardKey.keyK) {
-        return ctx.isBibleTab ? AppShortcut.toggleReferenceSelector : null;
+        return (!ctx.hasActiveTab || ctx.isBibleTab)
+            ? AppShortcut.toggleReferenceSelector
+            : null;
       }
       if (key == LogicalKeyboardKey.keyW) {
         return ctx.hasActiveTab ? AppShortcut.closeTab : null;
