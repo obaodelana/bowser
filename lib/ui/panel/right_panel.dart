@@ -236,6 +236,7 @@ class _FavouritesList extends ConsumerWidget {
       );
     }
     return ListView.builder(
+      primary: false,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 12 : 16,
         vertical: compact ? 12 : 16,
@@ -279,6 +280,7 @@ class _VerseList extends ConsumerWidget {
     return rows.when(
       skipLoadingOnReload: true,
       data: (translations) => ListView.builder(
+        primary: false,
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 20 : 24,
           vertical: compact ? 16 : 20,

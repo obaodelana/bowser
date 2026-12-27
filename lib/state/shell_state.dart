@@ -978,6 +978,42 @@ final activeSpaceVisitsProvider = Provider<SpaceHistory>((ref) {
   );
 });
 
+/// Most-visited bible chapters in the active study space (up to 3), ranked by
+/// combined visit count per `(bookId, chapter)` with most-recent visit as a
+/// tiebreaker. Powers the "Top in `space`" footer in the reference selector.
+final topPassagesInActiveSpaceProvider = Provider<List<StudyTab>>((ref) {
+  final visits = ref.watch(activeSpaceVisitsProvider);
+  final byChapter =
+      <(String, int), ({StudyTab anchor, int visits, DateTime lastVisited})>{};
+  for (final entry in visits.entries) {
+    final anchor = entry.studyTab;
+    final loc = anchor.location;
+    if (anchor.kind != StudyTabKind.bible || loc == null) continue;
+    final key = (loc.bookId, loc.chapter);
+    final existing = byChapter[key];
+    if (existing == null) {
+      byChapter[key] = (
+        anchor: anchor,
+        visits: entry.visits,
+        lastVisited: entry.lastVisited,
+      );
+    } else {
+      final newer = entry.lastVisited.isAfter(existing.lastVisited);
+      byChapter[key] = (
+        anchor: newer ? anchor : existing.anchor,
+        visits: existing.visits + entry.visits,
+        lastVisited: newer ? entry.lastVisited : existing.lastVisited,
+      );
+    }
+  }
+  final ranked = byChapter.values.toList()
+    ..sort((a, b) {
+      final byVisits = b.visits.compareTo(a.visits);
+      return byVisits != 0 ? byVisits : b.lastVisited.compareTo(a.lastVisited);
+    });
+  return [for (final item in ranked.take(3)) item.anchor];
+});
+
 /// Reference shown in the browser bar's address selector when no tab is
 /// active (new-tab page): the most recently visited bible chapter in the
 /// active space's visit log, or Genesis 1 in the active translation when the
@@ -1520,6 +1556,26 @@ class NavMenuOpenState extends Notifier<bool> {
   void setOpen(bool open) => state = open;
 }
 
+/// Whether the full-screen reference selector is currently open over the
+/// reading area. Shared between the shell (which mounts the selector), both
+/// desktop and mobile browser bars (which toggle it and highlight their
+/// reference chip), and the reading page's global keyboard handlers.
+final referenceSelectorOpenProvider =
+    NotifierProvider<ReferenceSelectorOpenState, bool>(
+      ReferenceSelectorOpenState.new,
+    );
+
+class ReferenceSelectorOpenState extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void open() => state = true;
+
+  void close() => state = false;
+
+  void toggle() => state = !state;
+}
+
 /// Whether a physical keyboard or mouse is present on the device.
 ///
 /// Shortcut indicators (`ShortcutHint`) are gated on this rather than on
@@ -1582,6 +1638,30 @@ final verseCountProvider = FutureProvider.autoDispose
       final db = await ref.watch(bibleDbForProvider(resourceId).future);
       final verses = await db.verses(bookId, chapter);
       return verses.fold<int>(0, (max, verse) => verse > max ? verse : max);
+    });
+
+/// The verse numbers available in `(resourceId, bookId, chapter)`, ascending.
+final chapterVersesProvider = FutureProvider.autoDispose
+    .family<List<int>, (String, String, int)>((ref, key) async {
+      final (resourceId, bookId, chapter) = key;
+      final db = await ref.watch(bibleDbForProvider(resourceId).future);
+      return db.verses(bookId, chapter);
+    });
+
+/// Plain-text preview of a single verse in `(resourceId, bookId, chapter,
+/// verse)` for the full-screen reference selector's verse step. Null when the
+/// chapter or verse text is unavailable.
+final versePreviewProvider = FutureProvider.autoDispose
+    .family<String?, (String, String, int, int)>((ref, key) async {
+      final (resourceId, bookId, chapter, verse) = key;
+      final db = await ref.watch(bibleDbForProvider(resourceId).future);
+      final rows = await db.verseRows(bookId, chapter);
+      final match = rows
+          .where((row) => row.start <= verse && verse <= row.end)
+          .firstOrNull;
+      if (match == null) return null;
+      final text = plainVerseText(match.text).trim();
+      return text.isEmpty ? null : text;
     });
 
 /// The chapter destinations around the active tab's anchor: where the

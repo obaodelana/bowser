@@ -6,32 +6,20 @@ import '../../state/shell_state.dart';
 import '../config/layout.dart';
 import '../widgets/icons/asset_icon.dart';
 import '../widgets/quiet_icon_button.dart';
-import '../widgets/tab_title.dart';
 import 'address_pill.dart';
-import 'bar_control_container.dart';
 import 'reading_search_field.dart';
+import 'reference_chip.dart';
 import 'theme_toggle.dart';
 
 export 'address_pill.dart';
 export 'mobile_browser_bar.dart';
 export 'reading_search_field.dart';
+export 'reference_chip.dart';
 
-/// The unified browser bar (issue #12): one chrome surface replacing the
-/// old header toolbar + reading-page footer search.
-///
-/// Wide (>1100px main width): sidebar toggle, history arrows, segmented
-/// reference address (translation / book / chapter dropdowns), the omnibox
-/// search filling the remaining width, right-panel toggle, theme.
-///
-/// Narrow (701–1100): a compact reference chip (opens the pickers) and an
-/// overflow drop-up holding the panel/theme controls.
-///
-/// Mobile (≤700) reuses this bar at the top for now; Phase 6 moves it to a
-/// bottom row. The new-tab page drops the bar entirely in Phase 7.
-///
-/// The address is dropdowns, never typed into; the search field is the
-/// only editable field in the bar. Cmd/Ctrl+L focuses it (see
-/// [searchFocusRequestProvider]).
+/// The unified desktop browser bar (issue #12): one chrome surface holding
+/// navigation, the translation selector (on wide screens), the single
+/// [ReferenceChip] that toggles the full-screen reference selector, the
+/// omnibox search, and panel/theme controls.
 class BrowserBar extends ConsumerStatefulWidget {
   const BrowserBar({
     super.key,
@@ -50,12 +38,10 @@ class BrowserBar extends ConsumerStatefulWidget {
 }
 
 class _BrowserBarState extends ConsumerState<BrowserBar> {
-  final _chipPopover = ShadPopoverController();
   final _overflowPopover = ShadPopoverController();
 
   @override
   void dispose() {
-    _chipPopover.dispose();
     _overflowPopover.dispose();
     super.dispose();
   }
@@ -65,6 +51,8 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth > 1100;
+        final showTranslation =
+            constraints.maxWidth > ReadingLayout.barTranslationMinWidth;
         final p = ShadTheme.of(context).colorScheme;
         final canBack = ref.watch(
           studySessionProvider.select(
@@ -118,8 +106,10 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
         final trailingWide = <Widget>[
           QuietIconButton(
             label: panelOpen ? 'Close panel' : 'Open panel',
-            onPressed: () =>
-                ref.read(tabPanelProvider.notifier).toggle(panelKey),
+            onPressed: () {
+              ref.read(referenceSelectorOpenProvider.notifier).close();
+              ref.read(tabPanelProvider.notifier).toggle(panelKey);
+            },
             icon: Transform(
               transform: Matrix4.diagonal3Values(-1, 1, 1),
               alignment: Alignment.center,
@@ -141,15 +131,11 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
               children: [
                 ...leading,
                 const SizedBox(width: 8),
-                // Wide desktop: translation gets its own inline control
-                // beside the book/chapter pill. On smaller screens it
-                // folds into the reference chip's popover (issue #12 review).
-                if (wide) ...[
+                if (showTranslation) ...[
                   const TranslationControl(),
                   const SizedBox(width: 8),
-                  const AddressPill(includeTranslation: false),
-                ] else
-                  _ReferenceChip(popover: _chipPopover),
+                ],
+                const ReferenceChip(),
                 const SizedBox(width: 10),
                 Expanded(
                   child: ReadingSearchField(
@@ -159,90 +145,13 @@ class _BrowserBarState extends ConsumerState<BrowserBar> {
                 ),
                 if (wide || widget.compact)
                   ...trailingWide
-                else ...[
+                else
                   _OverflowButton(popover: _overflowPopover),
-                ],
               ],
             ),
           ),
         );
       },
-    );
-  }
-}
-
-/// Narrow-bar reference chip: names the current chapter and opens the
-/// full [AddressPill] pickers in a popover below the bar.
-class _ReferenceChip extends ConsumerWidget {
-  const _ReferenceChip({required this.popover});
-  final ShadPopoverController popover;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = ShadTheme.of(context).colorScheme;
-    final activeAnchor = ref.watch(
-      studySessionProvider.select(
-        (library) => library.space.activeTab?.currentStudyTab,
-      ),
-    );
-    final defaultRef = ref.watch(defaultReferenceProvider);
-    final anchor = activeAnchor ?? defaultRef;
-    final label = chapterTitleOf(anchor.title, anchor.resourceId);
-    return ShadPopover(
-      controller: popover,
-      // Share this groupId with AddressPill's nested ShadSelects so tapping
-      // a book/chapter/translation option inside the overlay does not trip
-      // onTapOutside and dismiss the outer reference popover.
-      groupId: popover,
-      padding: EdgeInsets.zero,
-      decoration: ShadDecoration(
-        color: p.popover,
-        border: ShadBorder.fromBorderSide(
-          ShadBorderSide(color: p.border, width: 1),
-          radius: BorderRadius.circular(10),
-        ),
-      ),
-      popover: (context) => Padding(
-        padding: const EdgeInsets.all(8),
-        child: AddressPill(
-          includeTranslation: true,
-          popoverGroupId: popover,
-          onNavigate: popover.hide,
-        ),
-      ),
-      child: BarControlContainer(
-        child: ShadButton.ghost(
-          onPressed: () => popover.toggle(),
-          height: barControlHeight - 2,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          foregroundColor: p.foreground,
-          decoration: const ShadDecoration(
-            border: ShadBorder.none,
-            focusedBorder: ShadBorder.none,
-            secondaryBorder: ShadBorder.none,
-            secondaryFocusedBorder: ShadBorder.none,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.keyboard_arrow_down,
-                size: 13,
-                color: p.mutedForeground,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -282,6 +191,7 @@ class _OverflowButton extends ConsumerWidget {
               label: panelOpen ? 'Close panel' : 'Open panel',
               onTap: () {
                 popover.hide();
+                ref.read(referenceSelectorOpenProvider.notifier).close();
                 ref.read(tabPanelProvider.notifier).toggle(panelKey);
               },
             ),
