@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../widgets/shortcut_hint.dart';
 import '../config/layout.dart';
+import '../config/shortcut_manager.dart';
 import '../config/theme.dart';
 import '../../state/shell_state.dart';
 import 'passage_tab.dart';
@@ -109,7 +110,7 @@ class StudySidebar extends ConsumerWidget {
                     ),
                   ),
                   if (hasKeyboard)
-                    ShortcutHint('${shortcutModifier(context)} T'),
+                    ShortcutHint(AppShortcut.newTab.hintLabel(context)),
                 ],
               ),
             ),

@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Tab;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'new_tab_view.dart';
 import 'config/layout.dart';
+import 'config/shortcut_manager.dart';
 import '../models/favourites.dart';
 import 'panel/right_panel.dart';
 import 'reading_view.dart';
@@ -33,11 +33,15 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
   bool _compact = false;
   double _studyPanelWidth = ReadingLayout.sidebarWidth;
   int _newTabCounter = 0;
+  late final AppShortcutManager _shortcuts;
 
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    _shortcuts = AppShortcutManager(
+      readContext: _readShortcutContext,
+      onAction: _handleShortcut,
+    )..attach();
     ref.listenManual<String?>(activeTabProvider.select((tab) => tab?.uuid), (
       prev,
       next,
@@ -55,75 +59,60 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    _shortcuts.detach();
     super.dispose();
   }
 
-  bool _handleKeyEvent(KeyEvent event) {
-    if (event is! KeyDownEvent) return false;
-    if (event.logicalKey == LogicalKeyboardKey.escape &&
-        ref.read(referenceSelectorOpenProvider)) {
-      ref.read(referenceSelectorOpenProvider.notifier).close();
-      return true;
+  ShortcutContext _readShortcutContext() {
+    final route = ModalRoute.of(context);
+    final tab = ref.read(activeTabProvider);
+    final anchor = tab?.currentStudyTab;
+    return ShortcutContext(
+      isRouteCurrent: route == null || route.isCurrent,
+      isMobilePanelOpen: _panelOpen,
+      isTextInputFocused: AppShortcutManager.hasFocusedTextInput(),
+      isNavMenuOpen: ref.read(navMenuOpenProvider),
+      isReferenceSelectorOpen: ref.read(referenceSelectorOpenProvider),
+      hasActiveTab: tab != null,
+      isBibleTab:
+          anchor != null &&
+          anchor.kind == StudyTabKind.bible &&
+          anchor.location != null,
+      hasTabs: ref.read(studySessionProvider).space.tabs.isNotEmpty,
+    );
+  }
+
+  void _handleShortcut(AppShortcut shortcut) {
+    final session = ref.read(studySessionProvider.notifier);
+    switch (shortcut) {
+      case AppShortcut.closeReferenceSelector:
+        ref.read(referenceSelectorOpenProvider.notifier).close();
+      case AppShortcut.newTab:
+        _openNewTab();
+      case AppShortcut.focusSearch:
+        if (_panelOpen) _closePanel();
+        ref.read(searchFocusRequestProvider.notifier).request();
+      case AppShortcut.toggleSidebar:
+        _toggleSidebar();
+      case AppShortcut.toggleReferenceSelector:
+        if (_panelOpen) _closePanel();
+        ref.read(referenceSelectorOpenProvider.notifier).toggle();
+      case AppShortcut.closeTab:
+        final tab = ref.read(activeTabProvider);
+        if (tab != null) session.closeTab(tab.uuid);
+      case AppShortcut.nextTab:
+        session.cycleTab(TabCycleDirection.next);
+      case AppShortcut.previousTab:
+        session.cycleTab(TabCycleDirection.previous);
+      case AppShortcut.previousChapter:
+        unawaited(session.stepChapter(-1));
+      case AppShortcut.nextChapter:
+        unawaited(session.stepChapter(1));
+      case AppShortcut.previousVerse:
+        unawaited(session.stepVerse(-1));
+      case AppShortcut.nextVerse:
+        unawaited(session.stepVerse(1));
     }
-    final keyboard = HardwareKeyboard.instance;
-    final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
-    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyT) {
-      _openNewTab();
-      return true;
-    }
-    // Cmd/Ctrl+S toggles the sidebar on desktop or the study-panel sheet
-    // on compact viewports (issue #32). Alt is excluded so Option/AltGr
-    // combinations fall through.
-    if (isModifier &&
-        !keyboard.isAltPressed &&
-        event.logicalKey == LogicalKeyboardKey.keyS) {
-      _toggleSidebar();
-      return true;
-    }
-    // Cmd/Ctrl+K toggles the full-screen reference selector on Bible tabs.
-    // Alt is excluded so Option/AltGr combinations fall through.
-    if (isModifier &&
-        !keyboard.isAltPressed &&
-        event.logicalKey == LogicalKeyboardKey.keyK) {
-      final route = ModalRoute.of(context);
-      if (route != null && !route.isCurrent && !_panelOpen) return false;
-      final anchor = ref.read(activeTabProvider)?.currentStudyTab;
-      if (anchor == null ||
-          anchor.kind != StudyTabKind.bible ||
-          anchor.location == null) {
-        return false;
-      }
-      if (_panelOpen) _closePanel();
-      ref.read(referenceSelectorOpenProvider.notifier).toggle();
-      return true;
-    }
-    // Cmd/Ctrl+W closes the active tab the way the sidebar's × does; on
-    // the new-tab state there is no tab to close, so the key falls
-    // through to the browser.
-    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyW) {
-      final tab = ref.read(activeTabProvider);
-      if (tab == null) return false;
-      ref.read(studySessionProvider.notifier).closeTab(tab.uuid);
-      return true;
-    }
-    // Ctrl+Tab walks the open tabs in opening order, wrapping at the end;
-    // Ctrl+Shift+Tab walks them backwards. The control key is deliberate:
-    // Cmd+Tab belongs to the OS.
-    if (event.logicalKey == LogicalKeyboardKey.tab &&
-        keyboard.isControlPressed &&
-        !keyboard.isMetaPressed) {
-      if (ref.read(studySessionProvider).space.tabs.isEmpty) return false;
-      ref
-          .read(studySessionProvider.notifier)
-          .cycleTab(
-            keyboard.isShiftPressed
-                ? TabCycleDirection.previous
-                : TabCycleDirection.next,
-          );
-      return true;
-    }
-    return false;
   }
 
   /// The panel is a sheet route over the shell's own navigator: closing it
@@ -347,113 +336,6 @@ class _ReadingAreaState extends ConsumerState<_ReadingArea> {
   /// for the same tab never blanks the screen.
   String? _loadedTabUuid;
   TabPage? _loadedPage;
-
-  @override
-  void initState() {
-    super.initState();
-    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
-    ref.listenManual<String?>(activeTabProvider.select((tab) => tab?.uuid), (
-      prev,
-      next,
-    ) {
-      if (prev != next && ref.read(referenceSelectorOpenProvider)) {
-        ref.read(referenceSelectorOpenProvider.notifier).close();
-      }
-    });
-    ref.listenManual<String>(activeSpaceIdProvider, (prev, next) {
-      if (prev != next && ref.read(referenceSelectorOpenProvider)) {
-        ref.read(referenceSelectorOpenProvider.notifier).close();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
-    super.dispose();
-  }
-
-  /// Cmd/Ctrl+L focuses the mounted search field (browser bar on reading
-  /// pages, inline field on the new-tab page) — the browser's address-bar
-  /// shortcut, issue #12. There is always such a field mounted, so the
-  /// key never falls through.
-  bool _handleKeyEvent(KeyEvent event) {
-    if (event is! KeyDownEvent) return false;
-    if (event.logicalKey == LogicalKeyboardKey.escape &&
-        ref.read(referenceSelectorOpenProvider)) {
-      ref.read(referenceSelectorOpenProvider.notifier).close();
-      return true;
-    }
-    final keyboard = HardwareKeyboard.instance;
-    final isModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
-    if (isModifier && event.logicalKey == LogicalKeyboardKey.keyL) {
-      ref.read(searchFocusRequestProvider.notifier).request();
-      return true;
-    }
-    return _handleArrowStep(event);
-  }
-
-  /// Left/right walk the active tab's chapters — the reading view's side
-  /// arrows — and up/down walk its verses, within the chapter. The keys
-  /// belong to the reading page, so a text field with focus (the search
-  /// field), the search overlay, another route on top (the study-panel
-  /// sheet) or any modifier keeps them elsewhere. Non-bible tabs have
-  /// nothing to step and let the keys fall through.
-  bool _handleArrowStep(KeyEvent event) {
-    final keyboard = HardwareKeyboard.instance;
-    if (ref.read(navMenuOpenProvider) ||
-        ref.read(referenceSelectorOpenProvider) ||
-        keyboard.isMetaPressed ||
-        keyboard.isControlPressed ||
-        keyboard.isAltPressed ||
-        _textInputFocused) {
-      return false;
-    }
-    final route = ModalRoute.of(context);
-    if (route != null && !route.isCurrent) return false;
-    final anchor = ref.read(activeTabProvider)?.currentStudyTab;
-    if (anchor == null ||
-        anchor.kind != StudyTabKind.bible ||
-        anchor.location == null) {
-      return false;
-    }
-    final session = ref.read(studySessionProvider.notifier);
-    switch (event.logicalKey) {
-      case LogicalKeyboardKey.arrowLeft:
-        unawaited(session.stepChapter(-1));
-      case LogicalKeyboardKey.arrowRight:
-        unawaited(session.stepChapter(1));
-      case LogicalKeyboardKey.arrowUp:
-        unawaited(session.stepVerse(-1));
-      case LogicalKeyboardKey.arrowDown:
-        unawaited(session.stepVerse(1));
-      default:
-        return false;
-    }
-    return true;
-  }
-
-  /// Whether typing has focus anywhere: the search field's arrows move its
-  /// suggestions, and a text field owns left/right for the caret.
-  bool get _textInputFocused {
-    final context = FocusManager.instance.primaryFocus?.context;
-    if (context == null) return false;
-    if (context.widget is EditableText ||
-        context.findAncestorStateOfType<EditableTextState>() != null) {
-      return true;
-    }
-    // ShadInput attaches its focus node *above* its EditableText, so the
-    // text field is a descendant of the focused node, not an ancestor.
-    var found = false;
-    context.visitChildElements((child) {
-      if (found) return;
-      child.visitChildElements((inner) {
-        if (inner.widget is EditableText) found = true;
-      });
-      if (child.widget is EditableText) found = true;
-    });
-    return found;
-  }
 
   @override
   Widget build(BuildContext context) {

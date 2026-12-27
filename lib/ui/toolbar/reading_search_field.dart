@@ -8,6 +8,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/search_suggestion.dart';
 import '../../state/shell_state.dart';
+import '../config/shortcut_manager.dart';
 import '../widgets/shortcut_hint.dart';
 import '../widgets/suggestion_list.dart';
 import 'bar_control_container.dart';
@@ -454,7 +455,7 @@ class _ReadingSearchFieldState extends ConsumerState<ReadingSearchField> {
                       ),
                       trailing: ref.watch(hardwareKeyboardConnectedProvider)
                           ? ShortcutHint(
-                              '${shortcutModifier(context)} L',
+                              AppShortcut.focusSearch.hintLabel(context),
                               bordered: true,
                             )
                           : null,

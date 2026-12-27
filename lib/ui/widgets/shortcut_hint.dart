@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-String shortcutModifier(BuildContext context) =>
-    switch (Theme.of(context).platform) {
-      TargetPlatform.macOS || TargetPlatform.iOS => '⌘',
-      _ => 'Ctrl',
-    };
-
 class ShortcutHint extends StatelessWidget {
   const ShortcutHint(this.label, {super.key, this.bordered = false});
   final String label;
