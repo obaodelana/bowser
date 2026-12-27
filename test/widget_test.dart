@@ -410,20 +410,22 @@ void main() {
   );
 
   testWidgets(
-    'portrait phone bar folds translation dropdown into full-screen selector',
+    'narrow bar folds translation dropdown into full-screen selector',
     (tester) async {
       _desktop(tester, width: 900, height: 700);
       await tester.pumpWidget(_scope());
       await tester.pumpAndSettle();
       await _searchAndOpen(tester, 'john 1');
 
-      // At 900px (`660px` main width > 480px), TranslationControl stays in the
-      // browser bar while the selector uses the stepped OT/NT flow (< 960px).
-      expect(find.byType(TranslationControl), findsOneWidget);
+      // At 900px (`660px` main width <= 700px), TranslationControl folds out
+      // of the bar so the search field stays comfortable, and appears inside
+      // the full-screen reference selector.
+      expect(find.byType(TranslationControl), findsNothing);
       await tester.tap(find.byType(ReferenceChip));
       await tester.pumpAndSettle();
       expect(find.byType(ReferenceSelector), findsOneWidget);
       expect(find.byType(TranslationControl), findsOneWidget);
+      expect(find.text('BAB'), findsWidgets);
 
       // Switch to OT, pick Genesis, pick chapter 2.
       await tester.tap(find.text('Old Testament'));
@@ -449,9 +451,9 @@ void main() {
       expect(find.byType(ReferenceSelector), findsNothing);
       expect(find.text('Genesis 2 BAB'), findsWidgets);
 
-      // At medium portrait phone width (420px <= 480px), TranslationControl
-      // folds out of the bottom bar and appears inside the reference selector.
-      tester.view.physicalSize = const Size(420, 844);
+      // At 556px compact width (<= 700px), TranslationControl stays folded
+      // out of the bottom bar and appears inside the reference selector.
+      tester.view.physicalSize = const Size(556, 844);
       await tester.pumpAndSettle();
       expect(find.byType(TranslationControl), findsNothing);
       await tester.tap(

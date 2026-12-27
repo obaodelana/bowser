@@ -5,9 +5,10 @@ abstract final class ReadingLayout {
   static const readingMeasure = 650.0;
 
   /// Minimum bar width to keep the standalone translation dropdown visible in
-  /// the browser bar. At or below medium portrait phone widths (≤480px), it
-  /// folds inside the full-screen reference selector instead.
-  static const barTranslationMinWidth = 480.0;
+  /// the browser bar. Below this width (≤700px of bar width, e.g. narrow
+  /// split/desktop windows and portrait phones), it folds inside the
+  /// full-screen reference selector so the search field stays comfortable.
+  static const barTranslationMinWidth = 700.0;
 
   /// Minimum main-pane width for the desktop split reference selector (side-by-
   /// side Old/New Testament columns + right chapter sidebar). Below this width

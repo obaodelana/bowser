@@ -467,7 +467,7 @@ void main() {
       (tester) async {
         // 1100px wide with 240px sidebar -> 860px main pane (< 960px):
         // must use OT/NT tabs rather than stacking testaments vertically,
-        // while keeping TranslationControl in BrowserBar (> 480px).
+        // while keeping TranslationControl in BrowserBar (> 700px).
         _viewport(tester, 1100, 820);
         await tester.pumpWidget(_scope());
         await tester.pumpAndSettle();
