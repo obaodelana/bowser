@@ -305,6 +305,22 @@ class StudySession extends Notifier<StudyLibrary> {
     _notify();
   }
 
+  /// Moves the tab at [oldIndex] to [newIndex] within the current space,
+  /// keeping [StudySpace.activeTabId] unchanged. Out-of-range indices and
+  /// no-op moves are ignored.
+  void reorderTab(int oldIndex, int newIndex) {
+    final tabs = state.space.tabs;
+    if (oldIndex < 0 ||
+        oldIndex >= tabs.length ||
+        newIndex < 0 ||
+        newIndex >= tabs.length ||
+        oldIndex == newIndex) {
+      return;
+    }
+    state.space.reorderTab(oldIndex, newIndex);
+    _notify();
+  }
+
   /// Opens the study tab carried by a reference link or surfaced by search,
   /// appending it to the current space when it is not open there yet.
   /// Spaces stay distinct: the anchor comes from its source, never from

@@ -222,6 +222,46 @@ void main() {
     expect(leftmost.activeTabId, 'b', reason: 'nothing to the left — go right');
   });
 
+  test('a space reorders its tabs in place without changing activeTabId', () {
+    final first = tabOf('a', johnTab);
+    final second = tabOf('b', romansTab);
+    final third = tabOf('c', notesTab);
+    final space = StudySpace(
+      uuid: 'space',
+      name: 'Study',
+      tabs: [first, second, third],
+      activeTabId: 'b',
+    );
+
+    space.reorderTab(0, 2);
+    expect(space.tabs.map((tab) => tab.uuid), ['b', 'c', 'a']);
+    expect(space.activeTabId, 'b');
+    expect(identical(space.tabs[2], first), isTrue);
+
+    // Moving the active tab itself preserves activeTabId.
+    space.reorderTab(0, 1);
+    expect(space.tabs.map((tab) => tab.uuid), ['c', 'b', 'a']);
+    expect(space.activeTabId, 'b');
+
+    // Moving backward works too.
+    space.reorderTab(2, 0);
+    expect(space.tabs.map((tab) => tab.uuid), ['a', 'c', 'b']);
+    expect(space.activeTabId, 'b');
+
+    // Same-index move is a no-op.
+    space.reorderTab(1, 1);
+    expect(space.tabs.map((tab) => tab.uuid), ['a', 'c', 'b']);
+
+    // Out-of-range indices throw.
+    expect(() => space.reorderTab(-1, 0), throwsRangeError);
+    expect(() => space.reorderTab(0, 3), throwsRangeError);
+    expect(() => space.reorderTab(3, 0), throwsRangeError);
+    expect(() => space.reorderTab(0, -1), throwsRangeError);
+
+    final empty = StudySpace(uuid: 'empty', name: 'Empty', tabs: []);
+    expect(() => empty.reorderTab(0, 0), throwsRangeError);
+  });
+
   test('a space rejects duplicates, unknown ids, and duplicate adds', () {
     final space = StudySpace(
       uuid: 'space',

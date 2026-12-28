@@ -115,31 +115,66 @@ class StudySidebar extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
+              child: ReorderableListView.builder(
                 primary: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final tab in space.tabs)
-                      PassageTab(
-                        title: tab.currentStudyTab.title,
-                        excerpt: ref
-                            .watch(tabExcerptProvider(tab.currentStudyTab))
-                            .value,
-                        bookId: tab.currentStudyTab.location?.bookId,
-                        kind: tab.currentStudyTab.kind,
-                        selected: tab.uuid == space.activeTabId,
-                        compact: compact,
-                        onPressed: () => _openTab(ref, tab.uuid),
-                        onClose: () {
-                          ref
-                              .read(studySessionProvider.notifier)
-                              .closeTab(tab.uuid);
-                          onAfterNavigate?.call();
-                        },
+                buildDefaultDragHandles: false,
+                itemCount: space.tabs.length,
+                onReorderItem: (oldIndex, newIndex) => ref
+                    .read(studySessionProvider.notifier)
+                    .reorderTab(oldIndex, newIndex),
+                proxyDecorator: (child, index, animation) {
+                  return AnimatedBuilder(
+                    animation: animation,
+                    builder: (context, child) {
+                      final t = Curves.easeInOut.transform(animation.value);
+                      return Material(
+                        color: Color.lerp(Colors.transparent, p.sidebar, t),
+                        elevation: 4 * t,
+                        shadowColor: p.foreground.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(3),
+                        child: child,
+                      );
+                    },
+                    child: child,
+                  );
+                },
+                itemBuilder: (context, index) {
+                  final tab = space.tabs[index];
+                  final row = PassageTab(
+                    title: tab.currentStudyTab.title,
+                    excerpt: ref
+                        .watch(tabExcerptProvider(tab.currentStudyTab))
+                        .value,
+                    bookId: tab.currentStudyTab.location?.bookId,
+                    kind: tab.currentStudyTab.kind,
+                    selected: tab.uuid == space.activeTabId,
+                    compact: compact,
+                    onPressed: () => _openTab(ref, tab.uuid),
+                    onClose: () {
+                      ref
+                          .read(studySessionProvider.notifier)
+                          .closeTab(tab.uuid);
+                      onAfterNavigate?.call();
+                    },
+                  );
+                  return switch (Theme.of(context).platform) {
+                    TargetPlatform.linux ||
+                    TargetPlatform.windows ||
+                    TargetPlatform.macOS => ReorderableDragStartListener(
+                      key: ValueKey(tab.uuid),
+                      index: index,
+                      child: row,
+                    ),
+                    TargetPlatform.iOS ||
+                    TargetPlatform.android ||
+                    TargetPlatform.fuchsia =>
+                      ReorderableDelayedDragStartListener(
+                        key: ValueKey(tab.uuid),
+                        index: index,
+                        child: row,
                       ),
-                  ],
-                ),
+                  };
+                },
               ),
             ),
             // const SizedBox(height: 24),

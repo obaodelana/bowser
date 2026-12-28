@@ -91,6 +91,16 @@ final class StudySpace {
     activeTabId = tabId;
   }
 
+  /// Moves the tab at [oldIndex] to [newIndex] in place without changing
+  /// [activeTabId]. Both indices must be valid positions in [tabs].
+  void reorderTab(int oldIndex, int newIndex) {
+    RangeError.checkValidIndex(oldIndex, tabs, 'oldIndex');
+    RangeError.checkValidIndex(newIndex, tabs, 'newIndex');
+    if (oldIndex == newIndex) return;
+    final tab = tabs.removeAt(oldIndex);
+    tabs.insert(newIndex, tab);
+  }
+
   Map<String, dynamic> toJson() => {
     'uuid': uuid,
     'name': name,
