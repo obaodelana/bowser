@@ -7,11 +7,13 @@ import 'package:bowser/models/book_divisions.dart';
 import 'package:bowser/models/tab.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
+import 'package:bowser/ui/new_tab_view.dart';
 import 'package:bowser/ui/reference_selector/desktop_reference_selector.dart';
 import 'package:bowser/ui/reference_selector/mobile_reference_selector.dart';
 import 'package:bowser/ui/reference_selector/reference_selector.dart';
 import 'package:bowser/ui/toolbar/browser_bar.dart';
 import 'package:bowser/ui/widgets/icons/book_icon.dart';
+import 'package:bowser/ui/widgets/suggestion_list.dart';
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -579,6 +581,149 @@ void main() {
         await tester.tap(find.byTooltip('Close reference selector'));
         await tester.pumpAndSettle();
         expect(find.byType(ReferenceSelector), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'desktop reference selector opens appear in Continue reading without subtitle and stay out of recent searches',
+      (tester) async {
+        _viewport(tester, 1440, 900);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        // Open Psalms 23 from the desktop reference selector.
+        await tester.tap(find.byType(ReferenceChip));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('Psalms'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('23'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        // Return to New Tab: Psalms 23 shows in "Continue reading" with no subtitle.
+        await tester.tap(find.text('New tab'));
+        await tester.pumpAndSettle();
+        expect(find.text('Continue reading'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(NewTabView),
+            matching: find.text('Psalms 23'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(NewTabView),
+            matching: find.textContaining('search'),
+          ),
+          findsNothing,
+        );
+
+        // Open the omnibox dropdown (Cmd+L): empty-query recent searches must
+        // NOT include Psalms 23.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.byType(SuggestionList), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SuggestionList),
+            matching: find.text('Psalms 23'),
+          ),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'mobile reference selector opens appear in Continue reading without subtitle and stay out of recent searches',
+      (tester) async {
+        _viewport(tester, 390, 844);
+        await tester.pumpWidget(_scope());
+        await tester.pumpAndSettle();
+
+        // Open John 1 from the mobile reference selector.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(MobileBrowserBar),
+            matching: find.byType(ReferenceChip),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('New Testament'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('John'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(ReferenceSelector),
+                matching: find.text('1'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ReferenceSelector), findsNothing);
+
+        // Open study panel sheet and switch to New Tab.
+        await tester.tap(find.byTooltip('Open study panel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('New tab'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Continue reading'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(NewTabView),
+            matching: find.text('John 1'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(NewTabView),
+            matching: find.textContaining('search'),
+          ),
+          findsNothing,
+        );
+
+        // Focus the omnibox: empty-query recent searches must NOT include John 1.
+        await tester.tap(
+          find.byKey(const ValueKey('browser-search-field-input')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SuggestionList), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SuggestionList),
+            matching: find.text('John 1'),
+          ),
+          findsNothing,
+        );
         expect(tester.takeException(), isNull);
       },
     );

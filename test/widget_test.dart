@@ -627,7 +627,8 @@ void main() {
     expect(find.textContaining('Let there be light'), findsNothing);
 
     // Closing the last tab leaves the space empty: the new-tab page returns
-    // at rest with both searches surfaced as recents.
+    // at rest with both visited chapters surfaced in Continue reading
+    // (without search-count subtitles).
     await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
@@ -635,7 +636,22 @@ void main() {
     expect(find.byType(EditableText), findsOneWidget);
     expect(find.byType(PassageTab), findsNothing);
     expect(find.byType(MobileBrowserBar), findsOneWidget);
-    expect(find.text('1 search'), findsNWidgets(2));
+    expect(find.text('Continue reading'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NewTabView),
+        matching: find.text('Genesis 1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(NewTabView),
+        matching: find.text('John 1'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('1 search'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -710,7 +726,8 @@ void main() {
       findsOneWidget,
     );
     await _tapNewTab(tester);
-    // The recents show once the (cleared) field is empty.
+    // Continue reading shows Genesis 2 without a search-count subtitle;
+    // opening the omnibox (Cmd+L) still shows the '2 searches' count.
     expect(find.text('Genesis 2 BAB'), findsOneWidget);
     expect(
       find.descendant(
@@ -719,6 +736,11 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('2 searches'), findsNothing);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
     expect(find.text('2 searches'), findsOneWidget);
   });
 

@@ -550,7 +550,8 @@ class StudySession extends Notifier<StudyLibrary> {
   /// '<' arrow, plus one for '>' — within the anchor's own chapter: the
   /// extremes grey the arrows instead of crossing into another chapter
   /// (chapter moves stay with the reading view's chapter ring). The step
-  /// pushes onto the tab's own history, so Back/Forward retrace it.
+  /// pushes onto the tab's own history, so Back/Forward retrace it, without
+  /// recording a new visit in the space's visit log.
   Future<void> stepVerse(int delta) async {
     if (delta != -1 && delta != 1) {
       throw ArgumentError.value(delta, 'delta', 'a verse step is ±1');
@@ -590,7 +591,7 @@ class StudySession extends Notifier<StudyLibrary> {
         ),
       ),
     );
-    _navigate();
+    _notify();
   }
 
   /// Steps the active tab one anchor back through its own history. No-op
@@ -914,7 +915,8 @@ class SpaceRecordsState extends Notifier<Map<String, SpaceRecords>> {
     final spaceId = ref.read(activeSpaceIdProvider);
     final Book? book;
     try {
-      book = (await ref.read(bookIndexProvider.future)).byId(location.bookId);
+      book = (await ref.read(bookIndexForProvider(anchor.resourceId).future))
+          .byId(location.bookId);
     } catch (_) {
       // No catalog — or the container is already gone. Recents are
       // best-effort: a missed hit never costs the reader the page.
@@ -1014,6 +1016,84 @@ final topPassagesInActiveSpaceProvider = Provider<List<StudyTab>>((ref) {
   return [for (final item in ranked.take(3)) item.anchor];
 });
 
+String _stripTranslationSuffix(String title, String resourceId) {
+  final suffix = ' ${resourceId.toUpperCase()}';
+  return title.endsWith(suffix)
+      ? title.substring(0, title.length - suffix.length)
+      : title;
+}
+
+/// One row in the new-tab page's "Continue reading" list: its chapter-level
+/// display label (e.g. 'Psalms 23') and the anchor to open when selected.
+final class ContinueReadingItem {
+  const ContinueReadingItem({required this.label, required this.anchor});
+
+  final String label;
+  final StudyTab anchor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContinueReadingItem &&
+      other.label == label &&
+      other.anchor == anchor;
+
+  @override
+  int get hashCode => Object.hash(label, anchor);
+}
+
+/// The active space's most recently visited Bible chapters (up to 5),
+/// deduplicated by `(bookId, chapter)` in most-recent-first order.
+///
+/// Powers the new-tab page's "Continue reading" list: covers every way the
+/// reader reached a chapter (search, reference selector, chapter stepping,
+/// favourites, cross-references). Anchors re-target to the active translation
+/// when it carries the book (falling back to the recorded translation
+/// otherwise) and preserve the last visited verse.
+final continueReadingProvider = Provider<List<ContinueReadingItem>>((ref) {
+  final translationId = ref.watch(activeTranslationIdProvider);
+  final visits = ref.watch(activeSpaceVisitsProvider);
+  final index = ref.watch(bookIndexProvider).value;
+  final seen = <(String, int)>{};
+  final items = <ContinueReadingItem>[];
+  for (final entry in visits.entries) {
+    final anchor = entry.studyTab;
+    final loc = anchor.location;
+    if (anchor.kind != StudyTabKind.bible || loc == null) continue;
+    if (!seen.add((loc.bookId, loc.chapter))) continue;
+
+    final book = index?.byId(loc.bookId);
+    final String label;
+    final StudyTab target;
+    if (book != null) {
+      label = '${book.name} ${loc.chapter}';
+      target = StudyTab(
+        title: '$label ${translationId.toUpperCase()}',
+        kind: StudyTabKind.bible,
+        resourceId: translationId,
+        location: loc,
+      );
+    } else if (index != null) {
+      // The active translation does not carry this book — keep the recorded
+      // anchor so tapping still opens the chapter in its original translation.
+      label = _stripTranslationSuffix(anchor.title, anchor.resourceId);
+      target = anchor;
+    } else {
+      // Book index is still loading: strip the suffix synchronously so there
+      // is no flash, and re-target to the active translation.
+      label = _stripTranslationSuffix(anchor.title, anchor.resourceId);
+      target = StudyTab(
+        title: '$label ${translationId.toUpperCase()}',
+        kind: StudyTabKind.bible,
+        resourceId: translationId,
+        location: loc,
+      );
+    }
+    items.add(ContinueReadingItem(label: label, anchor: target));
+    if (items.length >= 5) break;
+  }
+  return items;
+});
+
 /// Reference shown in the browser bar's address selector when no tab is
 /// active (new-tab page): the most recently visited bible chapter in the
 /// active space's visit log, or Genesis 1 in the active translation when the
@@ -1030,13 +1110,10 @@ final defaultReferenceProvider = Provider<StudyTab>((ref) {
       .firstOrNull;
   if (lastBible != null) {
     final loc = lastBible.location!;
-    final oldSuffix = ' ${lastBible.resourceId.toUpperCase()}';
-    final baseTitle = lastBible.title.endsWith(oldSuffix)
-        ? lastBible.title.substring(
-            0,
-            lastBible.title.length - oldSuffix.length,
-          )
-        : lastBible.title;
+    final baseTitle = _stripTranslationSuffix(
+      lastBible.title,
+      lastBible.resourceId,
+    );
     return StudyTab(
       title: '$baseTitle ${translationId.toUpperCase()}',
       kind: StudyTabKind.bible,
@@ -1053,7 +1130,7 @@ final defaultReferenceProvider = Provider<StudyTab>((ref) {
 });
 
 /// The active space's search recents — the rows the suggester ranks first
-/// and the new-tab page lists at rest.
+/// and the omnibox lists at rest.
 final activeSpaceRecentsProvider = Provider<SearchHistory>((ref) {
   final spaceId = ref.watch(activeSpaceIdProvider);
   return ref.watch(
