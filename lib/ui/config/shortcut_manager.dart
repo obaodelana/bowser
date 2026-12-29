@@ -7,6 +7,11 @@ import 'package:flutter/services.dart';
 /// and Shift-click chapter selection) remain inside their own widgets so
 /// private widget state stays encapsulated.
 enum AppShortcut {
+  cancelTabCycle(
+    key: LogicalKeyboardKey.escape,
+    labelKey: 'Esc',
+    description: 'Cancel tab switcher',
+  ),
   closeReferenceSelector(
     key: LogicalKeyboardKey.escape,
     labelKey: 'Esc',
@@ -154,6 +159,7 @@ final class ShortcutContext {
     required this.hasActiveTab,
     required this.isBibleTab,
     required this.hasTabs,
+    this.isTabCycleOpen = false,
   });
 
   final bool isRouteCurrent;
@@ -164,6 +170,7 @@ final class ShortcutContext {
   final bool hasActiveTab;
   final bool isBibleTab;
   final bool hasTabs;
+  final bool isTabCycleOpen;
 
   /// True when the shell itself is active (either top-most, or obscured only
   /// by its own compact study-panel sheet — not a modal dialog).
@@ -221,14 +228,28 @@ final class AppShortcutManager {
     final ctx = readContext();
     final key = event.logicalKey;
 
-    // 1. Escape dismisses the open full-screen reference selector.
-    if (key == LogicalKeyboardKey.escape &&
-        !mods.hasAny &&
-        ctx.isReferenceSelectorOpen) {
-      return AppShortcut.closeReferenceSelector;
+    // 1. Escape cancels an active tab-switcher cycle (highest priority), or
+    //    dismisses the open full-screen reference selector.
+    if (key == LogicalKeyboardKey.escape && !mods.alt && !mods.meta) {
+      if (ctx.isTabCycleOpen) return AppShortcut.cancelTabCycle;
+      if (!mods.hasAny && ctx.isReferenceSelectorOpen) {
+        return AppShortcut.closeReferenceSelector;
+      }
     }
 
-    // 2. Primary-modifier chords (Cmd/Ctrl, excluding Alt/Option combos).
+    // 2. While the tab switcher is active with Ctrl held, Left/Right arrows
+    //    also step through the MRU cards.
+    if (ctx.isTabCycleOpen &&
+        mods.control &&
+        !mods.meta &&
+        !mods.alt &&
+        ctx.allowsShellChords &&
+        ctx.hasTabs) {
+      if (key == LogicalKeyboardKey.arrowRight) return AppShortcut.nextTab;
+      if (key == LogicalKeyboardKey.arrowLeft) return AppShortcut.previousTab;
+    }
+
+    // 3. Primary-modifier chords (Cmd/Ctrl, excluding Alt/Option combos).
     if (mods.isPrimary && !mods.alt && ctx.allowsShellChords) {
       if (key == LogicalKeyboardKey.keyT) return AppShortcut.newTab;
       if (key == LogicalKeyboardKey.keyL) return AppShortcut.focusSearch;

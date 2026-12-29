@@ -100,6 +100,39 @@ final themeSettingProvider = NotifierProvider<ThemeSettingState, ThemeSetting>(
 /// Which way [StudySession.cycleTab] walks the open tabs.
 enum TabCycleDirection { next, previous }
 
+/// Snapshot of an in-progress deferred Ctrl+Tab recency walk.
+///
+/// While active, [entries] holds the current space's MRU order (`null` marks
+/// the new-tab page) and [selectedIndex] is the highlighted card in the
+/// switcher overlay. The underlying active tab stays untouched until
+/// [StudySession.commitTabCycle] commits the choice (or
+/// [StudySession.cancelTabCycle] dismisses it).
+final class TabCycleState {
+  const TabCycleState({
+    required this.spaceId,
+    required this.entries,
+    required this.selectedIndex,
+  });
+
+  final String spaceId;
+  final List<String?> entries;
+  final int selectedIndex;
+
+  String? get selectedTabId => entries[selectedIndex];
+}
+
+class TabCycleNotifier extends Notifier<TabCycleState?> {
+  @override
+  TabCycleState? build() => null;
+
+  void update(TabCycleState? next) => state = next;
+}
+
+/// Non-null while a deferred Ctrl+Tab cycle is in progress.
+final tabCycleProvider = NotifierProvider<TabCycleNotifier, TabCycleState?>(
+  TabCycleNotifier.new,
+);
+
 /// Preview-only session state; it owns the mutable [StudyLibrary] it seeds.
 /// Nothing is written to storage or fetched.
 class StudySession extends Notifier<StudyLibrary> {
@@ -110,8 +143,6 @@ class StudySession extends Notifier<StudyLibrary> {
     final library = ref.read(studyLibraryProvider);
     _openedCount = _computeNextOpenedCount(library);
     _mruBySpace.clear();
-    _cycleIndex = null;
-    _cycleSpaceId = null;
     for (final space in library.spaces) {
       _mruFor(space);
     }
@@ -124,12 +155,6 @@ class StudySession extends Notifier<StudyLibrary> {
   /// recent; `null` represents the new-tab page). Kept in sync with open
   /// tabs and pruned on close or space deletion.
   final Map<String, List<String?>> _mruBySpace = {};
-
-  /// Active Ctrl+Tab cycle state. While non-null, [cycleTab] steps through
-  /// the space's MRU snapshot without reshuffling until [commitTabCycle] is
-  /// called (on Ctrl release) or another navigation occurs.
-  int? _cycleIndex;
-  String? _cycleSpaceId;
 
   List<String?> _mruFor(StudySpace space) {
     final stack = _mruBySpace.putIfAbsent(space.uuid, () {
@@ -156,20 +181,37 @@ class StudySession extends Notifier<StudyLibrary> {
       ..insert(0, targetId);
   }
 
-  /// Commits an in-progress [cycleTab] walk, promoting the landed-on entry
-  /// to the top of the space's recency stack. Called when the Ctrl modifier
-  /// is released, or automatically before any non-cycle navigation.
+  /// Commits an in-progress deferred [cycleTab] walk, activating the
+  /// highlighted destination and promoting it to the top of the space's
+  /// recency stack. Called when the Ctrl modifier is released.
   void commitTabCycle() {
-    final index = _cycleIndex;
-    final spaceId = _cycleSpaceId;
-    _cycleIndex = null;
-    _cycleSpaceId = null;
-    if (index == null || spaceId == null) return;
+    final cycle = ref.read(tabCycleProvider);
+    if (cycle == null) return;
+    commitTabCycleTo(cycle.selectedTabId);
+  }
+
+  /// Commits an in-progress deferred [cycleTab] walk directly to [tabId]
+  /// (e.g. clicking a card in the switcher overlay).
+  void commitTabCycleTo(String? tabId) {
+    final cycle = ref.read(tabCycleProvider);
+    if (cycle == null) return;
+    ref.read(tabCycleProvider.notifier).update(null);
     final space = state.spaces
-        .where((candidate) => candidate.uuid == spaceId)
+        .where((candidate) => candidate.uuid == cycle.spaceId)
         .firstOrNull;
     if (space == null) return;
-    _touchMru(space, space.activeTabId);
+    if (tabId != null && !space.tabs.any((tab) => tab.uuid == tabId)) return;
+    _mruFor(space);
+    space.selectTab(tabId);
+    _touchMru(space, tabId);
+    _notify();
+  }
+
+  /// Dismisses an in-progress deferred [cycleTab] walk without switching
+  /// tabs or reshuffling the recency stack (Escape or clicking the scrim).
+  void cancelTabCycle() {
+    if (ref.read(tabCycleProvider) == null) return;
+    ref.read(tabCycleProvider.notifier).update(null);
   }
 
   static int _computeNextOpenedCount(StudyLibrary library) {
@@ -205,17 +247,17 @@ class StudySession extends Notifier<StudyLibrary> {
     if (tabId != null && !space.tabs.any((tab) => tab.uuid == tabId)) {
       return;
     }
-    commitTabCycle();
+    cancelTabCycle();
     _mruFor(space);
     space.selectTab(tabId);
     _touchMru(space, tabId);
     _notify();
   }
 
-  /// Activates the [direction]'s destination in the current space's recency
-  /// stack (including `null` for the new-tab page), wrapping at the ends —
-  /// Ctrl+Tab's walk. Does not reshuffle the stack mid-cycle; call
-  /// [commitTabCycle] when Ctrl is released to promote the chosen entry.
+  /// Steps the highlighted destination in the current space's recency stack
+  /// (including `null` for the new-tab page), wrapping at the ends —
+  /// Ctrl+Tab's deferred walk. The underlying active tab stays calm until
+  /// [commitTabCycle] is called on Ctrl release (or [cancelTabCycle] on Esc).
   /// A space without open tabs is a no-op.
   void cycleTab(TabCycleDirection direction) {
     final space = state.space;
@@ -223,18 +265,24 @@ class StudySession extends Notifier<StudyLibrary> {
     final stack = _mruFor(space);
     if (stack.length <= 1) return;
     final step = direction == TabCycleDirection.next ? 1 : -1;
+    final activeCycle = ref.read(tabCycleProvider);
     final int current;
-    if (_cycleSpaceId == space.uuid && _cycleIndex != null) {
-      current = _cycleIndex! % stack.length;
+    if (activeCycle != null && activeCycle.spaceId == space.uuid) {
+      current = activeCycle.selectedIndex % stack.length;
     } else {
       final found = stack.indexOf(space.activeTabId);
       current = found == -1 ? 0 : found;
     }
     final next = (current + step) % stack.length;
-    _cycleSpaceId = space.uuid;
-    _cycleIndex = next;
-    space.selectTab(stack[next]);
-    _notify();
+    ref
+        .read(tabCycleProvider.notifier)
+        .update(
+          TabCycleState(
+            spaceId: space.uuid,
+            entries: List.unmodifiable(stack),
+            selectedIndex: next,
+          ),
+        );
   }
 
   /// Closes a tab in the current space; unknown ids are ignored. Closing
@@ -243,7 +291,7 @@ class StudySession extends Notifier<StudyLibrary> {
   void closeTab(String tabId) {
     final space = state.space;
     if (!space.tabs.any((tab) => tab.uuid == tabId)) return;
-    commitTabCycle();
+    cancelTabCycle();
     final wasActive = space.activeTabId == tabId;
     final stack = _mruFor(space);
     stack.remove(tabId);
@@ -270,7 +318,7 @@ class StudySession extends Notifier<StudyLibrary> {
   /// The choice is also written to the space's recents: a reference the
   /// reader opened is a place they went, wherever the link came from.
   void openTab(StudyTab anchor) {
-    commitTabCycle();
+    cancelTabCycle();
     final space = state.space;
     _mruFor(space);
     if (space.tabs.where((tab) => tab.currentStudyTab == anchor).firstOrNull
@@ -320,7 +368,7 @@ class StudySession extends Notifier<StudyLibrary> {
       openTab(anchor);
       return;
     }
-    commitTabCycle();
+    cancelTabCycle();
     _recordSearch(anchor);
     if (tab.currentStudyTab == anchor) return;
     tab.push(anchor);
@@ -370,7 +418,7 @@ class StudySession extends Notifier<StudyLibrary> {
   /// Changes which space is shown; unknown ids are ignored.
   void selectSpace(String spaceId) {
     if (!state.spaces.any((space) => space.uuid == spaceId)) return;
-    commitTabCycle();
+    cancelTabCycle();
     state.selectSpace(spaceId);
     _notify();
   }
@@ -381,7 +429,7 @@ class StudySession extends Notifier<StudyLibrary> {
   String? createSpace(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty || trimmed.length > studySpaceNameLimit) return null;
-    commitTabCycle();
+    cancelTabCycle();
     final space = StudySpace(
       uuid: _newSpaceId(),
       name: trimmed,
@@ -416,12 +464,7 @@ class StudySession extends Notifier<StudyLibrary> {
         .where((candidate) => candidate.uuid == spaceId)
         .firstOrNull;
     if (space == null || state.spaces.length == 1) return false;
-    if (_cycleSpaceId == spaceId) {
-      _cycleIndex = null;
-      _cycleSpaceId = null;
-    } else {
-      commitTabCycle();
-    }
+    cancelTabCycle();
     for (final tab in space.tabs) {
       ref.read(readingPositionsProvider).forget(tab.uuid);
       ref.read(tabPanelProvider.notifier).forget(tab.uuid);
@@ -572,10 +615,10 @@ class StudySession extends Notifier<StudyLibrary> {
       location: target,
     );
     if (tab != null) {
-      commitTabCycle();
+      cancelTabCycle();
       tab.push(next);
     } else {
-      commitTabCycle();
+      cancelTabCycle();
       final space = state.space;
       _mruFor(space);
       final existing = space.tabs.where((t) {

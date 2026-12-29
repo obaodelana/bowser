@@ -23,6 +23,7 @@ ShortcutContext _context({
   bool hasActiveTab = true,
   bool isBibleTab = true,
   bool hasTabs = true,
+  bool isTabCycleOpen = false,
 }) => ShortcutContext(
   isRouteCurrent: isRouteCurrent,
   isMobilePanelOpen: isMobilePanelOpen,
@@ -32,6 +33,7 @@ ShortcutContext _context({
   hasActiveTab: hasActiveTab,
   isBibleTab: isBibleTab,
   hasTabs: hasTabs,
+  isTabCycleOpen: isTabCycleOpen,
 );
 
 void main() {
@@ -403,5 +405,40 @@ void main() {
         expect(commits, 2);
       },
     );
+
+    test('Escape cancels an open tab cycle even with Ctrl held, and Ctrl+Arrows step cards', () {
+      final manager = AppShortcutManager(
+        readContext: () => _context(isTabCycleOpen: true),
+        onAction: (_) {},
+      );
+      expect(
+        manager.resolve(
+          _down(LogicalKeyboardKey.escape),
+          modifiers: const ShortcutModifiers(control: true),
+        ),
+        AppShortcut.cancelTabCycle,
+      );
+      expect(
+        manager.resolve(
+          _down(LogicalKeyboardKey.escape),
+          modifiers: const ShortcutModifiers(),
+        ),
+        AppShortcut.cancelTabCycle,
+      );
+      expect(
+        manager.resolve(
+          _down(LogicalKeyboardKey.arrowRight),
+          modifiers: const ShortcutModifiers(control: true),
+        ),
+        AppShortcut.nextTab,
+      );
+      expect(
+        manager.resolve(
+          _down(LogicalKeyboardKey.arrowLeft),
+          modifiers: const ShortcutModifiers(control: true),
+        ),
+        AppShortcut.previousTab,
+      );
+    });
   });
 }

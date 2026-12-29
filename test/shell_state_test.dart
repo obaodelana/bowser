@@ -109,66 +109,97 @@ void main() {
     expect(container.read(activeSpaceProvider).tabs, isEmpty);
   });
 
-  test('tab cycling walks the MRU stack including new-tab without reshuffling mid-cycle', () {
-    final container = ProviderContainer.test(overrides: _fakeDbOverride);
-    addTearDown(container.dispose);
-    final session = container.read(studySessionProvider.notifier);
-    // Empty space: cycling is a no-op.
-    session.cycleTab(TabCycleDirection.next);
-    expect(container.read(activeTabProvider), isNull);
+  test(
+    'tab cycling walks the MRU stack deferred until commit and cancels cleanly',
+    () {
+      final container = ProviderContainer.test(overrides: _fakeDbOverride);
+      addTearDown(container.dispose);
+      final session = container.read(studySessionProvider.notifier);
+      // Empty space: cycling is a no-op.
+      session.cycleTab(TabCycleDirection.next);
+      expect(container.read(tabCycleProvider), isNull);
+      expect(container.read(activeTabProvider), isNull);
 
-    // Build MRU: [sample-1 (Genesis), null (new-tab), sample-0 (John)].
-    session
-      ..openTab(_johnAnchor)
-      ..selectTab(null)
-      ..openTab(_genesisAnchor);
-    expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+      // Build MRU: [sample-1 (Genesis), null (new-tab), sample-0 (John)].
+      session
+        ..openTab(_johnAnchor)
+        ..selectTab(null)
+        ..openTab(_genesisAnchor);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
 
-    // Stepping mid-cycle (Ctrl held) walks without reshuffling and wraps.
-    session.cycleTab(TabCycleDirection.next);
-    expect(container.read(activeTabProvider), isNull);
-    session.cycleTab(TabCycleDirection.next);
-    expect(container.read(activeTabProvider)?.uuid, 'sample-0');
-    session.cycleTab(TabCycleDirection.next);
-    expect(
-      container.read(activeTabProvider)?.uuid,
-      'sample-1',
-      reason: 'the end wraps back to the start of the MRU stack',
-    );
-    session.cycleTab(TabCycleDirection.previous);
-    expect(
-      container.read(activeTabProvider)?.uuid,
-      'sample-0',
-      reason: 'going backwards from the start wraps to the least recent',
-    );
+      // Stepping mid-cycle (Ctrl held) updates tabCycleProvider without
+      // switching the active tab or reshuffling the MRU stack.
+      session.cycleTab(TabCycleDirection.next);
+      expect(container.read(tabCycleProvider)?.selectedTabId, isNull);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
 
-    // Releasing Ctrl commits sample-0 to the top: [sample-0, sample-1, null].
-    session.commitTabCycle();
-    session.cycleTab(TabCycleDirection.next);
-    expect(
-      container.read(activeTabProvider)?.uuid,
-      'sample-1',
-      reason: 'the previously active tab is now next in recency order',
-    );
-    session.commitTabCycle();
+      session.cycleTab(TabCycleDirection.next);
+      expect(container.read(tabCycleProvider)?.selectedTabId, 'sample-0');
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
 
-    // MRU stacks stay isolated per space and prune cleanly on deleteSpace.
-    final secondId = session.createSpace('Second')!;
-    session
-      ..openTab(_psalmAnchor) // sample-2, MRU [sample-2, null]
-      ..cycleTab(TabCycleDirection.next);
-    expect(container.read(activeTabProvider), isNull);
-    session.commitTabCycle();
+      session.cycleTab(TabCycleDirection.next);
+      expect(
+        container.read(tabCycleProvider)?.selectedTabId,
+        'sample-1',
+        reason: 'the end wraps back to the start of the MRU stack',
+      );
+      session.cycleTab(TabCycleDirection.previous);
+      expect(
+        container.read(tabCycleProvider)?.selectedTabId,
+        'sample-0',
+        reason: 'going backwards from the start wraps to the least recent',
+      );
 
-    session.selectSpace('default');
-    // Default space's MRU is [sample-1, sample-0, null].
-    expect(container.read(activeTabProvider)?.uuid, 'sample-1');
-    session.cycleTab(TabCycleDirection.next);
-    expect(container.read(activeTabProvider)?.uuid, 'sample-0');
-    session.commitTabCycle();
+      // Cancelling dismisses the cycle without switching tabs or reshuffling.
+      session.cancelTabCycle();
+      expect(container.read(tabCycleProvider), isNull);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
 
-    expect(session.deleteSpace(secondId), isTrue);
-  });
+      // Stepping to sample-0 and committing switches active tab and promotes
+      // sample-0 to the top: [sample-0, sample-1, null].
+      session
+        ..cycleTab(TabCycleDirection.next)
+        ..cycleTab(TabCycleDirection.next)
+        ..commitTabCycle();
+      expect(container.read(tabCycleProvider), isNull);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-0');
+
+      // Next single Ctrl+Tab + commit jumps straight back to sample-1.
+      session
+        ..cycleTab(TabCycleDirection.next)
+        ..commitTabCycle();
+      expect(
+        container.read(activeTabProvider)?.uuid,
+        'sample-1',
+        reason: 'the previously active tab is now next in recency order',
+      );
+
+      // Direct card click via commitTabCycleTo jumps to any entry in stack.
+      session
+        ..cycleTab(TabCycleDirection.next)
+        ..commitTabCycleTo(null);
+      expect(container.read(tabCycleProvider), isNull);
+      expect(container.read(activeTabProvider), isNull);
+
+      // MRU stacks stay isolated per space and prune cleanly on deleteSpace.
+      final secondId = session.createSpace('Second')!;
+      session
+        ..openTab(_psalmAnchor) // sample-2, MRU [sample-2, null]
+        ..cycleTab(TabCycleDirection.next)
+        ..commitTabCycle();
+      expect(container.read(activeTabProvider), isNull);
+
+      session.selectSpace('default');
+      // Default space's MRU is [null, sample-1, sample-0].
+      expect(container.read(activeTabProvider), isNull);
+      session
+        ..cycleTab(TabCycleDirection.next)
+        ..commitTabCycle();
+      expect(container.read(activeTabProvider)?.uuid, 'sample-1');
+
+      expect(session.deleteSpace(secondId), isTrue);
+    },
+  );
 
   test('switching spaces works within the default library', () {
     final container = ProviderContainer.test(overrides: _fakeDbOverride);

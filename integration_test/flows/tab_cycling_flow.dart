@@ -1,7 +1,7 @@
 import 'package:bowser/ui/new_tab_view.dart';
 import 'package:bowser/ui/reader/chapter_header.dart';
-import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show EditableText, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/e2e_harness.dart';
@@ -34,7 +34,7 @@ Future<void> _searchAndOpenPassage(
 void registerTabCyclingFlows(E2ETestRegistrar testE2E) {
   group('tab cycling', () {
     testE2E(
-      'Ctrl+Tab cycles by recency with new-tab in stack and close follows MRU order',
+      'Ctrl+Tab shows deferred MRU overlay with new-tab and close follows MRU order',
       (tester) async {
         await pumpFreshApp(tester);
 
@@ -60,27 +60,47 @@ void registerTabCyclingFlows(E2ETestRegistrar testE2E) {
           expectedHeader: 'Psalms 23 BAB',
         );
 
-        // Hold Ctrl and step through MRU without reshuffling:
-        // Psalms 23 -> new-tab -> John 1 -> (Shift+Tab) new-tab -> (Tab) John 1.
+        // Hold Ctrl and step through MRU: overlay appears after delay while
+        // Psalms 23 stays calm underneath; Esc cancels without switching.
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await pumpUntilFound(tester, find.byType(NewTabView));
-
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await pumpUntilFound(
           tester,
+          find.byKey(const ValueKey('tab-switcher-overlay')),
+        );
+        expect(
           find.descendant(
             of: find.byType(ChapterHeader),
-            matching: find.text('John 1 BAB'),
+            matching: find.text('Psalms 23 BAB'),
           ),
+          findsOneWidget,
         );
 
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await pumpUntilGone(
+          tester,
+          find.byKey(const ValueKey('tab-switcher-overlay')),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ChapterHeader),
+            matching: find.text('Psalms 23 BAB'),
+          ),
+          findsOneWidget,
+        );
+
+        // Hold Ctrl, step Tab -> new-tab -> John 1, Shift+Tab -> new-tab,
+        // Tab -> John 1, then release Ctrl to commit John 1 to top:
+        // [John 1, Psalms 23, new-tab].
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        await pumpUntilFound(tester, find.byType(NewTabView));
-
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await pumpUntilFound(
           tester,
           find.descendant(
@@ -88,10 +108,6 @@ void registerTabCyclingFlows(E2ETestRegistrar testE2E) {
             matching: find.text('John 1 BAB'),
           ),
         );
-
-        // Release Ctrl to commit John 1 to top -> MRU: [John 1, Psalms 23, new-tab].
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await tester.pumpAndSettle();
 
         // A fresh Ctrl+Tab jumps straight to Psalms 23 -> MRU: [Psalms 23, John 1, new-tab].
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

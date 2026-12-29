@@ -1680,7 +1680,7 @@ void main() {
   );
 
   testWidgets(
-    'Ctrl+Tab cycles tabs by recency including new-tab and Cmd/Ctrl+W closes in MRU order',
+    'Ctrl+Tab shows deferred MRU overlay after delay, supports Esc/click, and Cmd/Ctrl+W closes in MRU order',
     (tester) async {
       _desktop(tester);
       await tester.pumpWidget(_scope());
@@ -1692,33 +1692,61 @@ void main() {
       expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
       // MRU stack: [Psalms 23, new-tab, John 1].
-      // Holding Ctrl, Tab walks without reshuffling: Psalms 23 → new-tab → John 1.
+      // Holding Ctrl and tapping Tab keeps Psalms 23 calm underneath and does
+      // not flash the overlay before the 80ms delay elapses.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      expect(find.text('Go to a passage or search your books'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      expect(find.text('John 1 BAB'), findsNWidgets(2));
+      // Once the delay elapses, the overlay appears with all 3 MRU cards.
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        find.byKey(const ValueKey('tab-switcher-overlay')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('tab-switcher-card-new-tab')),
+        findsOneWidget,
+      );
 
-      // Still holding Ctrl, Shift+Tab walks back to new-tab, then Tab returns
-      // to John 1. Releasing Ctrl commits John 1 to the top:
+      // Pressing Escape cancels without switching away from Psalms 23.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+
+      // Hold Ctrl, step Tab -> new-tab -> John 1, then Shift+Tab -> new-tab,
+      // then Tab -> John 1. Releasing Ctrl commits John 1 to the top:
       // [John 1, Psalms 23, new-tab].
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.pumpAndSettle();
-      expect(find.text('Go to a passage or search your books'), findsOneWidget);
-
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.byKey(const ValueKey('tab-switcher-overlay')),
+        findsOneWidget,
+      );
+      // Underlying page is still Psalms 23 until Ctrl is released.
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
       expect(find.text('John 1 BAB'), findsNWidgets(2));
 
-      // A fresh Ctrl+Tab jumps straight to the previously active tab (Psalms 23).
+      // Quick single-tap Ctrl+Tab (< 80ms) switches straight back to Psalms 23
+      // without ever showing the overlay.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
