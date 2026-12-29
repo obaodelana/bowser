@@ -17,6 +17,7 @@ import '../state/shell_state.dart';
 import 'sidebar/mobile_study_panel.dart';
 import 'sidebar/study_sidebar.dart';
 import 'toolbar/browser_bar.dart';
+import 'widgets/tab_switcher_overlay.dart';
 
 /// Owns responsive layout and the transient study-panel sheet, not workspace
 /// data.
@@ -41,6 +42,8 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
     _shortcuts = AppShortcutManager(
       readContext: _readShortcutContext,
       onAction: _handleShortcut,
+      onTabCycleCommit: () =>
+          ref.read(studySessionProvider.notifier).commitTabCycle(),
     )..attach();
     ref.listenManual<String?>(activeTabProvider.select((tab) => tab?.uuid), (
       prev,
@@ -79,12 +82,15 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
           anchor.kind == StudyTabKind.bible &&
           anchor.location != null,
       hasTabs: ref.read(studySessionProvider).space.tabs.isNotEmpty,
+      isTabCycleOpen: ref.read(tabCycleProvider) != null,
     );
   }
 
   void _handleShortcut(AppShortcut shortcut) {
     final session = ref.read(studySessionProvider.notifier);
     switch (shortcut) {
+      case AppShortcut.cancelTabCycle:
+        session.cancelTabCycle();
       case AppShortcut.closeReferenceSelector:
         ref.read(referenceSelectorOpenProvider.notifier).close();
       case AppShortcut.newTab:
@@ -219,95 +225,105 @@ class _ReadingShellState extends ConsumerState<ReadingShell> {
       return ColoredBox(
         color: ShadTheme.of(context).colorScheme.background,
         child: SafeArea(
-          child: Row(
+          child: Stack(
             children: [
-              if (!compact && _desktopSidebarVisible)
-                SizedBox(
-                  width: ReadingLayout.sidebarWidth,
-                  child: const StudySidebar(compact: false),
-                ),
-              Expanded(
-                child: Column(
-                  children: [
-                    if (!compact)
-                      BrowserBar(
-                        compact: compact,
-                        sidebarVisible: _desktopSidebarVisible,
-                        onToggleSidebar: () {
-                          setState(
-                            () => _desktopSidebarVisible =
-                                !_desktopSidebarVisible,
-                          );
-                        },
-                      ),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: compact
-                                ? Stack(
-                                    children: [
-                                      Positioned.fill(
-                                        child: _ReadingArea(
-                                          key: ValueKey(_newTabCounter),
-                                          compact: compact,
-                                        ),
-                                      ),
-                                      if (panelRequest != null)
-                                        Positioned.fill(
-                                          child: RightPanel(
-                                            request: panelRequest,
-                                            verseAnchor: panelVerseAnchor,
-                                            compact: true,
-                                            onAfterNavigate: () => ref
-                                                .read(tabPanelProvider.notifier)
-                                                .close(panelKey),
-                                          ),
-                                        ),
-                                    ],
-                                  )
-                                : Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ReadingArea(
-                                          key: ValueKey(_newTabCounter),
-                                          compact: compact,
-                                        ),
-                                      ),
-                                      if (panelRequest != null)
-                                        SizedBox(
-                                          width: ReadingLayout.rightPanelWidth,
-                                          child: RightPanel(
-                                            request: panelRequest,
-                                            verseAnchor: panelVerseAnchor,
-                                            compact: false,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                          ),
-                          if (refSelectorOpen)
-                            Positioned.fill(
-                              child: ReferenceSelector(
-                                compact: compact,
-                                showInlineTranslation: showInlineTranslation,
-                              ),
-                            ),
-                        ],
-                      ),
+              Row(
+                children: [
+                  if (!compact && _desktopSidebarVisible)
+                    SizedBox(
+                      width: ReadingLayout.sidebarWidth,
+                      child: const StudySidebar(compact: false),
                     ),
-                    if (compact)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          bottom: MediaQuery.viewInsetsOf(context).bottom,
+                  Expanded(
+                    child: Column(
+                      children: [
+                        if (!compact)
+                          BrowserBar(
+                            compact: compact,
+                            sidebarVisible: _desktopSidebarVisible,
+                            onToggleSidebar: () {
+                              setState(
+                                () => _desktopSidebarVisible =
+                                    !_desktopSidebarVisible,
+                              );
+                            },
+                          ),
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: compact
+                                    ? Stack(
+                                        children: [
+                                          Positioned.fill(
+                                            child: _ReadingArea(
+                                              key: ValueKey(_newTabCounter),
+                                              compact: compact,
+                                            ),
+                                          ),
+                                          if (panelRequest != null)
+                                            Positioned.fill(
+                                              child: RightPanel(
+                                                request: panelRequest,
+                                                verseAnchor: panelVerseAnchor,
+                                                compact: true,
+                                                onAfterNavigate: () => ref
+                                                    .read(
+                                                      tabPanelProvider.notifier,
+                                                    )
+                                                    .close(panelKey),
+                                              ),
+                                            ),
+                                        ],
+                                      )
+                                    : Row(
+                                        children: [
+                                          Expanded(
+                                            child: _ReadingArea(
+                                              key: ValueKey(_newTabCounter),
+                                              compact: compact,
+                                            ),
+                                          ),
+                                          if (panelRequest != null)
+                                            SizedBox(
+                                              width:
+                                                  ReadingLayout.rightPanelWidth,
+                                              child: RightPanel(
+                                                request: panelRequest,
+                                                verseAnchor: panelVerseAnchor,
+                                                compact: false,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                              ),
+                              if (refSelectorOpen)
+                                Positioned.fill(
+                                  child: ReferenceSelector(
+                                    compact: compact,
+                                    showInlineTranslation:
+                                        showInlineTranslation,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                        child: MobileBrowserBar(
-                          onToggleSidebar: () => _openPanel(studyPanelWidth),
-                        ),
-                      ),
-                  ],
-                ),
+                        if (compact)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: MediaQuery.viewInsetsOf(context).bottom,
+                            ),
+                            child: MobileBrowserBar(
+                              onToggleSidebar: () =>
+                                  _openPanel(studyPanelWidth),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              const Positioned.fill(child: TabSwitcherOverlay()),
             ],
           ),
         ),

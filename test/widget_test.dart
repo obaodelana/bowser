@@ -597,7 +597,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('closing tabs focuses the left neighbor, then the new-tab page', (
+  testWidgets('closing tabs focuses the previous MRU destination', (
     tester,
   ) async {
     _desktop(tester, width: 390, height: 844);
@@ -620,14 +620,23 @@ void main() {
       findsOneWidget,
     ); // bottom chip only (no top bar on mobile)
 
-    // Closing the active tab (Genesis 1) focuses the tab to its left.
+    // Closing Genesis 1 (opened from the new-tab page) returns to the
+    // new-tab page, while John 1 stays open in the tabs drawer.
     await tester.tap(find.byTooltip('Close tab').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('was with God'), findsOneWidget);
     expect(find.textContaining('Let there be light'), findsNothing);
+    expect(find.byType(EditableText), findsOneWidget);
 
-    // Closing the last tab leaves the space empty: the new-tab page returns
-    // at rest with both searches surfaced as recents.
+    // Opening the tabs drawer shows John 1 still open; selecting it and then
+    // closing it leaves the space empty and returns to the new-tab page at
+    // rest with both searches surfaced as recents.
+    await _openMobileTabs(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(PassageTab), findsOneWidget);
+    await tester.tap(find.text('John 1 BAB'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('was with God'), findsOneWidget);
+
     await _openMobileTabs(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close tab'));
@@ -1670,50 +1679,112 @@ void main() {
     },
   );
 
-  testWidgets('Ctrl+Tab cycles tabs and Cmd/Ctrl+W closes the active one', (
-    tester,
-  ) async {
-    _desktop(tester);
-    await tester.pumpWidget(_scope());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Ctrl+Tab shows deferred MRU overlay after delay, supports Esc/click, and Cmd/Ctrl+W closes in MRU order',
+    (tester) async {
+      _desktop(tester);
+      await tester.pumpWidget(_scope());
+      await tester.pumpAndSettle();
 
-    await _searchAndOpen(tester, 'john 1');
-    await _tapNewTab(tester);
-    await _searchAndOpen(tester, 'psalm 23');
-    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+      await _searchAndOpen(tester, 'john 1');
+      await _tapNewTab(tester);
+      await _searchAndOpen(tester, 'psalm 23');
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
-    // Ctrl+Tab walks in opening order and wraps: Psalms 23 → John 1.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    expect(find.text('John 1 BAB'), findsNWidgets(2));
+      // MRU stack: [Psalms 23, new-tab, John 1].
+      // Holding Ctrl and tapping Tab keeps Psalms 23 calm underneath and does
+      // not flash the overlay before the 80ms delay elapses.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
-    // Still holding Ctrl, Shift+Tab walks back.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+      // Once the delay elapses, the overlay appears with all 3 MRU cards.
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        find.byKey(const ValueKey('tab-switcher-overlay')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('tab-switcher-card-new-tab')),
+        findsOneWidget,
+      );
 
-    // Cmd+W closes the active tab, focusing its left neighbor.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('Psalms 23 BAB'), findsNothing);
-    expect(find.text('John 1 BAB'), findsNWidgets(2));
+      // Pressing Escape cancels without switching away from Psalms 23.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
 
-    // Ctrl+W closes the last tab, returning to the new-tab page; with no
-    // tab left the shortcut falls through (the browser's to handle).
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('John 1 BAB'), findsNothing);
-    expect(find.text('Go to a passage or search your books'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      // Hold Ctrl, step Tab -> new-tab -> John 1, then Shift+Tab -> new-tab,
+      // then Tab -> John 1. Releasing Ctrl commits John 1 to the top:
+      // [John 1, Psalms 23, new-tab].
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.byKey(const ValueKey('tab-switcher-overlay')),
+        findsOneWidget,
+      );
+      // Underlying page is still Psalms 23 until Ctrl is released.
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
+      expect(find.text('John 1 BAB'), findsNWidgets(2));
+
+      // Quick single-tap Ctrl+Tab (< 80ms) switches straight back to Psalms 23
+      // without ever showing the overlay.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byKey(const ValueKey('tab-switcher-overlay')), findsNothing);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Psalms 23 BAB'), findsNWidgets(2));
+
+      // MRU is now [Psalms 23, John 1, new-tab]. Cmd+W closes Psalms 23 and
+      // focuses John 1.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Psalms 23 BAB'), findsNothing);
+      expect(find.text('John 1 BAB'), findsNWidgets(2));
+
+      // Opening Genesis 1 from the new-tab page and closing it returns to the
+      // new-tab page (MRU: [Genesis 1, new-tab, John 1]).
+      await _tapNewTab(tester);
+      await _searchAndOpen(tester, 'genesis 1');
+      expect(find.text('Genesis 1 BAB'), findsNWidgets(2));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Genesis 1 BAB'), findsNothing);
+      expect(find.text('Go to a passage or search your books'), findsOneWidget);
+
+      // Select John 1, then Ctrl+W closes the last tab, returning to the
+      // new-tab page.
+      await tester.tap(find.text('John 1 BAB'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('John 1 BAB'), findsNothing);
+      expect(find.text('Go to a passage or search your books'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Cmd+S and Ctrl+S toggle the sidebar on desktop and sheet on compact',
