@@ -3,7 +3,7 @@ import 'package:bowser/data/fake_search_index.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/bowser_app.dart';
 import 'package:bowser/ui/sidebar/study_sidebar.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';

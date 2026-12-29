@@ -1,0 +1,90 @@
+name: E2E
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: "Optional single E2E flow to run (search, reference_selector, reading_chrome, startup)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-android:
+    name: E2E (Android Portrait & Landscape)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUN_CLOUD_API_KEY: ${{ secrets.RUN_CLOUD_API_KEY }}
+      RUN_CLOUD_API_URL: https://api.run.cloud
+    steps:
+      - name: Verify run.cloud secret
+        run: |
+          if [ -z "$RUN_CLOUD_API_KEY" ]; then
+            echo "::error::RUN_CLOUD_API_KEY secret is not configured (or unavailable on forked PRs)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install run.cloud CLI
+        run: |
+          curl -fsSL https://run.cloud/install | sh
+          echo "$HOME/.run-cloud/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run Android E2E flows (portrait)
+        env:
+          BOWSER_E2E_LOG_OUT: ${{ runner.temp }}/e2e-android-portrait.log
+        run: |
+          FLOW_ARGS=()
+          if [ -n "${{ inputs.flow }}" ]; then
+            FLOW_ARGS=(--flow "${{ inputs.flow }}")
+          fi
+          ./tool/run_cloud_e2e.sh android ${FLOW_ARGS[@]+"${FLOW_ARGS[@]}"}
+
+      - name: Run Android E2E flows (landscape, reusing build)
+        env:
+          BOWSER_E2E_LOG_OUT: ${{ runner.temp }}/e2e-android-landscape.log
+        run: |
+          FLOW_ARGS=()
+          if [ -n "${{ inputs.flow }}" ]; then
+            FLOW_ARGS=(--flow "${{ inputs.flow }}")
+          fi
+          ./tool/run_cloud_e2e.sh android --rotate landscape_left --skip-build ${FLOW_ARGS[@]+"${FLOW_ARGS[@]}"}
+
+      - name: Upload Android E2E logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-android-logs
+          path: ${{ runner.temp }}/e2e-android-*.log
+          if-no-files-found: ignore

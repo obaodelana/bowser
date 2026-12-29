@@ -1,0 +1,169 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Resolve Version & Check Tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      build_number: ${{ steps.version.outputs.build_number }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and check tag
+        id: version
+        run: |
+          RAW_VERSION=$(awk '/^version:[[:space:]]*/ { print $2; exit }' pubspec.yaml)
+          VERSION_NAME="${RAW_VERSION%%+*}"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "::error::Could not parse version from pubspec.yaml"
+            exit 1
+          fi
+          TAG="v${VERSION_NAME}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag ${TAG} already exists. Bump version in pubspec.yaml before merging to main."
+            exit 1
+          fi
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Prepared release ${TAG} (build ${GITHUB_RUN_NUMBER})"
+
+  build-android:
+    name: Build Release APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: |
+          flutter build apk --release \
+            --build-name="${{ needs.prepare.outputs.version_name }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}"
+
+      - name: Stage APK artifact
+        run: |
+          TAG="${{ needs.prepare.outputs.tag }}"
+          mkdir -p release-assets
+          cp build/app/outputs/flutter-apk/app-release.apk "release-assets/bowser-${TAG}.apk"
+          ls -lh release-assets
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-assets/bowser-${{ needs.prepare.outputs.tag }}.apk
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS Release
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS release
+        run: |
+          flutter build macos --release \
+            --build-name="${{ needs.prepare.outputs.version_name }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}"
+
+      - name: Package macOS app archive
+        run: |
+          TAG="${{ needs.prepare.outputs.tag }}"
+          mkdir -p release-assets
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/macos/Build/Products/Release/bowser.app \
+            "release-assets/bowser-${TAG}-macos.zip"
+          ls -lh release-assets
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release-assets/bowser-${{ needs.prepare.outputs.tag }}-macos.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs:
+      - prepare
+      - build-android
+      - build-macos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.prepare.outputs.tag }}"
+          gh release create "$TAG" release-assets/* \
+            --target "${{ github.sha }}" \
+            --title "Bowser ${TAG}" \
+            --generate-notes

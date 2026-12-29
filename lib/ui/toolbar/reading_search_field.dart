@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

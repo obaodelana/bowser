@@ -1,6 +1,6 @@
 import 'package:bowser/ui/reader/chapter_header.dart';
 import 'package:bowser/ui/reading_view.dart';
-import 'package:flutter/material.dart' hide Tab;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/e2e_harness.dart';

@@ -7,6 +7,7 @@ import 'package:bowser/models/tab_page.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:bowser/ui/config/theme.dart';
 import 'package:bowser/ui/widgets/icons/book_icon.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

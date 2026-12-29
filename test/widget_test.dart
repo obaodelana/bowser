@@ -27,6 +27,7 @@ import 'package:bowser/ui/widgets/suggestion_list.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide Tab;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
