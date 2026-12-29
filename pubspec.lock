@@ -528,7 +528,7 @@ packages:
     source: hosted
     version: "0.13.0"
   material_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: material_ui
       sha256: "78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626"
@@ -731,10 +731,10 @@ packages:
     dependency: "direct main"
     description:
       name: shadcn_ui
-      sha256: ec2d12a6692d962702a19bd8a23fab0b90102b32022975d0babc48e3f09c3c6a
+      sha256: "8e0797241e264c057a4008dd5b9cf560af1e453ed3256233b3dc0fdd84f07dbe"
       url: "https://pub.dev"
     source: hosted
-    version: "0.59.0"
+    version: "0.61.2"
   shelf:
     dependency: transitive
     description:

@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./tool/run_cloud_e2e.sh ios [--device "iPhone 17e" | "iPad (A16)"] [--rotate landscape_left] [--flow reference_selector] [--skip-build]
-#   ./tool/run_cloud_e2e.sh android [--flow reference_selector] [--skip-build]
+#   ./tool/run_cloud_e2e.sh android [--rotate landscape_left] [--flow reference_selector] [--skip-build]
 set -euo pipefail
 
 PLATFORM="${1:-ios}"
@@ -50,8 +50,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-FLUTTER="${FLUTTER_BIN:-$(command -v flutter)}"
-RUNCLOUD="${RUNCLOUD_BIN:-$(command -v runcloud)}"
+FLUTTER="${FLUTTER_BIN:-$(command -v flutter || true)}"
+RUNCLOUD="${RUNCLOUD_BIN:-$(command -v runcloud || true)}"
 
 if [[ -z "$FLUTTER" || -z "$RUNCLOUD" ]]; then
   echo "Both flutter and runcloud must be on PATH (or set FLUTTER_BIN / RUNCLOUD_BIN)." >&2
@@ -61,11 +61,14 @@ fi
 SESSION_ID=""
 ASSET_ID=""
 ARCHIVE=""
-LOG_FILE="$(mktemp -t bowser-e2e-logs.XXXXXX)"
+LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/bowser-e2e-logs.XXXXXX")"
 LOG_PID=""
 cleanup() {
   if [[ -n "$LOG_PID" ]]; then
     kill "$LOG_PID" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "${BOWSER_E2E_LOG_OUT:-}" && -f "$LOG_FILE" ]]; then
+    cp "$LOG_FILE" "$BOWSER_E2E_LOG_OUT" || true
   fi
   if [[ -n "$SESSION_ID" ]]; then
     "$RUNCLOUD" "$PLATFORM" delete "$SESSION_ID" >/dev/null 2>&1 || true
@@ -96,6 +99,10 @@ if [[ "$PLATFORM" == "ios" ]]; then
 
   ASSET_ID=$("$RUNCLOUD" asset push "$ARCHIVE" --name bowser-ios-e2e --json \
     | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
+  if [[ -z "$ASSET_ID" ]]; then
+    echo "Failed to push iOS E2E asset to run.cloud." >&2
+    exit 1
+  fi
 
   echo "Creating run.cloud iOS session ($DEVICE_NAME)..."
   SESSION_ID=$("$RUNCLOUD" ios create \
@@ -113,6 +120,10 @@ elif [[ "$PLATFORM" == "android" ]]; then
 
   ASSET_ID=$("$RUNCLOUD" asset push "$APK" --name bowser-android-e2e --json \
     | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.id ?? '');")
+  if [[ -z "$ASSET_ID" ]]; then
+    echo "Failed to push Android E2E asset to run.cloud." >&2
+    exit 1
+  fi
 
   echo "Creating run.cloud Android session..."
   SESSION_ID=$("$RUNCLOUD" android create \
@@ -144,13 +155,21 @@ if [[ -n "$ROTATE" ]]; then
 fi
 "$RUNCLOUD" "$PLATFORM" launch-app "$SESSION_ID" com.example.bowser --json >/dev/null
 
+TARGET_DESC="$PLATFORM"
+if [[ "$PLATFORM" == "ios" ]]; then
+  TARGET_DESC="$PLATFORM / $DEVICE_NAME"
+fi
+if [[ -n "$ROTATE" ]]; then
+  TARGET_DESC="$TARGET_DESC / $ROTATE"
+fi
+
 echo "Waiting for E2E results..."
 DEADLINE=$((SECONDS + TIMEOUT_SEC))
 SUMMARY_LINE=""
 while (( SECONDS < DEADLINE )); do
   SUMMARY_LINE=$(grep "BOWSER_E2E_SUMMARY:" "$LOG_FILE" | tail -n 1 || true)
   if [[ -n "$SUMMARY_LINE" ]]; then
-    echo "--- E2E Results ($PLATFORM / $DEVICE_NAME${ROTATE:+ / $ROTATE}) ---"
+    echo "--- E2E Results ($TARGET_DESC) ---"
     grep "BOWSER_E2E_RESULT:" "$LOG_FILE" || true
     echo "$SUMMARY_LINE"
     if echo "$SUMMARY_LINE" | grep -q "failed=0"; then

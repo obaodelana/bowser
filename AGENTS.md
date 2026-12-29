@@ -8,7 +8,7 @@ Flutter web shell preview of the "Quiet reading" design direction (`DESIGN.md`, 
 - Verification: `flutter analyze && flutter test` — both must pass before a change is done.
 - Single test: `flutter test test/<file>_test.dart`, or append `--plain-name "<test name>"`.
 - Run `dart format lib test` before committing; the repo is already fully formatted.
-- `shadcn_ui` is pinned `'>=0.59.0 <0.60.0'` (pre-1.0: APIs move between minors).
+- `shadcn_ui` is pinned `'>=0.61.0 <0.62.0'` (pre-1.0: APIs move between minors).
   A version bump is its own change — run `flutter analyze && flutter test`
   against it and expect theme/class renames (e.g. `ShadOptionThemeData` →
   `ShadOptionTheme`).

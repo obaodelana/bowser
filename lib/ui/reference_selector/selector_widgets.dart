@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide Tab;
+import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../models/book_divisions.dart';

@@ -6,7 +6,7 @@ import 'package:bowser/ui/reference_selector/mobile_reference_selector.dart';
 import 'package:bowser/ui/reference_selector/reference_selector.dart';
 import 'package:bowser/ui/widgets/icons/book_icon.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter/material.dart' hide Tab;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

@@ -12,7 +12,7 @@ import 'package:bowser/ui/reference_selector/mobile_reference_selector.dart';
 import 'package:bowser/ui/reference_selector/reference_selector.dart';
 import 'package:bowser/ui/toolbar/browser_bar.dart';
 import 'package:bowser/ui/widgets/icons/book_icon.dart';
-import 'package:flutter/material.dart' hide Tab;
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
