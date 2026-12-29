@@ -27,7 +27,7 @@
         2. For commentaries, its the same
         3. For notes, its null
 5. A `SearchHistory` keeps track of `StudyTab`s added by searching, but with `hits` and `lastAccessed` for recency. It is a **study space's recents**: each space keeps its own.
-6. A `SpaceHistory` is a space's **visit log**: every place the reader has been inside it, most recent first, with the time of each visit and a count of repeats. The repeat count is unbounded; the log keeps the 200 most recent distinct places. It is a rolling window because a row is added for every navigation — chapter and verse steps included — unlike the recents, whose rows only accrue from searches. It is deliberately separate from a tab's own history, the way a browser keeps its global history apart from a tab's back/forward stack: the tab's stack is per tab and dies with the tab; this is the space-wide record, and it survives the tab being closed.
+6. A `SpaceHistory` is a space's **visit log**: every place the reader has been inside it, most recent first, with the time of each visit and a count of repeats. The repeat count is unbounded; the log keeps the 200 most recent distinct places. It is a rolling window because a row is added for chapter-level navigations — search, reference selector, and chapter steps included (while `stepVerse` does not record a new visit) — unlike the recents, whose rows only accrue from searches. It is deliberately separate from a tab's own history, the way a browser keeps its global history apart from a tab's back/forward stack: the tab's stack is per tab and dies with the tab; this is the space-wide record, and it survives the tab being closed.
 7. `SpaceRecords` is what one space remembers between sessions — its visit log and its recents — and `SpaceRecordsStore` is the seam that persists it: one key per space id, so a space's memory is written, read and dropped as a whole.
 8. To resolve a `StudyTab`, we use `PageStore` . A `PageStore` interface takes a `StudyTab` and produces a `TabPage`. The internals are handled by the implementor.
 9. A `TabPage` is made up of a
@@ -81,7 +81,7 @@
 2. `studySessionProvider` owns the `StudyLibrary` and mutates it in place. Sessions start from one empty space named 'Default' — tabs appear only as the user searches. Every mutation (`openTab`, `selectTab`, `selectSpace`, `closeTab`, `createSpace`, `renameSpace`, `deleteSpace`) ends with `ref.notifyListeners()`.
 3. `bibleDbForProvider` maps a `resourceId` to its `BibleDB`, opened once and kept alive for the session.
 4. The search chain flows `bookIndexProvider` → `suggesterProvider` → `searchSuggestionsProvider`. The last one is keyed by what is currently in the search box.
-5. `spaceRecordsProvider` holds what every study space remembers, keyed by space id: its visit log and its recents. The recents feed the suggester; the visit log is the record behind the history page.
+5. `spaceRecordsProvider` holds what every study space remembers, keyed by space id: its visit log and its recents. The recents feed the suggester; the visit log powers `"Continue reading"` (`continueReadingProvider`), `"Top in <space>"` (`topPassagesInActiveSpaceProvider`), and the future history page.
 6. `pageProvider` resolves the active tab's page:
     1. null: The new-tab page shows
     2. loading: A quiet 'Loading…' (a recompute of the same tab keeps the old page on screen instead of flashing)

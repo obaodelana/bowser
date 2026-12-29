@@ -37,15 +37,22 @@ final class PassageSuggester {
     final seen = history ?? SearchHistory();
     final query = PassageQuery.parse(raw);
 
-    // An empty query shows the most recently searched chapters — re-target
-    // to the chosen translation when it carries the chapter, so a search
-    // always opens in what the user reads now, not the translation of the
-    // session that recorded it.
+    // An empty query shows the most recently searched chapters — deduplicated
+    // by `(bookId, chapter)` before capping at 5, and re-targeted to the
+    // chosen translation when it carries the chapter so a search always opens
+    // in what the user reads now, not the translation that recorded it.
     if (query.isEmpty) {
-      return [
-        for (final entry in seen.entries.take(5))
-          await _historyRow(entry, seen),
-      ];
+      final seenChapters = <(String, int)>{};
+      final rows = <SearchSuggestion>[];
+      for (final entry in seen.entries) {
+        final location = entry.studyTab.location;
+        if (entry.studyTab.kind == StudyTabKind.bible && location != null) {
+          if (!seenChapters.add((location.bookId, location.chapter))) continue;
+        }
+        rows.add(await _historyRow(entry, seen));
+        if (rows.length >= 5) break;
+      }
+      return rows;
     }
 
     final books = index.matching(query.bookText);
@@ -128,7 +135,9 @@ final class PassageSuggester {
         continue;
       }
       if (!matchedIds.contains(location.bookId)) continue;
-      (knownChapters[location.bookId] ??= {}).add(location.chapter);
+      if (!(knownChapters[location.bookId] ??= {}).add(location.chapter)) {
+        continue;
+      }
       rows.add(
         await _historyRow(entry, seen, book: matchedById(matched, location)),
       );
@@ -165,7 +174,15 @@ final class PassageSuggester {
       return _entryRow(entry);
     }
     book ??= index.byId(location.bookId);
-    if (book == null) return _entryRow(entry);
+    if (book == null) {
+      final totalHits = _chapterHits(seen, location.bookId, location.chapter);
+      return SearchSuggestion(
+        label: anchor.title,
+        detail: _hits(totalHits),
+        anchor: anchor,
+        hits: totalHits,
+      );
+    }
     return _chapterRow(book, location.chapter, seen);
   }
 
@@ -176,9 +193,23 @@ final class PassageSuggester {
     hits: entry.hits,
   );
 
+  int _chapterHits(SearchHistory history, String bookId, int chapter) {
+    var total = 0;
+    for (final entry in history.entries) {
+      final location = entry.studyTab.location;
+      if (entry.studyTab.kind == StudyTabKind.bible &&
+          location != null &&
+          location.bookId == bookId &&
+          location.chapter == chapter) {
+        total += entry.hits;
+      }
+    }
+    return total;
+  }
+
   /// One chapter row for [book]. When the history has recorded this
-  /// chapter — under any translation — its hit count is the detail line
-  /// and rides the row. The anchor is always generated for the chosen
+  /// chapter — under any translation — its combined hit count is the detail
+  /// line and rides the row. The anchor is always generated for the chosen
   /// translation, so every reference open lands in what the user reads
   /// now (see [_historyRow]).
   Future<SearchSuggestion> _chapterRow(
@@ -186,19 +217,13 @@ final class PassageSuggester {
     int chapter,
     SearchHistory history,
   ) async {
-    final entry = history.entries.where((entry) {
-      final location = entry.studyTab.location;
-      return entry.studyTab.kind == StudyTabKind.bible &&
-          location != null &&
-          location.bookId == book.id &&
-          location.chapter == chapter;
-    }).firstOrNull;
-    if (entry != null) {
+    final totalHits = _chapterHits(history, book.id, chapter);
+    if (totalHits > 0) {
       return SearchSuggestion(
         label: '${book.name} $chapter',
-        detail: _hits(entry.hits),
+        detail: _hits(totalHits),
         anchor: _anchor(book, chapter, 1),
-        hits: entry.hits,
+        hits: totalHits,
       );
     }
     final verseCount = (await db.verses(book.id, chapter)).length;

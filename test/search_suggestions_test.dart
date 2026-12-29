@@ -267,4 +267,44 @@ void main() {
     expect(rows.first.anchor?.location?.bookId, 'john');
     expect(rows.first.anchor?.location?.chapter, 1);
   });
+
+  test('cross-translation history entries dedupe by (bookId, chapter) and aggregate hits', () async {
+    StudyTab tabFor(String resourceId, String bookId, int chapter) => StudyTab(
+      title: '$bookId $chapter ${resourceId.toUpperCase()}',
+      kind: StudyTabKind.bible,
+      resourceId: resourceId,
+      location: Location(bookId: bookId, chapter: chapter),
+    );
+
+    // Six entries covering 5 distinct chapters: John 1 appears in both BAB
+    // (2 hits) and KJV (1 hit).
+    final history = SearchHistory()
+        .record(tabFor('kjv', 'gen', 1), DateTime(2026, 1, 1))
+        .record(tabFor('kjv', 'exod', 1), DateTime(2026, 1, 2))
+        .record(tabFor('kjv', 'ps', 23), DateTime(2026, 1, 3))
+        .record(tabFor('kjv', 'rom', 8), DateTime(2026, 1, 4))
+        .record(tabFor('bab', 'john', 1), DateTime(2026, 1, 5))
+        .record(tabFor('bab', 'john', 1), DateTime(2026, 1, 6))
+        .record(tabFor('kjv', 'john', 1), DateTime(2026, 1, 7));
+
+    // Empty query: deduplicates before capping at 5, so Genesis 1 still
+    // fits and John 1 appears once with combined 3 searches.
+    final recents = await suggester.suggest('', history: history);
+    expect(recents.map((r) => r.label), [
+      'John 1',
+      'Romans 8',
+      'Psalms 23',
+      'Exodus 1',
+      'Genesis 1',
+    ]);
+    expect(recents.first.hits, 3);
+    expect(recents.first.detail, '3 searches');
+
+    // Book-prefix stage: John 1 also appears once with combined hits.
+    final bookRows = await suggester.suggest('john', history: history);
+    final john1Rows = bookRows.where((r) => r.label == 'John 1').toList();
+    expect(john1Rows, hasLength(1));
+    expect(john1Rows.single.hits, 3);
+    expect(john1Rows.single.detail, '3 searches');
+  });
 }

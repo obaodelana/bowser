@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../models/search_suggestion.dart';
+import '../models/tab.dart';
 import '../state/shell_state.dart';
 import 'config/layout.dart';
 import 'sidebar/study_space_switcher.dart';
@@ -20,9 +20,7 @@ class NewTabView extends ConsumerWidget {
   const NewTabView({super.key, required this.compact});
   final bool compact;
 
-  void _open(WidgetRef ref, SearchSuggestion suggestion) {
-    final anchor = suggestion.anchor;
-    if (anchor == null) return;
+  void _open(WidgetRef ref, StudyTab anchor) {
     ref.read(studySessionProvider.notifier).openTab(anchor);
     final verse = anchor.location?.verse;
     if (verse != null && verse > 1) {
@@ -41,10 +39,8 @@ class NewTabView extends ConsumerWidget {
     final hasFavourites = ref.watch(
       favouritesProvider.select((favs) => favs.isNotEmpty),
     );
-    final rows = ref.watch(searchSuggestionsProvider('')).unwrapPrevious();
-    final suggestions = rows.value ?? const <SearchSuggestion>[];
-    final recents = suggestions.where((s) => s.anchor != null).toList();
-    final hasRecents = recents.isNotEmpty;
+    final continueReading = ref.watch(continueReadingProvider);
+    final hasRecents = continueReading.isNotEmpty;
 
     return SizedBox.expand(
       child: SingleChildScrollView(
@@ -147,30 +143,27 @@ class NewTabView extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (var i = 0; i < recents.length; i++) ...[
+                          for (var i = 0; i < continueReading.length; i++) ...[
                             if (i > 0)
                               Divider(height: 1, thickness: 1, color: p.border),
                             PassageRow(
-                              title: recents[i].label,
-                              subtitle: recents[i].detail,
-                              bookId: recents[i].anchor!.location?.bookId,
-                              kind: recents[i].anchor!.kind,
+                              title: continueReading[i].label,
+                              bookId:
+                                  continueReading[i].anchor.location?.bookId,
+                              kind: continueReading[i].anchor.kind,
                               compact: compact,
-                              onPressed: () => _open(ref, recents[i]),
+                              onPressed: () =>
+                                  _open(ref, continueReading[i].anchor),
                             ),
                           ],
                         ],
                       ),
                     ),
                   ),
-                ] else if (rows.hasValue) ...[
-                  SuggestionList(
-                    suggestions: suggestions,
-                    highlight: -1,
+                ] else ...[
+                  EmptyHint(
+                    text: 'Try John 1:1   or   “in the beginning”',
                     compact: compact,
-                    onSelect: (suggestion) => _open(ref, suggestion),
-                    onHover: (_) {},
-                    emptyHint: 'Try John 1:1   or   “in the beginning”',
                   ),
                 ],
               ],

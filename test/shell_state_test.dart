@@ -1,11 +1,37 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
 import 'package:bowser/data/memory_user_prefs_store.dart';
+import 'package:bowser/models/bible_db.dart';
+import 'package:bowser/models/passage.dart';
 import 'package:bowser/models/tab.dart';
 import 'package:bowser/models/user_prefs.dart';
 import 'package:bowser/state/shell_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Minimal [BibleDB] carrying a single extra book not in [FakeBibleDB], used
+/// to verify per-translation book lookup and fallback behavior.
+final class _SingleBookDB implements BibleDB {
+  const _SingleBookDB(this.book);
+  final Book book;
+
+  @override
+  Future<List<Book>> books() async => [book];
+
+  @override
+  Future<List<int>> chapters(String bookId) async =>
+      bookId == book.id ? const [1] : const [];
+
+  @override
+  Future<List<int>> verses(String bookId, int chapter) async =>
+      bookId == book.id && chapter == 1 ? const [1] : const [];
+
+  @override
+  Future<List<Passage>> verseRows(String bookId, int chapter) async => const [];
+
+  @override
+  Future<Map<String, String>> meta() async => const {'title': 'Extra'};
+}
 
 /// The fake answers every translation id: these tests exercise the session
 /// and page-store seams, not the database layer.
@@ -290,6 +316,194 @@ void main() {
     // Back retraces the dropdown choice on the tab's own history.
     session.back();
     expect(current().title, 'John 1');
+
+    // goToReference DOES surface in Continue reading (backed by visits),
+    // while staying out of search recents.
+    expect(
+      container.read(continueReadingProvider).map((item) => item.label),
+      contains('Psalms 23'),
+    );
+  });
+
+  test('continueReadingProvider tracks goToReference (new-tab & active) and stepChapter', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+
+    // From new-tab state (no active tab): goToReference opens and surfaces.
+    await session.goToReference(bookId: 'ps', chapter: 23, verse: 4);
+    var items = container.read(continueReadingProvider);
+    expect(items, hasLength(1));
+    expect(items.single.label, 'Psalms 23');
+    expect(
+      items.single.anchor.location,
+      const Location(bookId: 'ps', chapter: 23, verse: 4),
+    );
+    expect(container.read(activeSpaceRecentsProvider).entries, isEmpty);
+
+    // Stepping to the next chapter updates Continue reading (most recent first).
+    await session.stepChapter(1);
+    items = container.read(continueReadingProvider);
+    expect(items.map((i) => i.label), ['Psalms 24', 'Psalms 23']);
+
+    // From an active tab: goToReference jumps and surfaces first.
+    await session.goToReference(bookId: 'john', chapter: 1);
+    items = container.read(continueReadingProvider);
+    expect(items.map((i) => i.label), ['John 1', 'Psalms 24', 'Psalms 23']);
+    expect(container.read(activeSpaceRecentsProvider).entries, isEmpty);
+  });
+
+  test('continueReadingProvider dedupes by (bookId, chapter), caps at 5, and re-targets with fallback', () async {
+    const tobit = Book(id: 'tob', name: 'Tobit', abbreviations: ['tob']);
+    final container = ProviderContainer.test(
+      overrides: [
+        bibleDbForProvider.overrideWith((ref, resourceId) async {
+          if (resourceId == 'apoc') return const _SingleBookDB(tobit);
+          return FakeBibleDB(resourceId: resourceId);
+        }),
+        searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Load the active translation's book index so re-targeting & fallback run.
+    await container.read(bookIndexProvider.future);
+    final records = container.read(spaceRecordsProvider.notifier);
+
+    // Record 6 distinct chapters plus a cross-translation duplicate of John 1
+    // and a book ('tob') not carried by the active translation ('bab').
+    records.recordVisit(
+      const StudyTab(
+        title: 'Genesis 1 KJV',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'gen', chapter: 1),
+      ),
+    );
+    records.recordVisit(
+      const StudyTab(
+        title: 'Exodus 2 KJV',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'exod', chapter: 2),
+      ),
+    );
+    records.recordVisit(
+      const StudyTab(
+        title: 'Tobit 1 APOC',
+        kind: StudyTabKind.bible,
+        resourceId: 'apoc',
+        location: Location(bookId: 'tob', chapter: 1, verse: 2),
+      ),
+    );
+    records.recordVisit(
+      const StudyTab(
+        title: 'John 1 KJV',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'john', chapter: 1, verse: 2),
+      ),
+    );
+    records.recordVisit(
+      const StudyTab(
+        title: 'Psalms 23 KJV',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'ps', chapter: 23),
+      ),
+    );
+    records.recordVisit(
+      const StudyTab(
+        title: 'Romans 8 KJV',
+        kind: StudyTabKind.bible,
+        resourceId: 'kjv',
+        location: Location(bookId: 'rom', chapter: 8),
+      ),
+    );
+    // Re-visit John 1 in BAB at verse 5 — dedupes with John 1 KJV and keeps
+    // verse 5 at the front.
+    records.recordVisit(
+      const StudyTab(
+        title: 'John 1 BAB',
+        kind: StudyTabKind.bible,
+        resourceId: 'bab',
+        location: Location(bookId: 'john', chapter: 1, verse: 5),
+      ),
+    );
+
+    final items = container.read(continueReadingProvider);
+    expect(items, hasLength(5));
+    expect(items.map((i) => i.label), [
+      'John 1',
+      'Romans 8',
+      'Psalms 23',
+      'Tobit 1',
+      'Exodus 2',
+    ]);
+    // John 1 kept the most recent verse (5) and re-targeted to active 'bab'.
+    expect(items.first.anchor.resourceId, 'bab');
+    expect(items.first.anchor.location!.verse, 5);
+    // Romans 8 was recorded in 'kjv' and re-targeted to active 'bab'.
+    expect(items[1].anchor.resourceId, 'bab');
+    expect(items[1].anchor.title, 'Romans 8 BAB');
+    // Tobit 1 is not carried by 'bab', so it falls back to 'apoc' and keeps verse 2.
+    expect(items[3].anchor.resourceId, 'apoc');
+    expect(items[3].anchor.location!.verse, 2);
+  });
+
+  test('stepVerse pushes onto tab history without recording a space visit', () async {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+
+    session.openTab(_johnAnchor);
+    final visitsBefore = container.read(activeSpaceVisitsProvider).entries;
+    expect(visitsBefore, hasLength(1));
+    expect(visitsBefore.single.visits, 1);
+
+    await session.stepVerse(1);
+    expect(
+      container.read(activeTabProvider)!.currentStudyTab.location!.verse,
+      2,
+    );
+    expect(container.read(activeTabProvider)!.canBack, isTrue);
+
+    // Stepping verses within the same chapter did not add or increment visits.
+    final visitsAfter = container.read(activeSpaceVisitsProvider).entries;
+    expect(visitsAfter, hasLength(1));
+    expect(visitsAfter.single.studyTab, _johnAnchor);
+    expect(visitsAfter.single.visits, 1);
+  });
+
+  test('recordSearch resolves book names from anchor resourceId', () async {
+    const tobit = Book(id: 'tob', name: 'Tobit', abbreviations: ['tob']);
+    final container = ProviderContainer.test(
+      overrides: [
+        bibleDbForProvider.overrideWith((ref, resourceId) async {
+          if (resourceId == 'apoc') return const _SingleBookDB(tobit);
+          return FakeBibleDB(resourceId: resourceId);
+        }),
+        searchIndexProvider.overrideWith((ref) async => FakeSearchIndex()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Active translation is 'bab' (which does not carry 'tob'); recording an
+    // anchor from 'apoc' still resolves the book name via 'apoc'.
+    await container
+        .read(spaceRecordsProvider.notifier)
+        .recordSearch(
+          const StudyTab(
+            title: 'Tobit 1:2',
+            kind: StudyTabKind.bible,
+            resourceId: 'apoc',
+            location: Location(bookId: 'tob', chapter: 1, verse: 2),
+          ),
+        );
+    final entries = container.read(activeSpaceRecentsProvider).entries;
+    expect(entries, hasLength(1));
+    expect(entries.single.studyTab.title, 'Tobit 1 APOC');
+    expect(entries.single.studyTab.location!.verse, 1);
   });
 
   test('favourites toggle by chapter and keep their translation', () async {
