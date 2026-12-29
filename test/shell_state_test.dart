@@ -1,6 +1,8 @@
 import 'package:bowser/data/fake_bible_db.dart';
 import 'package:bowser/data/fake_search_index.dart';
+import 'package:bowser/data/memory_study_library_store.dart';
 import 'package:bowser/data/memory_user_prefs_store.dart';
+import 'package:bowser/models/study_library.dart';
 import 'package:bowser/models/tab.dart';
 import 'package:bowser/models/user_prefs.dart';
 import 'package:bowser/state/shell_state.dart';
@@ -107,6 +109,101 @@ void main() {
     session.closeTab('sample-4');
     expect(container.read(activeTabProvider), isNull);
     expect(container.read(activeSpaceProvider).tabs, isEmpty);
+  });
+
+  test(
+    'reordering tabs updates order, preserves active tab, and persists',
+    () async {
+      final store = MemoryStudyLibraryStore();
+      final container = ProviderContainer.test(
+        overrides: [
+          ..._fakeDbOverride,
+          studyLibraryStoreProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final session = container.read(studySessionProvider.notifier);
+      session
+        ..openTab(_johnAnchor)
+        ..openTab(_genesisAnchor)
+        ..openTab(_psalmAnchor);
+      expect(container.read(activeSpaceProvider).tabs.map((t) => t.uuid), [
+        'sample-0',
+        'sample-1',
+        'sample-2',
+      ]);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-2');
+
+      var notifications = 0;
+      container.listen(studySessionProvider, (_, _) => notifications++);
+
+      session.reorderTab(0, 2);
+      expect(notifications, 1);
+      expect(container.read(activeSpaceProvider).tabs.map((t) => t.uuid), [
+        'sample-1',
+        'sample-2',
+        'sample-0',
+      ]);
+      expect(container.read(activeTabProvider)?.uuid, 'sample-2');
+
+      // Persisted snapshot carries the updated order.
+      final saved = await store.load();
+      expect(saved, isNotNull);
+      final roundTripped = StudyLibrary.fromJson(saved!.toJson());
+      expect(roundTripped.space.tabs.map((t) => t.uuid), [
+        'sample-1',
+        'sample-2',
+        'sample-0',
+      ]);
+
+      // Out-of-range and same-index moves are ignored without notifying.
+      session.reorderTab(-1, 0);
+      session.reorderTab(0, 3);
+      session.reorderTab(1, 1);
+      expect(notifications, 1);
+    },
+  );
+
+  test('reordering tabs in the sidebar does not alter the MRU stack', () {
+    final container = ProviderContainer.test(overrides: _fakeDbOverride);
+    addTearDown(container.dispose);
+    final session = container.read(studySessionProvider.notifier);
+
+    // Build sidebar order [sample-0, sample-1, sample-2] and
+    // MRU stack [sample-0, sample-2, sample-1, null].
+    session
+      ..openTab(_johnAnchor) // sample-0
+      ..openTab(_genesisAnchor) // sample-1
+      ..openTab(_psalmAnchor) // sample-2
+      ..selectTab('sample-0');
+
+    // Rearrange the sidebar tabs to [sample-2, sample-1, sample-0].
+    session
+      ..reorderTab(0, 2)
+      ..reorderTab(0, 1);
+    expect(container.read(activeSpaceProvider).tabs.map((t) => t.uuid), [
+      'sample-2',
+      'sample-1',
+      'sample-0',
+    ]);
+    expect(container.read(activeTabProvider)?.uuid, 'sample-0');
+
+    // Cycling still walks the unchanged MRU stack [sample-0, sample-2, sample-1, null].
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(tabCycleProvider)?.selectedTabId, 'sample-2');
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(tabCycleProvider)?.selectedTabId, 'sample-1');
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(tabCycleProvider)?.selectedTabId, isNull);
+    session.cycleTab(TabCycleDirection.next);
+    expect(container.read(tabCycleProvider)?.selectedTabId, 'sample-0');
+    session.commitTabCycle();
+
+    // Closing the active tab still focuses the next MRU entry (sample-2),
+    // not its sidebar neighbor (sample-1).
+    session.closeTab('sample-0');
+    expect(container.read(activeTabProvider)?.uuid, 'sample-2');
   });
 
   test(
